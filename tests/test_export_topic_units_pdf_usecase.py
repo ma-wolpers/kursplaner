@@ -141,7 +141,11 @@ def test_export_builds_expected_title_and_rows_for_selected_run(tmp_path):
     assert document.sequence_topic == "Algorithmen"
     assert document.export_date_text == "31.03.2026"
     assert document.leitkompetenzen == ()
-    assert not hasattr(document, "sequenzziel")  # Sequenzziel nicht im Export
+    assert document.sequenzziel == ""  # leeres Sequenzziel …
+    assert [label for label, _values in document.meta_rows()] == [  # … entfällt ohne Hinweis
+        "Thema der Sequenz:",
+        "Vorrangig geförderte Kompetenz(en):",
+    ]
     assert len(document.rows) == 2
     date_cell, competence_cell, topic_cell, goal_cell, material_cell = document.rows[0]
     assert date_cell == ("Mo 01.09.2025",)  # ohne Rhythmus: keine Startzeit/Stundenzahl
@@ -167,7 +171,7 @@ def test_export_document_gets_sentence_prefixes_but_sequence_file_does_not(tmp_p
     first = usecase.execute(**kwargs)
     focus = "[[Mat-GF-29|führen Parametervariationen für Potenzfunktionen durch]]"
     FileSystemSequencePlanRepository().write_goal_and_focus_competencies(
-        sequence_path=first.sequence_path, sequenzziel="", leitkompetenzen=(focus, "modellieren")
+        sequence_path=first.sequence_path, sequenzziel="Potenzfunktionen deuten", leitkompetenzen=(focus, "modellieren")
     )
 
     result = usecase.execute(**kwargs)
@@ -175,6 +179,8 @@ def test_export_document_gets_sentence_prefixes_but_sequence_file_does_not(tmp_p
     document, _path = renderer.calls[-1]
     assert renderer.calls[0][0].leitkompetenzen == ()  # keine Leitkompetenz → kein Satzanfang
     assert document.leitkompetenzen == (f"Die SuS {focus}", "Die SuS modellieren")
+    assert document.sequenzziel == "Die SuS können Potenzfunktionen deuten"  # gesetzt → im Export
+    assert document.meta_rows()[1] == ("Sequenzziel:", ("Die SuS können Potenzfunktionen deuten",))
     assert document.rows[0][3] == ("Die SuS können Parameter deuten",)
     assert result.leitkompetenzen[0] == focus  # Rückgabe/Sequenzdatei unverändert
     sequence_text = result.sequence_path.read_text(encoding="utf-8")

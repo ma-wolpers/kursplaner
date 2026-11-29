@@ -7,6 +7,11 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Sequenzziel im Sequenzplan-Export, wenn gesetzt (2026-11-29, Wunsch der Nutzerin; vorher bewusst nie exportiert).
+  - `TopicUnitsPdfDocument.sequenzziel` (Satzanfang „Die SuS können “ über `with_sentence_prefix`) und `meta_rows()` als einzige Stelle für Kopfblock-Labels und -Auswahl (`META_LABEL_*`; Werte über `text_cell`); die Labels standen vorher doppelt in Markdown- und PDF-Renderer.
+  - Export-Hinweis in `action_controller` nur noch bei leeren Leitkompetenzen. Entfernt: unbenutztes `TopicSequencePlanView.is_incomplete` (nur Tests nutzten es; kodierte „Sequenzziel Pflicht“).
+  - Geplant war zusätzlich, Leitkompetenzen im Kopf über `wiki_link_display_text` anzuzeigen – entfällt: jedes Medium löst Links schon selbst auf (Markdown behält sie für Obsidian, PDF über `pdf_text`/`unwrap_wiki_links`).
+  - Tests: `test_export_topic_units_pdf_usecase` (leer → keine Zeile, gesetzt → Zeile), Renderer-Tests (Markdown-Reihenfolge, PDF enthält „Sequenzziel:“), `is_incomplete`-Asserts entfernt.
 - Vorrangig geförderte Kompetenz = oberster `Kompetenzen`-Eintrag (2026-11-29, Wunsch der Nutzerin: nur sie in den Sequenzplan, wie das Stundenziel links).
   - Domain: `sequence_ladder_homes.focus_from_right(entries) -> (vorrangig, weitere)` neben `goals_from_left` (einzige Stelle der Regel, leere Einträge zählen nicht); `SideRules.lead_noun` („Stundenziel“/„vorrangig geförderte Kompetenz“/`None`) als einzige Angabe, welche Seiten einen Kopfbaustein haben.
   - Export: `TopicUnitExportRow.kompetenzen` → `vorrangige_kompetenz: str`, befüllt in `build_export_rows`; `export_row_cells` zeigt nur sie. Sequenzdatei-Sync und PDF/Markdown-Export laufen beide darüber.

@@ -1511,8 +1511,9 @@ class MainWindowActionController:
         warnings: list[str] = []
         if not bool(self.app.sequence_fields_visible_var.get()):
             warnings.append("Die Sequenzfelder sind in der Ansicht aktuell ausgeblendet.")
-        if not result.sequenzziel.strip() or not result.leitkompetenzen:
-            warnings.append("Sequenzziel oder Leitkompetenzen sind für diese Sequenz noch leer.")
+        if not result.leitkompetenzen:
+            # Ein leeres Sequenzziel entfällt im Export ohne Hinweis (Wunsch der Nutzerin 2026-11-29).
+            warnings.append("Die Leitkompetenzen sind für diese Sequenz noch leer.")
 
         if warnings:
             messagebox.showwarning(

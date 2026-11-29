@@ -28,7 +28,7 @@ def _row(idx: int, goal: str = "Ziel") -> tuple:
     )
 
 
-def _document(rows: tuple, *, focus: tuple[str, ...] = ("Modellieren",)) -> TopicUnitsPdfDocument:
+def _document(rows: tuple, *, focus: tuple[str, ...] = ("Modellieren",), goal: str = "") -> TopicUnitsPdfDocument:
     return TopicUnitsPdfDocument(
         document_title="Sequenzplan",
         export_date_text="06.10.2026",
@@ -36,6 +36,7 @@ def _document(rows: tuple, *, focus: tuple[str, ...] = ("Modellieren",)) -> Topi
         sequence_topic="Lineare Funktionen",
         leitkompetenzen=focus,
         rows=rows,
+        sequenzziel=goal,
     )
 
 
@@ -51,7 +52,8 @@ def test_header_meta_block_and_special_characters(tmp_path: Path):
     )
     output = tmp_path / "sequenz.pdf"
 
-    pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows, focus=("Modellieren", "Problemlösen")), output)
+    document = _document(rows, focus=("Modellieren", "Problemlösen"), goal="Die SuS können GOAL7Q & mehr")
+    pdf_renderer.TopicUnitsPdfRenderer().render(document, output)
 
     assert_valid_pdf(
         output,
@@ -61,6 +63,8 @@ def test_header_meta_block_and_special_characters(tmp_path: Path):
             "06.10.2026",
             "Mathematik 7a 2026/27 Hj. 1",
             "Thema der Sequenz:",
+            "Sequenzziel:",
+            "GOAL7Q & mehr",
             "Lineare Funktionen",
             "Problemlösen",
             "A & B",

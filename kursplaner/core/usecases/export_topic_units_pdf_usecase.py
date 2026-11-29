@@ -4,14 +4,16 @@ Exportiert die Sequenz der ausgewählten Einheit: alle Einheiten mit demselben
 Oberthema, auch wenn anderes dazwischen liegt (`topic_sequence_runs.group_into_sequences`,
 dieselbe Regel wie der Sequenzdatei-Sync); eine einzelne Einheit mit Oberthema
 wird allein exportiert.
-Zusätzlich werden die Leitkompetenzen aus der persistenten Sequenzdatei geladen
-(deren Export-Tabelle beim Export aktualisiert wird) und im Kopf des Dokuments
-angezeigt. Das Sequenzziel bleibt programmintern erhalten (Rückgabe, Sequenzdatei),
-erscheint aber nicht im Export. Aufbau des Dokuments nach der Ref-Vorlage
-„Sequenzplan“: Exportdatum, Titel, Kurszeile, Thema der Sequenz, vorrangig
-geförderte Kompetenz(en), Tabelle (`sequence_export_table`). Nur im Dokument
-(nicht in der Sequenzdatei) beginnen Stundenziele mit „Die SuS können “ und
-jede Kompetenz (Kompetenzbezug, nicht leere Leitkompetenzen) mit „Die SuS “.
+Zusätzlich werden Sequenzziel und Leitkompetenzen aus der persistenten
+Sequenzdatei geladen (deren Export-Tabelle beim Export aktualisiert wird) und im
+Kopf des Dokuments angezeigt – das Sequenzziel nur, wenn es gesetzt ist; ein
+leeres Sequenzziel entfällt ohne Hinweis (Wunsch der Nutzerin 2026-11-29).
+Aufbau des Dokuments nach der Ref-Vorlage „Sequenzplan“: Exportdatum, Titel,
+Kurszeile, Kopfblock (`TopicUnitsPdfDocument.meta_rows`: Thema der Sequenz,
+ggf. Sequenzziel, vorrangig geförderte Kompetenz(en)), Tabelle
+(`sequence_export_table`). Nur im Dokument (nicht in der Sequenzdatei) beginnen
+Stunden- und Sequenzziel mit „Die SuS können “ und jede Kompetenz
+(Kompetenzbezug, nicht leere Leitkompetenzen) mit „Die SuS “.
 """
 
 from __future__ import annotations
@@ -34,9 +36,12 @@ from kursplaner.core.domain.wiki_links import strip_wiki_link
 from kursplaner.core.ports.sequence_export import ExportTableRow
 from kursplaner.core.usecases.sequence_export_table import (
     EXPORT_TABLE_HEADERS,
+    GOAL_SENTENCE_PREFIX,
     competency_sentences,
     document_row_cells,
     export_row_cells,
+    text_cell,
+    with_sentence_prefix,
 )
 from kursplaner.core.usecases.sync_sequence_export_table_usecase import SyncSequenceExportTableUseCase
 
@@ -49,8 +54,8 @@ class TopicUnitsPdfDocument:
     """Vollständige, medienneutrale Renderdaten des Sequenzplan-Exports (PDF/Markdown).
 
     Die Spaltenüberschriften sind fester Teil des Exportformats und stehen
-    deshalb nicht hier, sondern einzig in `sequence_export_table.EXPORT_TABLE_HEADERS`.
-    Das Sequenzziel gehört bewusst nicht zum Dokument (nicht im Export).
+    deshalb nicht hier, sondern einzig in `sequence_export_table.EXPORT_TABLE_HEADERS`;
+    die Zeilen des Kopfblocks (Labels und welche Zeile erscheint) einzig in `meta_rows`.
 
     Attributes:
         document_title: Dokumenttitel (``"Sequenzplan"``), auch PDF-Metadatentitel.
@@ -60,6 +65,8 @@ class TopicUnitsPdfDocument:
         leitkompetenzen: Vorrangig geförderte Kompetenzen als Sätze („Die SuS …“).
         rows: Tabellenzeilen (`ExportCell` je Spalte), Kompetenzbezug mit „Die SuS …“,
             Stundenziel mit „Die SuS können …“.
+        sequenzziel: Sequenzziel als Satz („Die SuS können …“); ``""`` = nicht
+            gesetzt, die Zeile entfällt dann im Kopfblock.
     """
 
     document_title: str
@@ -68,6 +75,30 @@ class TopicUnitsPdfDocument:
     sequence_topic: str
     leitkompetenzen: tuple[str, ...]
     rows: tuple[ExportTableRow, ...]
+    sequenzziel: str = ""
+
+    def meta_rows(self) -> tuple[tuple[str, tuple[str, ...]], ...]:
+        """Zeilen des Kopfblocks als ``(Label, Wertzeilen)`` – einzige Stelle für Labels und Auswahl.
+
+        Thema und Kompetenzen stehen immer da (leere Wertzeilen zeigt jedes
+        Medium als „nicht gesetzt“); das Sequenzziel nur, wenn es gesetzt ist.
+        Die Renderer (Markdown, PDF) setzen nur noch Label und Zeilen.
+
+        Returns:
+            Die Zeilen in Anzeigereihenfolge, z. B.
+            ``(("Thema der Sequenz:", ("Brüche",)), ("Sequenzziel:", ("Die SuS können …",)), …)``.
+        """
+        rows: list[tuple[str, tuple[str, ...]]] = [(META_LABEL_TOPIC, text_cell(self.sequence_topic))]
+        goal = text_cell(self.sequenzziel)
+        if goal:
+            rows.append((META_LABEL_GOAL, goal))
+        rows.append((META_LABEL_FOCUS, tuple(entry for entry in self.leitkompetenzen if entry.strip())))
+        return tuple(rows)
+
+
+META_LABEL_TOPIC = "Thema der Sequenz:"
+META_LABEL_GOAL = "Sequenzziel:"
+META_LABEL_FOCUS = "Vorrangig geförderte Kompetenz(en):"
 
 
 @dataclass(frozen=True)
@@ -79,7 +110,7 @@ class ExportTopicUnitsPdfResult:
         title: Kurszeile (für Statusmeldungen der GUI).
         row_count: Anzahl exportierter Einheiten.
         sequence_path: Aktualisierte Sequenzdatei.
-        sequenzziel: Sequenzziel (programmintern, nicht im Export).
+        sequenzziel: Sequenzziel wie gespeichert (im Dokument nur, wenn gesetzt).
         leitkompetenzen: Vorrangig geförderte Kompetenzen.
     """
 
@@ -183,6 +214,7 @@ class ExportTopicUnitsPdfUseCase:
             sequence_topic=sequence.oberthema,
             leitkompetenzen=competency_sentences(sync_result.leitkompetenzen),
             rows=tuple(document_row_cells(row) for row in table_rows),
+            sequenzziel=with_sentence_prefix(sync_result.sequenzziel, GOAL_SENTENCE_PREFIX),
         )
 
         self._renderer.render(document, output_path)

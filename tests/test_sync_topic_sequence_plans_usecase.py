@@ -61,7 +61,6 @@ def test_creates_sequence_file_only_for_runs_with_at_least_two_members(tmp_path)
     assert views[0].sequence_path.exists()
     assert views[0].sequenzziel == ""
     assert views[0].leitkompetenzen == ()
-    assert views[0].is_incomplete is True
 
 
 def test_resync_is_idempotent_and_reads_back_persisted_values(tmp_path):
@@ -87,7 +86,6 @@ def test_resync_is_idempotent_and_reads_back_persisted_values(tmp_path):
     assert second_views[0].sequence_path == first_views[0].sequence_path
     assert second_views[0].sequenzziel == "Ableitungen sicher anwenden"
     assert second_views[0].leitkompetenzen == ("Modellieren",)
-    assert second_views[0].is_incomplete is False
 
 
 def test_no_sequences_detected_returns_empty_list(tmp_path):

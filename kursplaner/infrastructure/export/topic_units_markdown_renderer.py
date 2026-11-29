@@ -31,8 +31,10 @@ class TopicUnitsMarkdownRenderer:
         """
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        focus = LINE_BREAK.join(markdown_inline_text(entry) for entry in document.leitkompetenzen) or _NOT_SET
-        topic = markdown_inline_text(document.sequence_topic) or _NOT_SET
+        meta: list[str] = []
+        for label, values in document.meta_rows():
+            value = LINE_BREAK.join(markdown_inline_text(entry) for entry in values) or _NOT_SET
+            meta += [f"**{label}** {value}", ""]
 
         lines = [
             f"# {markdown_inline_text(document.document_title)}",
@@ -41,10 +43,7 @@ class TopicUnitsMarkdownRenderer:
             "",
             f"Kurs: {markdown_inline_text(document.course_line)}",
             "",
-            f"**Thema der Sequenz:** {topic}",
-            "",
-            f"**Vorrangig geförderte Kompetenz(en):** {focus}",
-            "",
+            *meta,
             *markdown_table_lines(EXPORT_TABLE_HEADERS, document.rows),
         ]
         output_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")

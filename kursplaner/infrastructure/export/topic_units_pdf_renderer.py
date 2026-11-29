@@ -129,7 +129,7 @@ class TopicUnitsPdfRenderer:
         self._cell_style = ParagraphStyle("SeqCell", fontName=regular, fontSize=9.5, leading=12)
 
     def _meta_table(self, document: TopicUnitsPdfDocument, width: float) -> Table:
-        """Baut den randlosen Meta-Block mit grau hinterlegten Labels.
+        """Baut den randlosen Meta-Block mit grau hinterlegten Labels (Zeilen aus `meta_rows`).
 
         Args:
             document: Renderdaten.
@@ -138,14 +138,12 @@ class TopicUnitsPdfRenderer:
         Returns:
             Die zweispaltige Tabelle (Label | Wert).
         """
-        topic = pdf_text(document.sequence_topic) or _NOT_SET
-        focus = "<br/>".join(pdf_text(entry) for entry in document.leitkompetenzen) or _NOT_SET
         rows = [
-            [Paragraph("Thema der Sequenz:", self._meta_label_style), Paragraph(topic, self._meta_value_style)],
             [
-                Paragraph("Vorrangig geförderte Kompetenz(en):", self._meta_label_style),
-                Paragraph(focus, self._meta_value_style),
-            ],
+                Paragraph(pdf_text(label), self._meta_label_style),
+                Paragraph("<br/>".join(pdf_text(entry) for entry in values) or _NOT_SET, self._meta_value_style),
+            ]
+            for label, values in document.meta_rows()
         ]
         label_width = 7.2 * 28.35  # ≈ 7,2 cm
         table = Table(rows, colWidths=[label_width, width - label_width])

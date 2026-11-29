@@ -63,11 +63,6 @@ class TopicSequencePlanView:
         """Grid-Blöcke: je Lauf eine Spannzelle der Sequenzfelder (überlappen nie)."""
         return self.sequence.runs
 
-    @property
-    def is_incomplete(self) -> bool:
-        """Prüft, ob das Sequenzziel leer ist oder noch keine Leitkompetenz eingetragen ist."""
-        return not self.sequenzziel.strip() or not self.leitkompetenzen
-
     def field_text(self, field_key: str) -> str:
         """Liefert den Grid-Zelltext eines der beiden Sequenz-Zielfelder.
 

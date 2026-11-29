@@ -119,5 +119,3 @@ def test_plan_view_field_text_formats_both_fields():
 
     assert view.field_text("Sequenzziel") == "Ziel"
     assert view.field_text("Leitkompetenzen") == "A\n--\nB"
-    assert view.is_incomplete is False
-    assert make_plan_view(run, Path("x.md"), sequenzziel="Z").is_incomplete

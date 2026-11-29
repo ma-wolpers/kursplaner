@@ -117,6 +117,7 @@ def test_meta_values_are_html_neutral_and_pipe_stays_literal(tmp_path: Path):
         sequence_topic="A | B <i>",
         leitkompetenzen=("[[K/Modellieren|Modellieren]]", "x & y"),
         rows=(),
+        sequenzziel="Die SuS können <a> & b",
     )
     output = tmp_path / "seq.md"
 
@@ -125,4 +126,6 @@ def test_meta_values_are_html_neutral_and_pipe_stays_literal(tmp_path: Path):
     text = output.read_text(encoding="utf-8")
     assert "Kurs: Mathe &lt;7a&gt; &amp; Co" in text
     assert "**Thema der Sequenz:** A | B &lt;i&gt;" in text
+    assert "**Sequenzziel:** Die SuS können &lt;a&gt; &amp; b" in text
+    assert text.index("**Thema der Sequenz:**") < text.index("**Sequenzziel:**") < text.index("**Vorrangig")
     assert "**Vorrangig geförderte Kompetenz(en):** [[K/Modellieren|Modellieren]]<br>x &amp; y" in text
