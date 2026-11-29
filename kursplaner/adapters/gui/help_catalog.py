@@ -127,7 +127,8 @@ SEQUENCE_LADDER_HELP: dict[str, str] = {
     ),
     "keys": (
         "Jede Sprosse mit Unterrichtstermin zeigt ihre Einheit: der oberste linke Baustein ist das Stundenziel "
-        "(hervorgehoben), darunter die Teilziele, rechts die Kompetenzen, ganz rechts das Material (YAML "
+        "(hervorgehoben), darunter die Teilziele, rechts die Kompetenzen – die oberste ist die vorrangig "
+        "geförderte (hervorgehoben, nur sie steht im Sequenzplan) –, ganz rechts das Material (YAML "
         "„Material“) als Bausteine über den Ideen („## Ideen“) – Änderungen landen direkt in der Einheit. "
         "Die ersten Zeilen des Ideenfelds, die mit „+ “ beginnen, werden beim Übernehmen Material-Bausteine. "
         "LZK, Hospitation und Ausfall sind gesperrt; „??“-Sprossen sind die Ablage der Sequenzdatei. "

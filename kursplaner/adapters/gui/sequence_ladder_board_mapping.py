@@ -9,9 +9,10 @@ das Board zeigt die oberste Zeile zuerst; die Umrechnung steckt in
 `rung_key`/`rung_index`.
 
 Markierungen: gesperrte Sprossen (LZK/Hospitation/Ausfall) werden gesperrte
-Board-Zeilen; der oberste linke Baustein einer Unterrichts-Sprosse – ihr
-Stundenziel nach der Positionsregel (`sequence_ladder_homes.goals_from_left`) –
-trägt den Ton `EMPHASIS`; Altbestand-Doppelungen (`SequenceLadderView.duplicates`)
+Board-Zeilen; der oberste Baustein jeder Seite mit Kopfbaustein
+(`SideRules.lead_noun`) einer Unterrichts-Sprosse – links ihr Stundenziel
+(`sequence_ladder_homes.goals_from_left`), rechts ihre vorrangig geförderte
+Kompetenz (`focus_from_right`) – trägt den Ton `EMPHASIS`; Altbestand-Doppelungen (`SequenceLadderView.duplicates`)
 den Ton `WARNING` und einen Hinweis im Banner (`view_hints`). Ein Netz-Baustein
 mit Alias (Text ≠ Original seiner Seite) zeigt dieses Original als Notiz unter
 einem Trenner in derselben Karte (`BoardCard.note`, Regel `shows_original`).
@@ -53,7 +54,7 @@ LANE_IDEEN = "ideen"
 
 LANES: tuple[BoardLane, ...] = (
     BoardLane(LANE_INHALT, "Inhaltsbezogen – Stunden- und Teilziele"),
-    BoardLane(LANE_PROZESS, "Prozessbezogen – vorrangig geförderte Kompetenzen"),
+    BoardLane(LANE_PROZESS, "Prozessbezogen – vorrangig und weitere geförderte Kompetenzen"),
     BoardLane(
         LANE_IDEEN,
         "Material und Ideen zur Umsetzung",
@@ -149,10 +150,24 @@ def _row_tint(index: int, view: SequenceLadderView) -> RowTint | None:
 
 
 def _tone(view: SequenceLadderView, ref: BlockRef, position: int, locked: bool) -> CardTone:
+    """Kartenton eines Bausteins.
+
+    ``WARNING`` für Altbestand-Doppelungen; ``EMPHASIS`` für den Kopfbaustein
+    (Position 0) einer Seite mit `SideRules.lead_noun` in einer offenen
+    Unterrichts-Sprosse – Stundenziel links, vorrangig geförderte Kompetenz
+    rechts; sonst ``NORMAL``.
+
+    Args:
+        view: Angezeigte Leiter (Sprossenarten, Doppelungen).
+        ref: Der Baustein.
+        position: Index des Bausteins in seiner Zelle (0 = oben).
+        locked: Ob die Sprosse gesperrt ist.
+    """
     if any(ref in group for group in view.duplicates):
         return CardTone.WARNING
     is_unit = view.rungs[ref.rung].kind is RungKind.UNTERRICHT and not locked
-    return CardTone.EMPHASIS if is_unit and ref.side is LadderSide.INHALT and position == 0 else CardTone.NORMAL
+    is_lead = SIDE_RULES[ref.side].lead_noun is not None and position == 0
+    return CardTone.EMPHASIS if is_unit and is_lead else CardTone.NORMAL
 
 
 def _note(view: SequenceLadderView, block: LadderBlock, side: LadderSide) -> str | None:

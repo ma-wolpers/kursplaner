@@ -7,6 +7,12 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Vorrangig geförderte Kompetenz = oberster `Kompetenzen`-Eintrag (2026-11-29, Wunsch der Nutzerin: nur sie in den Sequenzplan, wie das Stundenziel links).
+  - Domain: `sequence_ladder_homes.focus_from_right(entries) -> (vorrangig, weitere)` neben `goals_from_left` (einzige Stelle der Regel, leere Einträge zählen nicht); `SideRules.lead_noun` („Stundenziel“/„vorrangig geförderte Kompetenz“/`None`) als einzige Angabe, welche Seiten einen Kopfbaustein haben.
+  - Export: `TopicUnitExportRow.kompetenzen` → `vorrangige_kompetenz: str`, befüllt in `build_export_rows`; `export_row_cells` zeigt nur sie. Sequenzdatei-Sync und PDF/Markdown-Export laufen beide darüber.
+  - Board: `_tone` hebt den Kopfbaustein jeder Seite mit `lead_noun` hervor (bisher fest `LadderSide.INHALT`); Spaltentitel rechts „Prozessbezogen – vorrangig und weitere geförderte Kompetenzen“; Hilfe „keys“ ergänzt.
+  - Verworfen: eigenes YAML-Feld für die vorrangige Kompetenz (Migration aller Einheiten, Grid/Dialoge/Policy ohne Mehrwert).
+  - Tests: `test_sequence_ladder_homes` (neu `focus_from_right`), `test_sequence_ladder_board_mapping` (Hervorhebung oben rechts, Ablage nie), `test_sequence_export_table` (nur erste Kompetenz, auch in `build_export_rows`), `test_export_topic_units_pdf_usecase`.
 - [intern] `bw_libs/app_paths.atomic_write_text` schreibt mit `newline=""` (2026-11-28, Freigabe der Nutzerin): unter Windows wurde aus jedem `\n` ein CRLF, obwohl der Vault LF nutzt. Gleich in allen `bw_libs`-Kopien (geprüft von bw-gui `tests/test_consumer_bw_libs_in_sync.py`); Test liegt im Kursplaner (`tests/test_atomic_write_text.py`).
 - UB-Entwicklungslisten ins Frontmatter: `Baustellen`/`Ressourcen` (2026-11-28, Entscheidung der Nutzerin; Namen gewählt von ihr).
   - Domain: `UB_STEPS_FIELD = "Baustellen"`, `UB_RESOURCES_FIELD = "Ressourcen"`; neu `ub_development_lists(yaml)` (einzige Lesestelle, `raise_on_violation(..., allow_scalar=False)`) und `with_ub_development_list(yaml, field, entries)` (einzige Schreibstelle). Damit gilt die Listen-Invariante auch für UB-Felder; die „Ausnahme“ (ARCHITEKTUR_KERN) und der Mehrzeilen-Verschmelzungsfehler (Eintrag weiter unten) entfallen.

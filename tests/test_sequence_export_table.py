@@ -33,7 +33,7 @@ def _row(**overrides) -> TopicUnitExportRow:
         stunden=2,
         stundenthema="Thema",
         stundenziel="Ziel",
-        kompetenzen=("Modellieren", "Argumentieren"),
+        vorrangige_kompetenz="Modellieren",
         material=("[[Material/AB Brüche.pdf|AB 1]]", "Tafelbild"),
     )
     values.update(overrides)
@@ -61,10 +61,10 @@ def test_date_cell_omits_missing_parts_without_placeholders(overrides, expected)
     assert date_hour_cell(_row(**overrides)) == expected
 
 
-def test_one_entry_per_line_for_competencies_and_material():
+def test_only_primary_competence_and_one_material_entry_per_line():
     cells = export_row_cells(_row())
 
-    assert cells[1] == ("Modellieren", "Argumentieren")
+    assert cells[1] == ("Modellieren",)  # nur die vorrangig geförderte Kompetenz
     assert cells[4] == ("AB 1", "Tafelbild")
 
 
@@ -110,7 +110,7 @@ def test_build_export_rows_reads_typed_fields(tmp_path: Path):
             "Oberthema": "Funktionen",
             "Stundenthema": "Thema",
             "Stundenziel": "Ziel",
-            "Kompetenzen": ["K1"],
+            "Kompetenzen": ["K1", "K2"],
             "Material": ["AB"],
         },
     )
@@ -124,7 +124,7 @@ def test_build_export_rows_reads_typed_fields(tmp_path: Path):
         stunden=2,
         stundenthema="Thema",
         stundenziel="Ziel",
-        kompetenzen=("K1",),
+        vorrangige_kompetenz="K1",  # nur die oberste (vorrangig geförderte)
         material=("AB",),
     )
 
@@ -157,10 +157,10 @@ def test_non_list_competencies_violate_the_invariant(tmp_path: Path):
 
 def test_net_links_show_their_title_in_goal_and_competence_cells():
     cells = export_row_cells(
-        _row(stundenziel="[[Mat-KO-4|Terme aufstellen]]", kompetenzen=("[[Inf-PL-24|Algorithmen entwerfen]]", "Frei"))
+        _row(stundenziel="[[Mat-KO-4|Terme aufstellen]]", vorrangige_kompetenz="[[Inf-PL-24|Algorithmen entwerfen]]")
     )
 
-    assert cells[1] == ("Algorithmen entwerfen", "Frei")
+    assert cells[1] == ("Algorithmen entwerfen",)
     assert cells[3] == ("Terme aufstellen",)
 
 
@@ -183,13 +183,13 @@ def test_document_row_prefixes_only_first_goal_line_and_keeps_other_cells():
 
     document_row = document_row_cells(row)
 
-    assert document_row[1] == ("Die SuS Modellieren", "Die SuS Argumentieren")
+    assert document_row[1] == ("Die SuS Modellieren",)
     assert document_row[3] == ("Die SuS können Terme aufstellen", "und vereinfachen")
     assert document_row[0] == row[0] and document_row[2] == row[2] and document_row[4] == row[4]
 
 
 def test_document_row_leaves_empty_goal_and_competence_cells_empty():
-    row = export_row_cells(_row(stundenziel="", kompetenzen=()))
+    row = export_row_cells(_row(stundenziel="", vorrangige_kompetenz=""))
 
     assert document_row_cells(row)[1] == ()
     assert document_row_cells(row)[3] == ()

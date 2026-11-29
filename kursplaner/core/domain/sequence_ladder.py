@@ -66,12 +66,17 @@ class SideRules:
         noun: Was ein Baustein dieser Seite für die Nutzerin ist (Meldungen).
         wording: Formulierung, in der Netz-Bausteine auf dieser Seite stehen;
             ``None`` = die Seite nimmt keine Netz-Bausteine auf.
+        lead_noun: Rolle des obersten Bausteins einer Unterrichts-Sprosse
+            (Positionsregel: `goals_from_left` bzw. `focus_from_right` in
+            `sequence_ladder_homes`); er wird hervorgehoben und allein im
+            Sequenzplan exportiert. ``None`` = kein Kopfbaustein (Material).
     """
 
     field: str
     per_rung: bool
     noun: str
     wording: NetworkWording | None = None
+    lead_noun: str | None = None
 
     @property
     def network(self) -> bool:
@@ -80,8 +85,16 @@ class SideRules:
 
 
 SIDE_RULES: dict[LadderSide, SideRules] = {
-    LadderSide.INHALT: SideRules("inhalt", per_rung=False, noun="Lernziel", wording=NetworkWording.INFINITIVE),
-    LadderSide.PROZESS: SideRules("prozess", per_rung=True, noun="Kompetenz", wording=NetworkWording.TITLE),
+    LadderSide.INHALT: SideRules(
+        "inhalt", per_rung=False, noun="Lernziel", wording=NetworkWording.INFINITIVE, lead_noun="Stundenziel"
+    ),
+    LadderSide.PROZESS: SideRules(
+        "prozess",
+        per_rung=True,
+        noun="Kompetenz",
+        wording=NetworkWording.TITLE,
+        lead_noun="vorrangig geförderte Kompetenz",
+    ),
     LadderSide.MATERIAL: SideRules("material", per_rung=True, noun="Material"),
 }
 """Einzige Tabelle der Seitenregeln; alle Abfragen unten und in den Nachbarmodulen lesen sie."""
@@ -181,7 +194,7 @@ def uniqueness_scope(side: LadderSide, rung: int) -> tuple[object, ...]:
     """Eindeutigkeitsbereich eines Bausteins (aus `SIDE_RULES`, sonst nirgends abgefragt).
 
     Links (Stunden-/Teilziele) ist die ganze Spalte ein Bereich, rechts
-    (vorrangig geförderte Kompetenzen) und beim Material jede Sprosse für sich.
+    (geförderte Kompetenzen, die oberste vorrangig) und beim Material jede Sprosse für sich.
     Zwei Bausteine kollidieren genau dann, wenn ihr Bereich gleich ist und ihre
     Texte übereinstimmen (`collision_keys`).
     """

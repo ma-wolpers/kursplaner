@@ -8,8 +8,8 @@ beim Übernehmen eine Spalte für alle solchen Kompetenzen wählen (`mixed_side`
 ohne Wahl gilt der Primärbereich). Eine Kompetenz ohne auflösbaren Primärbereich
 wird gemeldet, nie geraten. Inhaltsbezogene Hauptkompetenzen (`kompetenzgraph_ebene`) werden über
 Einzelkompetenzen erworben und sind nicht übernehmbar; prozessbezogene
-Hauptkompetenzen sind genau die „vorrangig geförderten Kompetenzen“ der rechten
-Spalte und bleiben übernehmbar. `ladder_import_problem` ist die einzige Stelle
+Hauptkompetenzen sind genau die geförderten Kompetenzen der rechten Spalte
+(die oberste ist die vorrangig geförderte) und bleiben übernehmbar. `ladder_import_problem` ist die einzige Stelle
 dieser Regel (Markieren im Netz und Import fragen beide hier). Der Baustein-Text
 ist das Original der Zielspalte (`CompetenceWording.for_side`: Infinitiv bei
 Lernzielen, Satzform bei Kompetenzen), normalisiert wie nach dem Rundweg durch

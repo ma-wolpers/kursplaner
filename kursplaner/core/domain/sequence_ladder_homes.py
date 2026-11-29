@@ -213,6 +213,30 @@ def goals_from_left(entries: Sequence[str]) -> tuple[str, tuple[str, ...]]:
     return (entries[0], tuple(entries[1:])) if entries else ("", ())
 
 
+def focus_from_right(entries: Sequence[str]) -> tuple[str, tuple[str, ...]]:
+    """Positionsregel rechts: oberster Eintrag = vorrangig geförderte Kompetenz, Rest = weitere.
+
+    Gegenstück zu `goals_from_left`, nur dass rechts beide Rollen in *einem*
+    Listenfeld (``Kompetenzen``) stehen und allein die Reihenfolge entscheidet.
+    Einzige Stelle der Regel; der Sequenzplan-Export (`build_export_rows`)
+    übernimmt nur den ersten Wert. Leere bzw. reine Leerzeichen-Einträge zählen
+    nicht als Kompetenz.
+
+    Args:
+        entries: Gespeicherte Einträge von ``Kompetenzen`` (oben → unten).
+
+    Returns:
+        ``(vorrangig, weitere)``; ``("", ())`` ohne Einträge.
+
+    Example::
+
+        focus_from_right(("[[Mat-KO-2|präsentieren …]]", "[[Mat-KO-3|gehen … ein]]"))
+        # -> ("[[Mat-KO-2|präsentieren …]]", ("[[Mat-KO-3|gehen … ein]]",))
+    """
+    filled = tuple(entry for entry in entries if str(entry).strip())
+    return (filled[0], filled[1:]) if filled else ("", ())
+
+
 def unit_with_entries(unit: UnitContent, side: LadderSide, entries: Sequence[str]) -> UnitContent:
     """Kopie von *unit* mit neuen Einträgen einer Seite (Gegenstück zu `unit_entries`, links per Positionsregel)."""
     if side is LadderSide.INHALT:

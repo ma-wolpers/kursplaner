@@ -152,7 +152,9 @@ def export_row_cells(row: TopicUnitExportRow) -> ExportTableRow:
 
     Reihenfolge wie `EXPORT_TABLE_HEADERS`. Gemeinsam genutzt vom manuellen
     Export und vom Sequenzdatei-Sync, damit beide Tabellen identisch sind.
-    Kompetenzen und Material stehen je ein Eintrag pro Zeile.
+    Der Kompetenzbezug zeigt nur die vorrangig geförderte Kompetenz (wie das
+    Stundenziel links, `TopicUnitExportRow.vorrangige_kompetenz`); Material
+    steht je ein Eintrag pro Zeile.
 
     Args:
         row: Export-DTO der Einheit.
@@ -167,7 +169,7 @@ def export_row_cells(row: TopicUnitExportRow) -> ExportTableRow:
     """
     return (
         date_hour_cell(row),
-        entries_cell(row.kompetenzen),
+        entries_cell((row.vorrangige_kompetenz,) if row.vorrangige_kompetenz else ()),
         text_cell(row.stundenthema),
         text_cell(wiki_link_display_text(row.stundenziel)),
         entries_cell(row.material),

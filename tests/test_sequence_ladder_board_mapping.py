@@ -141,14 +141,17 @@ def test_locked_rungs_become_locked_rows_and_take_no_drop():
     assert can_drop(ladder, A, BoardSlot(rung_key(2), LANE_INHALT, 0))
 
 
-def test_top_left_block_of_a_unit_rung_is_emphasised_only_there():
-    ladder = LADDER.with_rung(0, LadderRung((LadderBlock("A"), LadderBlock("A2")), (LadderBlock("Netz", "Mat-PL-1"),)))
-    ladder = ladder.with_rung(2, LadderRung((LadderBlock("Ablage"),)))
+def test_top_block_of_each_lead_side_of_a_unit_rung_is_emphasised_only_there():
+    prozess = (LadderBlock("Netz", "Mat-PL-1"), LadderBlock("Weitere"))
+    ladder = LADDER.with_rung(0, LadderRung((LadderBlock("A"), LadderBlock("A2")), prozess))
+    ladder = ladder.with_rung(2, LadderRung((LadderBlock("Ablage"),), (LadderBlock("Ablage K"),)))
     rows = {row.key: row for row in board_rows(_view(ladder))}
     unit = rows[rung_key(0)]
-    assert [c.tone for c in unit.cards[LANE_INHALT]] == [CardTone.EMPHASIS, CardTone.NORMAL]
-    assert [c.tone for c in unit.cards[LANE_PROZESS]] == [CardTone.NORMAL]
-    assert [c.tone for c in rows[rung_key(2)].cards[LANE_INHALT]] == [CardTone.NORMAL]  # Ablage: kein Stundenziel
+    assert [c.tone for c in unit.cards[LANE_INHALT]] == [CardTone.EMPHASIS, CardTone.NORMAL]  # Stundenziel
+    assert [c.tone for c in unit.cards[LANE_PROZESS]] == [CardTone.EMPHASIS, CardTone.NORMAL]  # vorrangig
+    ablage = rows[rung_key(2)]
+    assert [c.tone for c in ablage.cards[LANE_INHALT]] == [CardTone.NORMAL]  # Ablage: kein Stundenziel
+    assert [c.tone for c in ablage.cards[LANE_PROZESS]] == [CardTone.NORMAL]  # … und keine vorrangige Kompetenz
 
 
 def test_legacy_duplicates_get_the_warning_tone_and_a_hint():

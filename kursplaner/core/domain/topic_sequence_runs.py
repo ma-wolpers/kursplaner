@@ -29,6 +29,7 @@ from datetime import date
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.export_date_formatting import parse_day_date
 from kursplaner.core.domain.lesson_yaml_policy import lesson_list_entries
+from kursplaner.core.domain.sequence_ladder_homes import focus_from_right
 
 ELIGIBLE_SEQUENCE_TYPES = frozenset({"Unterricht", "LZK", "Hospitation"})
 """Stundentypen, die selbst ein Oberthema tragen und Teil einer Sequenz sein können."""
@@ -292,7 +293,9 @@ class TopicUnitExportRow:
         stunden: Stundenzahl laut Rhythmus (``0`` = unbekannt).
         stundenthema: Stundenthema der Einheit.
         stundenziel: Stundenziel der Einheit.
-        kompetenzen: Einträge des Listenfelds ``Kompetenzen``.
+        vorrangige_kompetenz: Vorrangig geförderte Kompetenz – der oberste
+            Eintrag von ``Kompetenzen`` (`sequence_ladder_homes.focus_from_right`);
+            weitere geförderte Kompetenzen werden nicht exportiert. ``""`` ohne Eintrag.
         material: Einträge des Listenfelds ``Material`` (bei LZK leer).
     """
 
@@ -302,7 +305,7 @@ class TopicUnitExportRow:
     stunden: int
     stundenthema: str
     stundenziel: str
-    kompetenzen: tuple[str, ...]
+    vorrangige_kompetenz: str
     material: tuple[str, ...]
 
 
@@ -345,7 +348,7 @@ def build_export_rows(day_columns: list[DayColumn], member_row_indices: Sequence
                 stunden=day.stunden(),
                 stundenthema=str(day.yaml.get("Stundenthema", "")).strip(),
                 stundenziel=str(day.yaml.get("Stundenziel", "")).strip(),
-                kompetenzen=lesson_list_entries(day.yaml, "Kompetenzen"),
+                vorrangige_kompetenz=focus_from_right(lesson_list_entries(day.yaml, "Kompetenzen"))[0],
                 material=lesson_list_entries(day.yaml, "Material"),
             )
         )

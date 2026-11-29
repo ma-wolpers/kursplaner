@@ -23,6 +23,7 @@ from kursplaner.core.domain.sequence_ladder_homes import (
     UnitContent,
     UnitHome,
     compose_ladder,
+    focus_from_right,
     goals_from_left,
     ladder_homes,
     rung_kind,
@@ -71,6 +72,19 @@ def test_rung_kind_uses_the_one_lesson_type_rule(tmp_path):
 def test_position_rule():
     assert goals_from_left(["Z", "T1", "T2"]) == ("Z", ("T1", "T2"))
     assert goals_from_left([]) == ("", ())
+
+
+@pytest.mark.parametrize(
+    ("entries", "expected"),
+    [
+        (["K1", "K2", "K3"], ("K1", ("K2", "K3"))),
+        (["K1"], ("K1", ())),
+        ([], ("", ())),
+        (["  ", "K1", ""], ("K1", ())),  # leere Einträge zählen nicht
+    ],
+)
+def test_focus_from_right_top_entry_is_the_primary_competence(entries, expected):
+    assert focus_from_right(entries) == expected
 
 
 def _homes():
