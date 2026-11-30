@@ -17,12 +17,12 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
-from kursplaner.adapters.gui.dialog_services import filedialog, messagebox
+from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox
 from kursplaner.adapters.gui.expected_horizon_topic_dialog import ask_expected_horizon_topics
+from kursplaner.adapters.gui.export_selection_dialog import FORMAT_PDF
 
 _LZK_TITLE = "LZK-Kompetenzhorizont"
 _ADHOC_TITLE = "Exportieren als..."
-_REPORTLAB_MISSING = "PDF-Export benötigt das Paket 'reportlab', das in dieser Umgebung nicht installiert ist."
 
 
 class ExpectedHorizonExportFlow:
@@ -78,7 +78,7 @@ class ExpectedHorizonExportFlow:
     def export_lzk(self, *, anchor_row_index: int, selected_index: int) -> None:
         """LZK-Button: Themen wählen, Speicherort wählen, Markdown+PDF schreiben, LZK aktualisieren."""
         if self._lzk_usecase is None:
-            messagebox.showerror(_LZK_TITLE, _REPORTLAB_MISSING, parent=self._app)
+            messagebox.showerror(_LZK_TITLE, REPORTLAB_MISSING_MESSAGE, parent=self._app)
             return
         table = self._app.current_table
         raw_days = list(self._app.raw_day_columns)
@@ -145,10 +145,10 @@ class ExpectedHorizonExportFlow:
 
     def export_adhoc(self, *, anchor_row_index: int, output_format: str) -> None:
         """ "Exportieren als… → Kompetenzhorizont": Ad-hoc-Export ohne Änderung an einer LZK."""
-        is_pdf = output_format == "pdf"
+        is_pdf = output_format == FORMAT_PDF
         usecase = self._pdf_usecase if is_pdf else self._markdown_usecase
         if usecase is None:
-            messagebox.showerror(_ADHOC_TITLE, _REPORTLAB_MISSING, parent=self._app)
+            messagebox.showerror(_ADHOC_TITLE, REPORTLAB_MISSING_MESSAGE, parent=self._app)
             return
         table = self._app.current_table
         raw_days = list(self._app.raw_day_columns)

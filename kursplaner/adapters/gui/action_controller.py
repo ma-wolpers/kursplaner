@@ -26,9 +26,13 @@ from bw_gui.theming import (
 )
 
 from kursplaner.adapters.gui.column_visibility_dialog import ask_column_visibility
-from kursplaner.adapters.gui.dialog_services import filedialog, messagebox, simpledialog
+from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox, simpledialog
 from kursplaner.adapters.gui.expected_horizon_export_flow import ExpectedHorizonExportFlow
-from kursplaner.adapters.gui.export_selection_dialog import ask_export_selection
+from kursplaner.adapters.gui.export_selection_dialog import (
+    LAYOUT_EXPECTED_HORIZON,
+    LAYOUT_LEARNING_PATH,
+    ask_export_selection,
+)
 from kursplaner.adapters.gui.help_catalog import MAIN_WINDOW_HELP, SHADOW_LESSONS_HELP
 from kursplaner.adapters.gui.hover_tooltip import HoverTooltip
 from kursplaner.adapters.gui.kompetenzgraph_dialog import ask_kompetenz_graph
@@ -39,6 +43,7 @@ from kursplaner.adapters.gui.plan_tracked_write import run_plan_tracked_write
 from kursplaner.adapters.gui.popup_window import ScrollablePopupWindow
 from kursplaner.adapters.gui.row_filter_dialog import ask_row_filter
 from kursplaner.adapters.gui.school_wide_cancellation_dialog import SchoolWideCancellationDialog
+from kursplaner.adapters.gui.sequence_plan_export_flow import SequencePlanExportFlow
 from kursplaner.adapters.gui.shortcut_guide import load_shortcut_guide_entries
 from kursplaner.adapters.gui.shortcut_overview_dialog import ShortcutOverviewDialog
 from kursplaner.adapters.gui.timetable_change_dialog import TimetableChangeDialog
@@ -111,8 +116,12 @@ class MainWindowActionController:
         self._history_uc = deps.history_usecase
         self._tracked_write_uc = deps.tracked_write_usecase
         self._extend_plan_to_next_vacation_uc = deps.extend_plan_to_next_vacation_usecase
-        self._export_topic_units_pdf_uc = deps.export_topic_units_pdf_usecase
-        self._export_topic_units_markdown_uc = deps.export_topic_units_markdown_usecase
+        self._sequence_plan_flow = SequencePlanExportFlow(
+            app,
+            pdf_usecase=deps.export_topic_units_pdf_usecase,
+            markdown_usecase=deps.export_topic_units_markdown_usecase,
+            learning_path_usecase=deps.export_learning_path_usecase,
+        )
         self._expected_horizon_flow = ExpectedHorizonExportFlow(
             app,
             lzk_usecase=deps.export_lzk_expected_horizon_usecase,
@@ -1098,11 +1107,7 @@ class MainWindowActionController:
     def export_achievements_report_as_pdf(self, achievements: UbAchievementsResult):
         """Exportiert den aktuell angezeigten UB-Achievement-Fortschritt als PDF-Report."""
         if self._export_achievements_report_pdf_uc is None:
-            messagebox.showerror(
-                "Als PDF exportieren",
-                "PDF-Export benötigt das Paket 'reportlab', das in dieser Umgebung nicht installiert ist.",
-                parent=self.app,
-            )
+            messagebox.showerror("Als PDF exportieren", REPORTLAB_MISSING_MESSAGE, parent=self.app)
             return
 
         default_name = f"Achievement-Report {date.today().strftime('%Y-%m-%d')}.pdf"
@@ -1450,7 +1455,11 @@ class MainWindowActionController:
         )
 
     def export_selected_topic_as_pdf_action(self):
-        """Exportiert die aktuelle Sequenz als Sequenzplan oder Kompetenzhorizont."""
+        """Exportiert die aktuelle Sequenz als Sequenzplan, Lernstrecke oder Kompetenzhorizont.
+
+        Fragt die Exportart ab und delegiert an den passenden Flow
+        (`SequencePlanExportFlow` bzw. `ExpectedHorizonExportFlow`).
+        """
         context = self._single_selection_context()
         if context is None or self.app.current_table is None:
             return
@@ -1460,69 +1469,12 @@ class MainWindowActionController:
             return
 
         _selected_index, row_index, _ = context
-        if selection.layout == "expected_horizon":
+        if selection.layout == LAYOUT_EXPECTED_HORIZON:
             self._expected_horizon_flow.export_adhoc(anchor_row_index=row_index, output_format=selection.output_format)
-            return
-        base_name = "Sequenzplan"
-
-        extension = ".pdf" if selection.output_format == "pdf" else ".md"
-        filetype_label = "PDF" if selection.output_format == "pdf" else "Markdown"
-        default_name = f"{base_name}-Export {date.today().strftime('%Y-%m-%d')}{extension}"
-        selected_file = filedialog.asksaveasfilename(
-            parent=self.app,
-            title="Exportieren als...",
-            defaultextension=extension,
-            initialfile=default_name,
-            filetypes=[(filetype_label, f"*{extension}")],
-        )
-        if not selected_file:
-            return
-
-        output_path = pathlib.Path(selected_file).expanduser().resolve()
-
-        export_uc = (
-            self._export_topic_units_pdf_uc
-            if selection.output_format == "pdf"
-            else self._export_topic_units_markdown_uc
-        )
-        if export_uc is None:
-            messagebox.showerror(
-                "Exportieren als...",
-                "PDF-Export benötigt das Paket 'reportlab', das in dieser Umgebung nicht installiert ist.",
-                parent=self.app,
-            )
-            return
-        try:
-            result = export_uc.execute(
-                table=self.app.current_table,
-                day_columns=list(self.app.raw_day_columns),
-                selected_row_index=row_index,
-                output_path=output_path,
-                export_date=date.today(),
-            )
-        except Exception as exc:
-            messagebox.showerror("Exportieren als...", str(exc), parent=self.app)
-            return
-
-        success_text = (
-            f"{filetype_label} erfolgreich exportiert:\n{result.output_path}\n\n"
-            f"Einheiten: {result.row_count}\nTitel: {result.title}"
-        )
-        warnings: list[str] = []
-        if not bool(self.app.sequence_fields_visible_var.get()):
-            warnings.append("Die Sequenzfelder sind in der Ansicht aktuell ausgeblendet.")
-        if not result.leitkompetenzen:
-            # Ein leeres Sequenzziel entfällt im Export ohne Hinweis (Wunsch der Nutzerin 2026-11-29).
-            warnings.append("Die Leitkompetenzen sind für diese Sequenz noch leer.")
-
-        if warnings:
-            messagebox.showwarning(
-                "Exportieren als...",
-                success_text + "\n\nHinweis:\n- " + "\n- ".join(warnings),
-                parent=self.app,
-            )
+        elif selection.layout == LAYOUT_LEARNING_PATH:
+            self._sequence_plan_flow.export_learning_path(row_index=row_index)
         else:
-            messagebox.showinfo("Exportieren als...", success_text, parent=self.app)
+            self._sequence_plan_flow.export_sequence_plan(row_index=row_index, output_format=selection.output_format)
 
     def export_selected_lzk_expected_horizon_action(self):
         """Exportiert den Kompetenzhorizont der ausgewählten LZK (Themenauswahl, Speicherort, Markdown+PDF)."""

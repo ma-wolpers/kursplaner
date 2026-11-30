@@ -60,7 +60,7 @@ MAIN_WINDOW_HELP: dict[str, str] = {
     "new": "Legt einen neuen Kurs an. Das Kürzel gilt auch in der Kursliste.",
     "refresh": "Lädt Kursübersicht und geöffneten Kursplan neu; Auswahl und Position bleiben. Das Kürzel gilt auch in der Kursliste.",
     "column_visibility": "Blendet Spaltenarten aus oder zeigt sie als dünne Marker an.",
-    "export_as": "Exportiert die aktuelle Sequenz als Sequenzplan oder einen Kompetenzhorizont (PDF/Markdown); beim Kompetenzhorizont werden vorher die Oberthemen bis einschliesslich der gewaehlten Stunde abgefragt, beim PDF zusaetzlich eine leere Aufgaben-Spalte und die Schriftgroesse.",
+    "export_as": "Exportiert die aktuelle Sequenz als Sequenzplan, als Lernstrecke (Blatt fuer die Lerngruppe mit Pfeil bis zum Sequenzziel, nur PDF, braucht ein Sequenzziel) oder einen Kompetenzhorizont (PDF/Markdown); beim Kompetenzhorizont werden vorher die Oberthemen bis einschliesslich der gewaehlten Stunde abgefragt, beim PDF zusaetzlich eine leere Aufgaben-Spalte und die Schriftgroesse.",
     "undo": "Macht die letzte Plan-Änderung rückgängig. Das Kürzel gilt im Plan, nicht im Textfeld.",
     "redo": "Stellt die letzte Rücknahme wieder her. Das Kürzel gilt im Plan, nicht im Textfeld.",
     "as_unterricht": "Markiert die ausgewählte Spalte als Unterricht.",

@@ -44,6 +44,7 @@ from kursplaner.core.usecases.edit_sequence_ladder_usecase import EditSequenceLa
 from kursplaner.core.usecases.expected_horizon_topic_query_usecase import ExpectedHorizonTopicQueryUseCase
 from kursplaner.core.usecases.export_achievements_report_usecase import ExportAchievementsReportUseCase
 from kursplaner.core.usecases.export_expected_horizon_usecase import ExportExpectedHorizonUseCase
+from kursplaner.core.usecases.export_learning_path_usecase import ExportLearningPathUseCase
 from kursplaner.core.usecases.export_lzk_expected_horizon_usecase import ExportLzkExpectedHorizonUseCase
 from kursplaner.core.usecases.export_topic_units_pdf_usecase import ExportTopicUnitsPdfUseCase
 from kursplaner.core.usecases.extend_plan_to_next_vacation_usecase import ExtendPlanToNextVacationUseCase
@@ -113,6 +114,7 @@ from kursplaner.infrastructure.export.expected_horizon_pdf_renderer import (
     REPORTLAB_AVAILABLE,
     ExpectedHorizonPdfRenderer,
 )
+from kursplaner.infrastructure.export.learning_path_pdf_renderer import LearningPathPdfRenderer
 from kursplaner.infrastructure.export.topic_units_markdown_renderer import TopicUnitsMarkdownRenderer
 from kursplaner.infrastructure.export.topic_units_pdf_renderer import TopicUnitsPdfRenderer
 from kursplaner.infrastructure.rendering.markdown_html_renderer import PythonMarkdownHtmlRenderer
@@ -226,7 +228,8 @@ class GuiDependencies:
     export_expected_horizon_markdown_usecase: ExportExpectedHorizonUseCase
     export_lzk_expected_horizon_usecase: ExportLzkExpectedHorizonUseCase | None
     export_achievements_report_pdf_usecase: ExportAchievementsReportUseCase | None
-    """`None`, wenn `reportlab` fehlt (siehe `REPORTLAB_AVAILABLE`) -- diese vier
+    export_learning_path_usecase: ExportLearningPathUseCase | None
+    """`None`, wenn `reportlab` fehlt (siehe `REPORTLAB_AVAILABLE`) -- diese fünf
     Usecases erzeugen ausschliesslich PDFs bzw. (LZK) zwingend PDF+Markdown im
     selben Zug und sind ohne `reportlab` nicht sinnvoll nutzbar."""
     cleanup_lzk_expected_horizon_links_usecase: CleanupLzkExpectedHorizonLinksUseCase
@@ -495,6 +498,13 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
     export_topic_units_markdown_usecase = ExportTopicUnitsPdfUseCase(
         renderer=TopicUnitsMarkdownRenderer(), sequence_export_sync=sync_sequence_export_table_usecase
     )
+    export_learning_path_usecase = (
+        ExportLearningPathUseCase(
+            renderer=LearningPathPdfRenderer(), sequence_export_sync=sync_sequence_export_table_usecase
+        )
+        if REPORTLAB_AVAILABLE
+        else None
+    )
     export_expected_horizon_pdf_usecase = (
         ExportExpectedHorizonUseCase(renderer=ExpectedHorizonPdfRenderer()) if REPORTLAB_AVAILABLE else None
     )
@@ -626,6 +636,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         export_expected_horizon_markdown_usecase=export_expected_horizon_markdown_usecase,
         export_lzk_expected_horizon_usecase=export_lzk_expected_horizon_usecase,
         export_achievements_report_pdf_usecase=export_achievements_report_pdf_usecase,
+        export_learning_path_usecase=export_learning_path_usecase,
         cleanup_lzk_expected_horizon_links_usecase=cleanup_lzk_expected_horizon_links_usecase,
         migrate_oberthema_list_usecase=migrate_oberthema_list_usecase,
         reconcile_plan_topic_links_usecase=reconcile_plan_topic_links_usecase,
