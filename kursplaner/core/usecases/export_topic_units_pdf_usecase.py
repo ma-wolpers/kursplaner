@@ -3,7 +3,8 @@
 Exportiert die Sequenz der ausgewählten Einheit: alle Einheiten mit demselben
 Oberthema, auch wenn anderes dazwischen liegt (`topic_sequence_runs.group_into_sequences`,
 dieselbe Regel wie der Sequenzdatei-Sync); eine einzelne Einheit mit Oberthema
-wird allein exportiert.
+wird allein exportiert. Auswahl und Sequenzdatei-Sync kommen aus der gemeinsamen
+Quelle `sequence_export_source.load_sequence_export` (auch für die Lernstrecke).
 Zusätzlich werden Sequenzziel und Leitkompetenzen aus der persistenten
 Sequenzdatei geladen (deren Export-Tabelle beim Export aktualisiert wird) und im
 Kopf des Dokuments angezeigt – das Sequenzziel nur, wenn es gesetzt ist; ein
@@ -23,23 +24,16 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol
 
-from kursplaner.core.domain.day_column import DayColumn, day_for_row
+from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.export_date_formatting import extract_term_token, schoolyear_from_term
 from kursplaner.core.domain.plan_table import PlanTableData
-from kursplaner.core.domain.topic_sequence_runs import (
-    EXPORTABLE_LESSON_TYPES,
-    build_export_rows,
-    compute_topic_sequences,
-    find_sequence_for_row_index,
-)
 from kursplaner.core.domain.wiki_links import strip_wiki_link
 from kursplaner.core.ports.sequence_export import ExportTableRow
+from kursplaner.core.usecases.sequence_export_source import load_sequence_export
 from kursplaner.core.usecases.sequence_export_table import (
-    EXPORT_TABLE_HEADERS,
     GOAL_SENTENCE_PREFIX,
     competency_sentences,
     document_row_cells,
-    export_row_cells,
     text_cell,
     with_sentence_prefix,
 )
@@ -173,23 +167,13 @@ class ExportTopicUnitsPdfUseCase:
                 exportierbar ist, kein Oberthema trägt oder die Sequenz keine
                 exportierbaren Zeilen enthält.
         """
-        selected_day = day_for_row(day_columns, selected_row_index)
-        if selected_day is None:
-            raise RuntimeError("Es ist keine gueltige Einheit ausgewaehlt.")
-
-        selected_type = selected_day.lesson_type()
-        if selected_type not in EXPORTABLE_LESSON_TYPES:
-            raise RuntimeError("Der Export ist nur fuer Unterrichts- oder LZK-Einheiten verfuegbar.")
-
-        # min_members=1: auch eine einzelne Einheit mit Oberthema ist exportierbar.
-        sequences = compute_topic_sequences(day_columns, min_members=1)
-        sequence = find_sequence_for_row_index(sequences, selected_row_index)
-        if sequence is None or not sequence.oberthema:
-            raise RuntimeError("Die ausgewaehlte Einheit hat kein Oberthema.")
-
-        rows = build_export_rows(day_columns, sequence.member_row_indices)
-        if not rows:
-            raise RuntimeError("Keine Einheiten fuer das ausgewaehlte Oberthema gefunden.")
+        source = load_sequence_export(
+            table=table,
+            day_columns=day_columns,
+            selected_row_index=selected_row_index,
+            sequence_export_sync=self._sequence_export_sync,
+        )
+        sync_result = source.sync_result
 
         term_token = extract_term_token(table)
         halfyear = term_token[-1]
@@ -199,21 +183,13 @@ class ExportTopicUnitsPdfUseCase:
         group = strip_wiki_link(str(table.metadata.get("Lerngruppe", ""))).strip() or "Lerngruppe"
         title = f"{subject} {group} {schoolyear} Hj. {halfyear}"
 
-        table_rows = tuple(export_row_cells(row) for row in rows)
-        sync_result = self._sequence_export_sync.execute(
-            table=table,
-            oberthema=sequence.oberthema,
-            headers=EXPORT_TABLE_HEADERS,
-            rows=table_rows,
-        )
-
         document = TopicUnitsPdfDocument(
             document_title=SEQUENCE_PLAN_TITLE,
             export_date_text=export_date.strftime("%d.%m.%Y"),
             course_line=title,
-            sequence_topic=sequence.oberthema,
+            sequence_topic=source.oberthema,
             leitkompetenzen=competency_sentences(sync_result.leitkompetenzen),
-            rows=tuple(document_row_cells(row) for row in table_rows),
+            rows=tuple(document_row_cells(row) for row in source.table_rows),
             sequenzziel=with_sentence_prefix(sync_result.sequenzziel, GOAL_SENTENCE_PREFIX),
         )
 
@@ -221,7 +197,7 @@ class ExportTopicUnitsPdfUseCase:
         return ExportTopicUnitsPdfResult(
             output_path=output_path,
             title=title,
-            row_count=len(rows),
+            row_count=len(source.rows),
             sequence_path=sync_result.sequence_path,
             sequenzziel=sync_result.sequenzziel,
             leitkompetenzen=sync_result.leitkompetenzen,

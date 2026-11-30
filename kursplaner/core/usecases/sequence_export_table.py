@@ -46,18 +46,29 @@ GOAL_SENTENCE_PREFIX = "Die SuS können "
 COMPETENCY_SENTENCE_PREFIX = "Die SuS "
 """Satzanfang vor jeder Kompetenz (Kompetenzbezug und Leitkompetenzen) im Export-Dokument."""
 
+LEARNER_GOAL_PREFIX = "Ihr könnt "
+"""Satzanfang vor Sequenz- und Stundenzielen der Lernstrecke (Ansprache der Lerngruppe)."""
 
-def with_sentence_prefix(text: str, prefix: str) -> str:
+LEARNER_COMPETENCY_PREFIX = "Wir "
+"""Satzanfang vor Kompetenzen der Lernstrecke; Kompetenzen stehen in 3. Person Plural
+(„führen … durch“), die Verbform passt deshalb unverändert zu „Wir“."""
+
+
+def with_sentence_prefix(text: str, prefix: str, *, replaces: tuple[str, ...] = ()) -> str:
     """Stellt *prefix* vor einen Satz, sofern er nicht leer ist und noch nicht so beginnt.
 
     Der Vergleich ignoriert Groß-/Kleinschreibung, damit ein bereits
-    ausformuliertes ``"Die SuS können …"`` nicht doppelt beginnt. Ein
-    eingebetteter Wiki-Link bleibt unangetastet (Darstellung ist Sache des
-    jeweiligen Mediums).
+    ausformuliertes ``"Die SuS können …"`` nicht doppelt beginnt. Beginnt der
+    Satz mit einem der Satzanfänge aus *replaces*, wird dieser zuerst entfernt –
+    so wird aus einem ausformulierten ``"Die SuS können …"`` in der Lernstrecke
+    ``"Ihr könnt …"`` statt ``"Ihr könnt Die SuS können …"``. Ein eingebetteter
+    Wiki-Link bleibt unangetastet (Darstellung ist Sache des jeweiligen Mediums).
 
     Args:
         text: Satz (darf leer sein).
         prefix: Satzanfang inkl. abschließendem Leerzeichen.
+        replaces: Andere Satzanfänge derselben Aussage (inkl. Leerzeichen), die
+            durch *prefix* ersetzt werden.
 
     Returns:
         Der getrimmte Satz mit Satzanfang bzw. ``""`` bei leerem Text.
@@ -66,8 +77,15 @@ def with_sentence_prefix(text: str, prefix: str) -> str:
 
         with_sentence_prefix("[[Mat-GF-29|führen … durch]]", "Die SuS ")
         # -> "Die SuS [[Mat-GF-29|führen … durch]]"
+        with_sentence_prefix("Die SuS können Brüche addieren", "Ihr könnt ", replaces=("Die SuS können ",))
+        # -> "Ihr könnt Brüche addieren"
     """
     stripped = str(text).strip()
+    for other in replaces:
+        # Auch ein Satz, der nur aus dem (getrimmten) Satzanfang besteht, gilt als dessen Form.
+        if stripped.casefold().startswith(other.casefold()) or stripped.casefold() == other.strip().casefold():
+            stripped = stripped[len(other) :].strip()
+            break
     if not stripped or stripped.casefold().startswith(prefix.casefold()):
         return stripped
     return prefix + stripped
@@ -95,18 +113,34 @@ def document_row_cells(row: ExportTableRow) -> ExportTableRow:
     return tuple(cells)
 
 
-def competency_sentences(entries: tuple[str, ...]) -> tuple[str, ...]:
-    """Formuliert Kompetenzen als Sätze mit `COMPETENCY_SENTENCE_PREFIX`; leere entfallen.
+def competency_sentences(
+    entries: tuple[str, ...],
+    prefix: str = COMPETENCY_SENTENCE_PREFIX,
+    *,
+    replaces: tuple[str, ...] = (),
+) -> tuple[str, ...]:
+    """Formuliert Kompetenzen als Sätze mit *prefix*; leere entfallen.
 
-    Einzige Regel für Kompetenzbezug-Zellen und Leitkompetenzen.
+    Einzige Regel für Kompetenzbezug-Zellen und Leitkompetenzen – im
+    Sequenzplan mit `COMPETENCY_SENTENCE_PREFIX` („Die SuS …“), in der
+    Lernstrecke mit `LEARNER_COMPETENCY_PREFIX` („Wir …“, ersetzt dann ein
+    bereits ausformuliertes „Die SuS “).
 
     Args:
         entries: Kompetenzen (Zellzeilen oder Leitkompetenzen der Sequenzdatei).
+        prefix: Satzanfang; Standard ist „Die SuS “.
+        replaces: Satzanfänge, die durch *prefix* ersetzt werden
+            (siehe `with_sentence_prefix`).
 
     Returns:
-        Je nicht leerem Eintrag ``"Die SuS <Eintrag>"``.
+        Je nicht leerem Eintrag ``"<prefix><Eintrag>"``.
+
+    Example::
+
+        competency_sentences(("modellieren", ""), LEARNER_COMPETENCY_PREFIX, replaces=(COMPETENCY_SENTENCE_PREFIX,))
+        # -> ("Wir modellieren",)
     """
-    return tuple(with_sentence_prefix(entry, COMPETENCY_SENTENCE_PREFIX) for entry in entries if str(entry).strip())
+    return tuple(with_sentence_prefix(entry, prefix, replaces=replaces) for entry in entries if str(entry).strip())
 
 
 def date_hour_cell(row: TopicUnitExportRow) -> ExportCell:

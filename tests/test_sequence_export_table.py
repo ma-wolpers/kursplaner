@@ -12,8 +12,11 @@ from kursplaner.core.domain.topic_sequence_runs import (
 )
 from kursplaner.core.domain.wiki_links import wiki_link_display_text
 from kursplaner.core.usecases.sequence_export_table import (
+    COMPETENCY_SENTENCE_PREFIX,
     EXPORT_TABLE_HEADERS,
     GOAL_SENTENCE_PREFIX,
+    LEARNER_COMPETENCY_PREFIX,
+    LEARNER_GOAL_PREFIX,
     competency_sentences,
     date_hour_cell,
     document_row_cells,
@@ -203,3 +206,28 @@ def test_competencies_become_sentences_and_empty_ones_drop():
         "Die SuS modellieren",
     )
     assert competency_sentences(()) == ()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Brüche addieren", "Ihr könnt Brüche addieren"),
+        ("Die SuS können Brüche addieren", "Ihr könnt Brüche addieren"),  # SuS-Form wird ersetzt
+        ("die sus können Brüche addieren", "Ihr könnt Brüche addieren"),
+        ("Ihr könnt Brüche addieren", "Ihr könnt Brüche addieren"),  # kein doppelter Satzanfang
+        ("Die SuS können ", ""),  # nur Satzanfang → leer
+        ("", ""),
+    ],
+)
+def test_learner_goal_prefix_replaces_sus_form(text, expected):
+    assert with_sentence_prefix(text, LEARNER_GOAL_PREFIX, replaces=(GOAL_SENTENCE_PREFIX,)) == expected
+
+
+def test_learner_competencies_use_wir_and_replace_sus_form():
+    entries = ("[[Mat-GF-29|führen … durch]]", "Die SuS modellieren", " ", "Wir argumentieren")
+
+    assert competency_sentences(entries, LEARNER_COMPETENCY_PREFIX, replaces=(COMPETENCY_SENTENCE_PREFIX,)) == (
+        "Wir [[Mat-GF-29|führen … durch]]",
+        "Wir modellieren",
+        "Wir argumentieren",
+    )
