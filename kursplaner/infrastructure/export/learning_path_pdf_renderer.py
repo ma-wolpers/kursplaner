@@ -1,12 +1,18 @@
 """PDF-Renderer der Lernstrecke (A4 hoch, genau eine Seite).
 
-Aufbau von oben nach unten: Thema der Sequenz klein und grau, darunter ein
-hellgrau hinterlegter Zielkasten mit dem Sequenzziel (groß, fett) und den
-Leitkompetenzen (kleiner, grau). Links läuft ein dicker Pfeil vom unteren Rand
-bis direkt unter den Zielkasten. Je Einheit kreuzt ihn eine Markierung wie auf
-einem Zahlenstrahl: links davon das Datum (rechtsbündig), rechts Stundenthema
-(fett), Stundenziel und vorrangige Kompetenz (kleiner, grau). Die erste Stunde
-steht unten, die letzte direkt unter dem Ziel.
+Aufbau von oben nach unten: ein hellgrau hinterlegter Zielkasten, der wie eine
+vergrößerte Station (`HEADER_SCALE`) aufgebaut ist: Thema der Sequenz als
+Überschrift, Sequenzziel, Leitkompetenzen. Links läuft ein dicker Pfeil vom
+unteren Rand bis direkt unter den Zielkasten. Je Einheit kreuzt ihn eine
+Markierung wie auf einem Zahlenstrahl: links davon das Datum (rechtsbündig),
+rechts der Textblock der Stunde. Die erste Stunde steht unten, die letzte direkt
+unter dem Ziel.
+
+Kopf und Stationen teilen einen Textblock-Aufbau (`_block_styles`,
+`_block_paragraphs`): Thema fett, Ziel mit `GOAL_SYMBOL`, jede Kompetenz mit
+`COMPETENCY_SYMBOL` in Grau, aber so groß wie das Ziel. Unterschieden wird über
+Schnitt und Symbol, nicht über nach unten abnehmende Größe (Probevariante D,
+Entscheidung der Nutzerin 2026-11-30).
 
 Platzverteilung: `station_tops` setzt die Markierungen in gleichen Abständen,
 solange jede Einheit in ihren Abschnitt passt, sonst nach Textmenge. Passt auch
@@ -23,11 +29,13 @@ aus `pdf_fonts.register_pdf_fonts` (ARCHITEKTUR_KERN §35).
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
+from kursplaner.core.ports.sequence_export import ExportCell
 from kursplaner.core.usecases.export_learning_path_usecase import LearningPathDocument, LearningPathStation
 from kursplaner.infrastructure.export.pdf_fonts import register_pdf_fonts
-from kursplaner.infrastructure.export.topic_units_pdf_renderer import cell_markup, pdf_text
+from kursplaner.infrastructure.export.topic_units_pdf_renderer import cell_markup
 
 try:
     from reportlab.lib import colors  # type: ignore[import-not-found]
@@ -46,6 +54,15 @@ die Verfügbarkeitsprüfung liegt bei `wiring.py`."""
 FONT_SCALES: tuple[float, ...] = (1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65)
 """Schriftstufen der Einheiten (Faktor auf `_STATION_SIZES`); die letzte ist die Mindestgröße."""
 
+HEADER_SCALE = 1.55
+"""Größe des Zielkastens relativ zu einer Station: gleicher Aufbau, nur größer."""
+
+GOAL_SYMBOL = "◎"
+"""Symbol vor jedem Ziel (Sequenz- und Stundenziel)."""
+
+COMPETENCY_SYMBOL = "◆"
+"""Symbol vor jeder Kompetenz (Leitkompetenzen und vorrangige Kompetenz)."""
+
 _MARGIN_X = 40.0
 _MARGIN_TOP = 40.0
 _MARGIN_BOTTOM = 36.0
@@ -57,7 +74,7 @@ _TICK_RIGHT = 13.0
 _TEXT_GAP = 22.0
 _BOX_PADDING = 10.0
 _MIN_GAP = 6.0
-_STATION_SIZES = {"topic": 11.5, "goal": 10.5, "competency": 9.0, "date": 10.0}
+_STATION_SIZES = {"topic": 11.5, "goal": 10.5, "competency": 10.5, "date": 10.0}
 _INK = "#222222"
 _ARROW_COLOR = "#4A4A4A"
 _MUTED = "#666666"
@@ -109,68 +126,135 @@ def station_tops(heights: Sequence[float], available: float, min_gap: float) -> 
     return tops
 
 
+@dataclass(frozen=True)
+class _PathGeometry:
+    """Waagerechte Lage von Pfeil und Textspalte sowie die Unterkante des Stationsbereichs."""
+
+    arrow_x: float
+    text_x: float
+    text_width: float
+    region_bottom: float
+
+
+def _block_height(block: Sequence[Paragraph], width: float) -> float:
+    """Höhe eines Textblocks inkl. der Absatzabstände (``spaceBefore`` ab dem zweiten Absatz).
+
+    Args:
+        block: Absätze von oben nach unten.
+        width: Satzbreite.
+
+    Returns:
+        Gesamthöhe in pt.
+    """
+    return sum(p.wrap(width, 10_000)[1] + (p.style.spaceBefore if i else 0) for i, p in enumerate(block))
+
+
+def _draw_block(canvas: Canvas, block: Sequence[Paragraph], x: float, top: float, width: float) -> None:
+    """Setzt einen Textblock mit Oberkante *top* (gleiche Abstände wie `_block_height`).
+
+    Args:
+        canvas: Ziel-Canvas.
+        block: Absätze von oben nach unten.
+        x: Linke Kante.
+        top: Oberkante.
+        width: Satzbreite.
+    """
+    cursor = top
+    for index, paragraph in enumerate(block):
+        cursor -= paragraph.wrap(width, 10_000)[1] + (paragraph.style.spaceBefore if index else 0)
+        paragraph.drawOn(canvas, x, cursor)
+
+
 class LearningPathPdfRenderer:
     """Rendert die Lernstrecke als einseitiges A4-PDF im Hochformat."""
 
     def __init__(self):
-        """Registriert die gebündelte Schrift und baut die festen Kopf-Absatzformate."""
+        """Registriert die gebündelte Schrift."""
         self._fonts = register_pdf_fonts()
-        regular, bold = self._fonts.regular, self._fonts.bold
-        muted = colors.HexColor(_MUTED)
-        self._topic_style = ParagraphStyle("LpTopic", fontName=regular, fontSize=11, leading=14, textColor=muted)
-        self._goal_style = ParagraphStyle("LpGoal", fontName=bold, fontSize=16, leading=20)
-        self._goal_focus_style = ParagraphStyle(
-            "LpGoalFocus", fontName=regular, fontSize=10.5, leading=13.5, textColor=muted, spaceBefore=4
-        )
 
-    def _station_styles(self, scale: float) -> dict[str, ParagraphStyle]:
-        """Absatzformate einer Einheit für eine Schriftstufe.
+    def _block_styles(self, scale: float) -> dict[str, ParagraphStyle]:
+        """Absatzformate eines Textblocks (Station oder Kopf) für eine Größenstufe.
+
+        Kopf und Stationen nutzen dieselben Formate – der Kopf mit
+        `HEADER_SCALE`, die Stationen mit einer Stufe aus `FONT_SCALES` –, damit
+        Thema, Ziel und Kompetenz überall gleich aussehen. Unterschieden werden
+        sie über Schnitt und Symbol statt über abnehmende Größe (Entscheidung
+        der Nutzerin 2026-11-30, Probevariante D): Thema fett, Ziel mit
+        `GOAL_SYMBOL`, Kompetenz mit `COMPETENCY_SYMBOL` in Grau, aber so groß
+        wie das Ziel. Die Symbole hängen links aus, Folgezeilen fluchten mit dem Text.
 
         Args:
-            scale: Faktor aus `FONT_SCALES`.
+            scale: Faktor auf `_STATION_SIZES`.
 
         Returns:
-            Formate ``topic`` (fett), ``goal`` und ``competency`` (grau).
+            Formate ``topic``, ``goal`` und ``competency``.
         """
         sizes = {key: size * scale for key, size in _STATION_SIZES.items()}
+        bullet = {"leftIndent": 14 * scale, "bulletIndent": 0, "bulletFontName": self._fonts.regular}
+
+        def style(name: str, key: str, font: str, color: str = _INK, **extra) -> ParagraphStyle:
+            return ParagraphStyle(
+                name,
+                fontName=font,
+                fontSize=sizes[key],
+                leading=sizes[key] * 1.25,
+                textColor=colors.HexColor(color),
+                spaceBefore=2 * scale if key != "topic" else 0,
+                **extra,
+            )
+
         return {
-            "topic": ParagraphStyle(
-                "LpStTopic", fontName=self._fonts.bold, fontSize=sizes["topic"], leading=sizes["topic"] * 1.22
+            "topic": style("LpTopic", "topic", self._fonts.bold),
+            "goal": style(
+                "LpGoal",
+                "goal",
+                self._fonts.regular,
+                bulletText=GOAL_SYMBOL,
+                bulletFontSize=sizes["goal"] * 0.95,
+                **bullet,
             ),
-            "goal": ParagraphStyle(
-                "LpStGoal", fontName=self._fonts.regular, fontSize=sizes["goal"], leading=sizes["goal"] * 1.22
-            ),
-            "competency": ParagraphStyle(
-                "LpStFocus",
-                fontName=self._fonts.regular,
-                fontSize=sizes["competency"],
-                leading=sizes["competency"] * 1.22,
-                textColor=colors.HexColor(_MUTED),
+            "competency": style(
+                "LpFocus",
+                "competency",
+                self._fonts.regular,
+                _MUTED,
+                bulletText=COMPETENCY_SYMBOL,
+                bulletFontSize=sizes["competency"] * 0.95,
+                bulletColor=colors.HexColor(_MUTED),
+                **bullet,
             ),
         }
 
     @staticmethod
-    def _station_paragraphs(station: LearningPathStation, styles: dict[str, ParagraphStyle]) -> list[Paragraph]:
-        """Absätze einer Einheit (Thema, Ziel, Kompetenz); leere Teile entfallen.
+    def _block_paragraphs(
+        topic: ExportCell, goal: ExportCell, competencies: ExportCell, styles: dict[str, ParagraphStyle]
+    ) -> list[Paragraph]:
+        """Absätze eines Blocks (Thema, Ziel, Kompetenzen); leere Ziel-/Kompetenzteile entfallen.
 
-        Ein Thema ohne Text wird als leere Zeile gesetzt, damit die Markierung
-        immer eine erste Zeile hat, an der sie ausgerichtet ist.
+        Ein Thema ohne Text wird als leere Zeile gesetzt, damit eine Markierung
+        immer eine erste Zeile hat, an der sie ausgerichtet ist. Das Ziel ist
+        ein Absatz (mehrzeilige Ziele bleiben ein Ziel mit einem Symbol); jede
+        Kompetenz ist ein eigener Absatz mit eigenem Symbol.
 
         Args:
-            station: Markierungsdaten.
-            styles: Formate aus `_station_styles`.
+            topic: Themenzeilen.
+            goal: Zielzeilen.
+            competencies: Kompetenzen, je Eintrag eine.
+            styles: Formate aus `_block_styles`.
 
         Returns:
             Die Absätze von oben nach unten.
         """
-        paragraphs = [Paragraph(cell_markup(station.topic) or "&nbsp;", styles["topic"])]
-        for key, cell in (("goal", station.goal), ("competency", station.competencies)):
-            if cell:
-                paragraphs.append(Paragraph(cell_markup(cell), styles[key]))
+        paragraphs = [Paragraph(cell_markup(topic) or "&nbsp;", styles["topic"])]
+        if goal:
+            paragraphs.append(Paragraph(cell_markup(goal), styles["goal"]))
+        paragraphs.extend(Paragraph(cell_markup((entry,)), styles["competency"]) for entry in competencies)
         return paragraphs
 
     def _draw_header(self, canvas: Canvas, document: LearningPathDocument, page_w: float, page_h: float) -> float:
-        """Zeichnet Thema und Zielkasten und liefert die Unterkante des Kastens.
+        """Zeichnet den Zielkasten (Thema, Sequenzziel, Leitkompetenzen) und liefert seine Unterkante.
+
+        Der Kasten ist wie eine Station aufgebaut, nur in `HEADER_SCALE`.
 
         Args:
             canvas: Ziel-Canvas.
@@ -182,27 +266,20 @@ class LearningPathPdfRenderer:
             y-Koordinate der Kastenunterkante (Spitze des Pfeils).
         """
         width = page_w - 2 * _MARGIN_X
-        topic = Paragraph(pdf_text(document.sequence_topic), self._topic_style)
-        _w, topic_h = topic.wrap(width, page_h)
-        y = page_h - _MARGIN_TOP - topic_h
-        topic.drawOn(canvas, _MARGIN_X, y)
-
-        inner = [Paragraph(cell_markup(document.goal), self._goal_style)]
-        if document.goal_competencies:
-            inner.append(Paragraph(cell_markup(document.goal_competencies), self._goal_focus_style))
+        block = self._block_paragraphs(
+            (document.sequence_topic,),
+            document.goal,
+            document.goal_competencies,
+            self._block_styles(HEADER_SCALE),
+        )
         inner_width = width - 2 * _BOX_PADDING
-        heights = [paragraph.wrap(inner_width, page_h)[1] for paragraph in inner]
-        spacing = sum(paragraph.style.spaceBefore for paragraph in inner[1:])
-        box_h = sum(heights) + spacing + 2 * _BOX_PADDING
-        box_bottom = y - 6 - box_h
+        box_h = _block_height(block, inner_width) + 2 * _BOX_PADDING
+        box_bottom = page_h - _MARGIN_TOP - box_h
         canvas.setFillColor(colors.HexColor(_BOX_FILL))
         canvas.setStrokeColor(colors.HexColor(_BOX_STROKE))
         canvas.setLineWidth(0.8)
         canvas.roundRect(_MARGIN_X, box_bottom, width, box_h, 6, stroke=1, fill=1)
-        cursor = box_bottom + box_h - _BOX_PADDING
-        for index, (paragraph, height) in enumerate(zip(inner, heights)):
-            cursor -= height + (paragraph.style.spaceBefore if index else 0)
-            paragraph.drawOn(canvas, _MARGIN_X + _BOX_PADDING, cursor)
+        _draw_block(canvas, block, _MARGIN_X + _BOX_PADDING, box_bottom + box_h - _BOX_PADDING, inner_width)
         return box_bottom
 
     def _draw_arrow(self, canvas: Canvas, x: float, bottom: float, tip: float) -> None:
@@ -241,9 +318,12 @@ class LearningPathPdfRenderer:
             RuntimeError: GRENZE – auch die kleinste Stufe passt nicht.
         """
         for scale in FONT_SCALES:
-            styles = self._station_styles(scale)
-            blocks = [self._station_paragraphs(station, styles) for station in stations]
-            heights = [sum(p.wrap(text_width, available)[1] for p in block) for block in blocks]
+            styles = self._block_styles(scale)
+            blocks = [
+                self._block_paragraphs(station.topic, station.goal, station.competencies, styles)
+                for station in stations
+            ]
+            heights = [_block_height(block, text_width) for block in blocks]
             tops = station_tops(heights, available, _MIN_GAP * scale)
             if tops is not None:
                 return scale, blocks, tops
@@ -251,6 +331,47 @@ class LearningPathPdfRenderer:
             f"Die Lernstrecke passt auch mit der kleinsten Schrift nicht auf eine Seite ({len(stations)} Stunden). "
             "Bitte Stundenthemen oder -ziele kürzen oder den Sequenzplan exportieren."
         )
+
+    def _draw_station(
+        self,
+        canvas: Canvas,
+        geometry: _PathGeometry,
+        station: LearningPathStation,
+        block: list[Paragraph],
+        top: float,
+        scale: float,
+    ) -> None:
+        """Zeichnet eine Station: Markierung am Pfeil, Datum links, Textblock rechts.
+
+        Args:
+            canvas: Ziel-Canvas.
+            geometry: Lage von Pfeil und Textspalte.
+            station: Markierungsdaten.
+            block: Absätze aus `_layout_stations`.
+            top: Oberkante der Station (absolute y-Koordinate).
+            scale: Gewählte Schriftstufe.
+        """
+        tick_y = top - block[0].style.leading / 2 - 1
+        canvas.setStrokeColor(colors.HexColor(_INK))
+        canvas.setLineWidth(1.6)
+        canvas.line(geometry.arrow_x - _TICK_LEFT, tick_y, geometry.arrow_x + _TICK_RIGHT, tick_y)
+        self._draw_date(canvas, geometry, station.date_text, tick_y, scale)
+        _draw_block(canvas, block, geometry.text_x, top, geometry.text_width)
+
+    def _draw_date(self, canvas: Canvas, geometry: _PathGeometry, text: str, tick_y: float, scale: float) -> None:
+        """Setzt das Datum rechtsbündig links neben die Markierung.
+
+        Args:
+            canvas: Ziel-Canvas.
+            geometry: Lage des Pfeils.
+            text: Datumstext.
+            tick_y: Höhe der Markierung.
+            scale: Gewählte Schriftstufe.
+        """
+        size = _STATION_SIZES["date"] * scale
+        canvas.setFillColor(colors.HexColor(_INK))
+        canvas.setFont(self._fonts.regular, size)
+        canvas.drawRightString(geometry.arrow_x - _TICK_LEFT - 4, tick_y - size * 0.35, text)
 
     def render(self, document: LearningPathDocument, output_path: Path) -> None:
         """Schreibt die Lernstrecke als einseitiges PDF.
@@ -263,11 +384,10 @@ class LearningPathPdfRenderer:
             RuntimeError: Wenn die Einheiten auch mit kleinster Schrift nicht passen.
         """
         page_w, page_h = A4
-        date_size_max = _STATION_SIZES["date"]
-        date_width = stringWidth("00.00.00", self._fonts.regular, date_size_max)
+        date_width = stringWidth("00.00.00", self._fonts.regular, _STATION_SIZES["date"])
         arrow_x = _MARGIN_X + date_width + _TICK_LEFT + 6
         text_x = arrow_x + _TEXT_GAP
-        text_width = page_w - _MARGIN_X - text_x
+        geometry = _PathGeometry(arrow_x, text_x, page_w - _MARGIN_X - text_x, _MARGIN_BOTTOM + 8)
 
         output_path.parent.mkdir(parents=True, exist_ok=True)
         canvas = Canvas(str(output_path), pagesize=A4, initialFontName=self._fonts.regular)
@@ -275,24 +395,13 @@ class LearningPathPdfRenderer:
         canvas.setAuthor("kursplaner")
 
         tip = self._draw_header(canvas, document, page_w, page_h) - 3
-        region_bottom = _MARGIN_BOTTOM + 8
         region_top = tip - _HEAD_HEIGHT - 10
-        scale, blocks, tops = self._layout_stations(document.stations, text_width, region_top - region_bottom)
+        scale, blocks, tops = self._layout_stations(
+            document.stations, geometry.text_width, region_top - geometry.region_bottom
+        )
 
         self._draw_arrow(canvas, arrow_x, _MARGIN_BOTTOM, tip)
-        date_size = date_size_max * scale
         for station, block, top in zip(document.stations, blocks, tops):
-            cursor = region_bottom + top
-            first_leading = block[0].style.leading
-            tick_y = cursor - first_leading / 2 - 1
-            canvas.setStrokeColor(colors.HexColor(_INK))
-            canvas.setLineWidth(1.6)
-            canvas.line(arrow_x - _TICK_LEFT, tick_y, arrow_x + _TICK_RIGHT, tick_y)
-            canvas.setFillColor(colors.HexColor(_INK))
-            canvas.setFont(self._fonts.regular, date_size)
-            canvas.drawRightString(arrow_x - _TICK_LEFT - 4, tick_y - date_size * 0.35, station.date_text)
-            for paragraph in block:
-                cursor -= paragraph.wrap(text_width, page_h)[1]
-                paragraph.drawOn(canvas, text_x, cursor)
+            self._draw_station(canvas, geometry, station, block, geometry.region_bottom + top, scale)
         canvas.showPage()
         canvas.save()

@@ -1142,7 +1142,8 @@ zuerst, sonst teilende Sequenz).
   - `core/usecases/export_learning_path_usecase.py`: `LearningPathDocument` (`sequence_topic`, `goal`, `goal_competencies`, `stations`), `LearningPathStation` (`date_text` `TT.MM.JJ` über `short_date_text`, `topic`, `goal`, `competencies`). Material gibt es bewusst nicht.
   - Satzformen über `learner_goal_cell`/`learner_competencies`, also `with_sentence_prefix(..., replaces=(GOAL_SENTENCE_PREFIX,))` bzw. `competency_sentences(..., LEARNER_COMPETENCY_PREFIX, replaces=(COMPETENCY_SENTENCE_PREFIX,))`. Aus „Die SuS können“ wird „Ihr könnt“, aus „Die SuS“ wird „Wir“. Die Kompetenzen stehen in 3. Person Plural, deshalb passt die Verbform.
   - Das Sequenzziel ist Pflicht. `prepare` löst sonst `MissingSequenceGoalError` (`RuntimeError`) aus. Weil `prepare` und `render` getrennt sind, meldet die GUI das vor dem Speichern-Dialog.
-  - `infrastructure/export/learning_path_pdf_renderer.py`: A4 hoch, Canvas-Zeichnung, Benutzertext über `pdf_text`/`cell_markup`.
+  - `infrastructure/export/learning_path_pdf_renderer.py`: A4 hoch, Canvas-Zeichnung, Benutzertext über `cell_markup`.
+  - Kopf und Stationen sind derselbe Textblock (`_block_styles`, `_block_paragraphs`), der Zielkasten nur in `HEADER_SCALE`. Thema fett, Ziel mit `GOAL_SYMBOL` ◎, jede Kompetenz ein eigener Absatz mit `COMPETENCY_SYMBOL` ◆ in Grau, aber so groß wie das Ziel. Unterschieden wird über Schnitt und Symbol, nicht über abnehmende Größe (Entscheidung der Nutzerin 2026-11-30 nach Probebildern).
   - `station_tops` (rein) verteilt die Stationen gleichmäßig, solange jede in ihren Abschnitt passt, sonst nach Textmenge. Danach verkleinert `FONT_SCALES` die Schrift. **GRENZE:** Passt es auch mit der kleinsten Stufe nicht, kommt `RuntimeError` statt eines Seitenumbruchs.
 
 ## 35) PDF-Schrift (verbindlich)

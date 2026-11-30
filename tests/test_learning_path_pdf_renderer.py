@@ -62,12 +62,31 @@ def test_one_page_with_goal_dates_and_special_characters(tmp_path: Path):
 
 
 def test_many_stations_shrink_but_stay_on_one_page(tmp_path: Path):
-    stations = tuple(_station(i, goal=f"Ihr könnt Ziel {i} SENT{i}X am Bruchstreifen begründen") for i in range(22))
+    stations = tuple(_station(i, goal=f"Ihr könnt Ziel {i} SENT{i}X am Bruchstreifen begründen") for i in range(18))
     output = tmp_path / "lang.pdf"
 
     renderer_module.LearningPathPdfRenderer().render(_document(stations), output)
 
-    assert_valid_pdf(output, pages=1, contains=["SENT0X", "SENT21X"])
+    assert_valid_pdf(output, pages=1, contains=["SENT0X", "SENT17X"])
+
+
+def test_goal_and_competencies_carry_their_symbols(tmp_path: Path):
+    document = LearningPathDocument(
+        document_title="Lernstrecke",
+        sequence_topic="Brüche",
+        goal=("Ihr könnt Brüche addieren",),
+        goal_competencies=("Wir modellieren", "Wir argumentieren"),
+        stations=(_station(0),),
+    )
+    output = tmp_path / "symbole.pdf"
+
+    renderer_module.LearningPathPdfRenderer().render(document, output)
+
+    reader = assert_valid_pdf(output, pages=1, contains=["Brüche", "Wir modellieren", "Wir argumentieren"])
+    text = reader.pages[0].extract_text()
+    # Je Ziel ein Ziel-Symbol (Sequenz- und Stundenziel), je Kompetenz ein eigenes Kompetenz-Symbol.
+    assert text.count(renderer_module.GOAL_SYMBOL) == 2
+    assert text.count(renderer_module.COMPETENCY_SYMBOL) == 3
 
 
 def test_overflow_beyond_smallest_font_raises(tmp_path: Path):

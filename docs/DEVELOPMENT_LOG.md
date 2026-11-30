@@ -7,6 +7,10 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Lernstrecke: Kopf wie eine Station, Thema/Ziel/Kompetenz über Symbole unterschieden (2026-11-30, Wunsch der Nutzerin: Thema als größere Überschrift, Ziel und Kompetenz klarer trennbar, das Verblassen nach unten gefiel nicht).
+  - Probebilder: A Schriftschnitt (kursive Kompetenz), B Symbole schwarz, C Kompetenz hinterlegt, D Symbole mit grauer Kompetenz. Gewählt wurde D.
+  - `_block_styles(scale)`/`_block_paragraphs` gelten für Kopf (`HEADER_SCALE` 1.55) und Stationen. Damit entfallen die eigenen Kopf-Formate. `_draw_station`/`_draw_date`/`_PathGeometry` sind aus `render` gezogen, `_block_height`/`_draw_block` rechnen `spaceBefore` einheitlich.
+  - Kompetenz 10.5 statt 9 pt (so groß wie das Ziel), jede Kompetenz ein eigener Absatz mit ◆. Kapazität mit der Mindeststufe 0.65: 19 Stunden (vorher gut 22). `FONT_SCALES` bleibt, kleiner als etwa 7 pt wäre für ein Schülerblatt zu klein. Test auf 18 Stationen angepasst, neuer Symboltest.
 - Exportart Lernstrecke (2026-11-30, Wunsch der Nutzerin: Schülerblatt mit Pfeil bis zum Sequenzziel, „Ihr könnt“/„Wir“, Datum TT.MM.JJ, A4, ohne Material; Sequenzziel Pflicht).
   - SSOT: `core/usecases/sequence_export_source.load_sequence_export` ist die einzige Stelle für Sequenzauswahl, Exportzeilen und Sequenzdatei-Sync. Vorher stand das inline in `ExportTopicUnitsPdfUseCase.execute`; der neue Use Case hätte es kopieren müssen. Satzformen über `with_sentence_prefix(..., replaces=)` und `competency_sentences(entries, prefix, replaces=)` mit `LEARNER_GOAL_PREFIX`/`LEARNER_COMPETENCY_PREFIX` (eine Regel, zwei Ansprachen).
   - `ExportLearningPathUseCase.prepare/render`: Getrennt, damit die GUI ein fehlendes Sequenzziel (`MissingSequenceGoalError`) vor dem Speichern-Dialog meldet. Ziel und Leitkompetenzen kommen frisch aus der Sequenzdatei (Sync), nicht aus der View; es gibt keine neue Repository-Methode. Der Sync schreibt die Export-Tabelle auch dann, wenn der Export blockiert wird (idempotent, wie der Hintergrund-Sync).
