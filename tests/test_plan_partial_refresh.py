@@ -68,11 +68,22 @@ def test_only_rows_of_written_units_are_reread_without_full_reload(tmp_path):
     assert calls == [("snapshot",), ("collect", {0, 3}), ("refresh",)]
 
 
-def test_ablage_only_write_leaves_the_grid_alone(tmp_path):
+def test_sequence_file_write_resyncs_sequences_without_rereading_units(tmp_path):
+    """Kopfzeile/Ablage geschrieben: leere Zeilenmenge (keine Einheit neu lesen), aber Sequenz-Sync
+    über `_collect_day_columns`, damit die Grid-Spannzellen Sequenzziel/Leitkompetenzen zeigen."""
     calls: list = []
     app, _units = _app(tmp_path, calls)
 
     refresh_after_files_written(app, (tmp_path / "Sequenzen" / "Brüche.md",))
+
+    assert calls == [("snapshot",), ("collect", set()), ("refresh",)]
+
+
+def test_write_outside_the_course_leaves_the_grid_alone(tmp_path):
+    calls: list = []
+    app, _units = _app(tmp_path, calls)
+
+    refresh_after_files_written(app, (tmp_path / "anderswo" / "x.md",))
 
     assert calls == [("actions",)]
 

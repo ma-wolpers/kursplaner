@@ -161,7 +161,7 @@ def test_plus_adds_material_at_the_end_of_the_stack(tmp_path):
 def test_material_cards_sit_in_the_ideas_lane_with_their_display_name():
     ladder = SequenceLadder((LadderRung(ideen=("Idee",), material=_material(LINK)),))
     view = SequenceLadderView(Path("x.md"), "Brüche", ladder, (RungInfo("Mo", RungKind.UNTERRICHT),))
-    (row,) = board_rows(view)
+    _head, row = board_rows(view)
     (card,) = row.cards[LANE_IDEEN]
     assert card.text == "AB 1" and card.key == card_key(BlockRef(0, MAT, LINK))
     assert row.texts[LANE_IDEEN] == "Idee"

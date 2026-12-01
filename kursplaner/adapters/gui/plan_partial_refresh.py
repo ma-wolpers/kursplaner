@@ -12,7 +12,9 @@ Drei Einstiege, ein Kern (`_rederive_and_patch`):
   (Sequenzleiter). Zeilen, deren Einheit unter den geschriebenen Dateien ist
   (`LoadPlanDetailUseCase.rows_linking`), werden inkrementell neu gelesen; ist die
   Plandatei selbst dabei, werden alle Tagesspalten aus der – bereits geänderten –
-  Tabelle im Speicher neu abgeleitet. Trifft keine Zeile, bleibt das Grid unangetastet.
+  Tabelle im Speicher neu abgeleitet. Ist eine Sequenzdatei des Kurses dabei (z. B. die
+  Kopfzeile der Leiter: Sequenzziel/Leitkompetenzen), laufen Ableitung und Sequenz-Sync
+  ebenfalls, damit die Grid-Spannzellen stimmen. Sonst bleibt das Grid unangetastet.
 - `refresh_after_history_step(app, entry)` – nach Undo/Redo. Der Verlaufseintrag kennt
   die zurückgeschriebenen Dateien genau. Liegen alle im geöffneten Kurs (Plandatei,
   verlinkte Einheiten bzw. deren Ordner, Sequenzordner), wird nur die Plandatei neu
@@ -73,10 +75,18 @@ def refresh_after_files_written(app, paths: Iterable[Path]) -> None:
         _rederive_and_patch(app, None)
         return
     rows = LoadPlanDetailUseCase.rows_linking(list(getattr(app, "raw_day_columns", ())), paths)
-    if table is not None and rows:
+    if table is not None and (rows or _touches_sequence_file(table, paths)):
+        # Der Sequenz-Sync in `_collect_day_columns` liest auch Sequenzziel/Leitkompetenzen
+        # neu (Kopfzeile der Leiter); sonst blieben die Grid-Spannzellen veraltet.
         _rederive_and_patch(app, rows)  # aktualisiert auch die Aktionsknöpfe (Undo)
         return
     app.action_controller.update_action_controls()
+
+
+def _touches_sequence_file(table, paths: Iterable[Path]) -> bool:
+    """Ob unter *paths* eine Sequenzdatei des geöffneten Kurses ist (Kopfzeile der Leiter geschrieben)."""
+    sequence_dir = sequence_directory_for_plan(table).resolve()
+    return any(path.resolve().parent == sequence_dir for path in paths)
 
 
 def _belongs_to_open_course(path: Path, *, plan_path: Path, linked: set[Path], sequence_dir: Path) -> bool:

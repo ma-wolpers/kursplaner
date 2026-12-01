@@ -1,7 +1,8 @@
 """Lesequelle der Sequenzleiter: Einheiten und Ablage frisch lesen, Leiter zusammensetzen (§37).
 
 Einzige Lesestelle für Laden und Bearbeiten, damit beide dieselbe Leiter aus
-denselben Speicherorten sehen (`sequence_ladder_homes`). Einheiten werden bei
+denselben Speicherorten sehen (`sequence_ladder_homes`), einschließlich der
+Kopfzeile (Sequenzziel und Leitkompetenzen aus dem Frontmatter der Sequenzdatei). Einheiten werden bei
 jedem Aufruf über das Lesson-Repository gelesen (dessen Cache prüft die
 Datei-Signatur), nie aus den Tagesspalten des Hauptfensters.
 """
@@ -17,6 +18,7 @@ from kursplaner.core.domain.sequence_ladder import SequenceLadder
 from kursplaner.core.domain.sequence_ladder_homes import (
     IDEEN_HEADING,
     LadderHomes,
+    SequenceHeadContent,
     UnitContent,
     compose_ladder,
     ladder_homes,
@@ -35,6 +37,7 @@ class LadderSnapshot:
         ablage: Ablage der Sequenzdatei.
         ladder: Zusammengesetzte Leiter (mit gesperrten Sprossen).
         notes: Hinweise (gesperrte, nicht lesbare oder gekürzte Sprossen).
+        head: Gelesener Kopfinhalt; ``None`` = nicht lesbar (Kopfzeile gesperrt).
     """
 
     homes: LadderHomes
@@ -42,6 +45,7 @@ class LadderSnapshot:
     ablage: SequenceLadder
     ladder: SequenceLadder
     notes: tuple[str, ...]
+    head: SequenceHeadContent | None = SequenceHeadContent()
 
 
 class SequenceLadderSource:
@@ -78,5 +82,19 @@ class SequenceLadderSource:
             except (OSError, RuntimeError, TypeError, ValueError):
                 continue
         ablage = self._sequences.read_ladder_ablage(sequence_path)
-        composed = compose_ladder(homes, units, ablage)
-        return LadderSnapshot(homes, units, ablage, composed.ladder, composed.notes)
+        head = self.read_head(sequence_path)
+        composed = compose_ladder(homes, units, ablage, head)
+        return LadderSnapshot(homes, units, ablage, composed.ladder, composed.notes, head)
+
+    def read_head(self, sequence_path: Path) -> SequenceHeadContent | None:
+        """Kopfinhalt (Sequenzziel, Leitkompetenzen) der Sequenzdatei; ``None``, wenn nicht lesbar.
+
+        Ein ungültiger Datenbestand (z. B. ``Leitkompetenzen`` als Skalar,
+        `ListFieldViolationError`) wird nicht umgedeutet: die Kopfzeile wird
+        dann gesperrt angezeigt (`compose_ladder`), nie still als leer.
+        """
+        try:
+            sequenzziel, leitkompetenzen = self._sequences.read_goal_and_focus_competencies(sequence_path)
+        except (OSError, RuntimeError, TypeError, ValueError):
+            return None
+        return SequenceHeadContent(sequenzziel, tuple(leitkompetenzen))

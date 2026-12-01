@@ -34,6 +34,7 @@ from bw_gui.widgets.card_board import (
 
 from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_TINTS, LessonKindTint
 from kursplaner.core.domain.sequence_ladder import (
+    HEAD_RUNG,
     SIDE_RULES,
     BlockRef,
     LadderBlock,
@@ -82,14 +83,21 @@ def _kind_tint(kind: RungKind) -> LessonKindTint | None:
     return LESSON_KIND_TINTS.get(kind.value)
 
 
+HEAD_ROW_KEY = "kopf"
+"""Board-Zeilenschlüssel der Kopfzeile (`HEAD_RUNG`); Sprossen heißen ``sprosse-<i>``."""
+
+HEAD_ROW_LABEL = "Sequenz\nZiel · Leitkompetenzen"
+"""Beschriftung der Kopfzeile im Board."""
+
+
 def rung_key(index: int) -> str:
-    """Board-Zeilenschlüssel einer Sprosse (Index 0 = unten)."""
-    return f"sprosse-{index}"
+    """Board-Zeilenschlüssel einer Sprosse (Index 0 = unten, `HEAD_RUNG` = Kopfzeile)."""
+    return HEAD_ROW_KEY if index == HEAD_RUNG else f"sprosse-{index}"
 
 
 def rung_index(row_key: str) -> int:
-    """Sprossen-Index zu einem Board-Zeilenschlüssel."""
-    return int(row_key.rsplit("-", 1)[1])
+    """Sprossen-Index zu einem Board-Zeilenschlüssel (Umkehrung von `rung_key`)."""
+    return HEAD_RUNG if row_key == HEAD_ROW_KEY else int(row_key.rsplit("-", 1)[1])
 
 
 _KEY_SEPARATOR = "\n"
@@ -155,7 +163,8 @@ def _tone(view: SequenceLadderView, ref: BlockRef, position: int, locked: bool) 
     ``WARNING`` für Altbestand-Doppelungen; ``EMPHASIS`` für den Kopfbaustein
     (Position 0) einer Seite mit `SideRules.lead_noun` in einer offenen
     Unterrichts-Sprosse – Stundenziel links, vorrangig geförderte Kompetenz
-    rechts; sonst ``NORMAL``.
+    rechts – und für das Sequenzziel in der Kopfzeile (die Leitkompetenzen sind
+    alle gleichrangig); sonst ``NORMAL``.
 
     Args:
         view: Angezeigte Leiter (Sprossenarten, Doppelungen).
@@ -165,6 +174,8 @@ def _tone(view: SequenceLadderView, ref: BlockRef, position: int, locked: bool) 
     """
     if any(ref in group for group in view.duplicates):
         return CardTone.WARNING
+    if ref.rung == HEAD_RUNG:
+        return CardTone.EMPHASIS if ref.side is LadderSide.INHALT and not locked else CardTone.NORMAL
     is_unit = view.rungs[ref.rung].kind is RungKind.UNTERRICHT and not locked
     is_lead = SIDE_RULES[ref.side].lead_noun is not None and position == 0
     return CardTone.EMPHASIS if is_unit and is_lead else CardTone.NORMAL
@@ -176,25 +187,42 @@ def _note(view: SequenceLadderView, block: LadderBlock, side: LadderSide) -> str
     return wording.for_side(side) if wording is not None and shows_original(block, wording, side) else None
 
 
-def board_rows(view: SequenceLadderView) -> list[BoardRow]:
-    """Zeilen für das Board, oberste Sprosse zuerst (alle Sprossen aus `view.rungs`)."""
+def _cards(view: SequenceLadderView, index: int, rung: LadderRung, locked: bool) -> dict[str, tuple[BoardCard, ...]]:
+    """Karten je Spalte einer Sprosse (oder der Kopfzeile)."""
+    return {
+        LANE_BY_SIDE[side]: tuple(
+            BoardCard(
+                card_key(ref := BlockRef(index, side, block.text)),
+                block_display_text(block, side),
+                block.kompetenz_id,
+                _tone(view, ref, position, locked),
+                note=_note(view, block, side),
+            )
+            for position, block in enumerate(rung.blocks(side))
+        )
+        for side in LadderSide
+    }
+
+
+def head_row(view: SequenceLadderView) -> BoardRow:
+    """Kopfzeile des Boards: Sequenzziel links, Leitkompetenzen rechts, Ideen-Spalte gesperrt.
+
+    Ist die ganze Kopfzeile gesperrt (nicht lesbar/mehrzeilig, `compose_ladder`)
+    oder die Leiter schreibgeschützt, wird die ganze Zeile gesperrt.
+    """
     ladder = view.ladder or SequenceLadder()
-    rows: list[BoardRow] = []
+    locked = view.ladder is None or ladder.is_locked(HEAD_RUNG)
+    cards = _cards(view, HEAD_RUNG, ladder.head, locked)
+    return BoardRow(HEAD_ROW_KEY, HEAD_ROW_LABEL, cards, locked=locked, locked_lanes=frozenset({LANE_IDEEN}))
+
+
+def board_rows(view: SequenceLadderView) -> list[BoardRow]:
+    """Zeilen für das Board: Kopfzeile, dann die oberste Sprosse zuerst (alle Sprossen aus `view.rungs`)."""
+    ladder = view.ladder or SequenceLadder()
+    rows: list[BoardRow] = [head_row(view)]
     for index in reversed(range(len(view.rungs))):
         rung, locked = ladder.rung(index), ladder.is_locked(index)
-        cards = {
-            LANE_BY_SIDE[side]: tuple(
-                BoardCard(
-                    card_key(ref := BlockRef(index, side, block.text)),
-                    block_display_text(block, side),
-                    block.kompetenz_id,
-                    _tone(view, ref, position, locked),
-                    note=_note(view, block, side),
-                )
-                for position, block in enumerate(rung.blocks(side))
-            )
-            for side in LadderSide
-        }
+        cards = _cards(view, index, rung, locked)
         rows.append(
             BoardRow(
                 rung_key(index),
@@ -216,9 +244,12 @@ def view_hints(view: SequenceLadderView) -> tuple[str, ...]:
     """
     lines = list(view.notes)
     for group in view.duplicates:
-        rungs = " und ".join(str(rung + 1) for rung in sorted({ref.rung for ref in group}))
         what = SIDE_RULES[group[0].side].noun
-        lines.append(f"{what} „{group[0].text}“ steht mehrfach (Sprossen {rungs}) – bitte zusammenführen.")
+        if group[0].rung == HEAD_RUNG:  # Kopfzeile ist ein eigener Bereich: Gruppe liegt ganz darin
+            where = "in der Kopfzeile"
+        else:
+            where = "(Sprossen " + " und ".join(str(rung + 1) for rung in sorted({ref.rung for ref in group})) + ")"
+        lines.append(f"{what} „{group[0].text}“ steht mehrfach {where} – bitte zusammenführen.")
     return tuple(lines)
 
 

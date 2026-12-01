@@ -126,6 +126,9 @@ SEQUENCE_LADDER_HELP: dict[str, str] = {
         "markieren“) und übernehmen. Sie landen je Spalte in der ersten offenen Sprosse über der höchsten belegten."
     ),
     "keys": (
+        "Die Kopfzeile „Sequenz“ ganz oben zeigt links das Sequenzziel (eines) und rechts die Leitkompetenzen "
+        "der Sequenz – dieselben Felder wie im Hauptfenster; zwischen Kopfzeile und Sprossen wird nur kopiert "
+        "(Strg+C/Strg+V), nicht verschoben. "
         "Jede Sprosse mit Unterrichtstermin zeigt ihre Einheit: der oberste linke Baustein ist das Stundenziel "
         "(hervorgehoben), darunter die Teilziele, rechts die Kompetenzen – die oberste ist die vorrangig "
         "geförderte (hervorgehoben, nur sie steht im Sequenzplan) –, ganz rechts das Material (YAML "

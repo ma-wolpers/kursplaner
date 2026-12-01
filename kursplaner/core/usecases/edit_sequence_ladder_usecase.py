@@ -104,7 +104,7 @@ class EditSequenceLadderUseCase:
             return EditSequenceLadderResult(False, None, str(exc), notes)
         try:
             result = apply_ladder_operation(snapshot.ladder, operation)
-            split = split_ladder(result.ladder, snapshot.homes, snapshot.units)
+            split = split_ladder(result.ladder, snapshot.homes, snapshot.units, snapshot.head)
         except LadderRuleError as exc:
             return EditSequenceLadderResult(False, snapshot.ladder, str(exc), notes)
         all_notes = notes + result.notes
@@ -132,6 +132,7 @@ class EditSequenceLadderUseCase:
             new_units=split.units,
             old_ablage=snapshot.ablage.trimmed(),
             new_ablage=split.ablage,
+            new_head=split.head,
         )
 
     def import_competences(

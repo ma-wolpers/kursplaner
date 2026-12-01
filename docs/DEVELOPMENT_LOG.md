@@ -7,6 +7,12 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Sequenzleiter-Kopfzeile (2026-12-01, Wunsch der Nutzerin 2026-11-29; Entscheidung: Kopfzeile im Board statt Felder über dem Board, kein Netz-Import in die Leitkompetenzen).
+  - Domain `sequence_ladder`: `HEAD_RUNG`, `HEAD_SIDES`, `rung_name`, `SequenceLadder.head`, `side_locked`, `indexed_rungs`, `uniqueness_scope` mit eigenem Kopf-Bereich, `locked_message`/`HEAD_LOCKED_REASON` für den Kopf. `sequence_ladder_ops`: `_require_open` prüft die Zelle (`side_locked`), `_require_single_goal`, `HEAD_MOVE_MESSAGE` in `_relocate`, `_step` bleibt im Kopf, `SetIdeas` über dieselbe Sperrregel.
+  - `sequence_ladder_homes`: `SequenceHeadContent`, `head_entries`/`head_with_entries`, `_head_problem`; `compose_ladder(…, head)`, `split_ladder(…, head)` → `LadderSplit.head`.
+  - Use Cases: `SequenceLadderSource.read_head` + `LadderSnapshot.head`; `ladder_writes(new_head=…)` über `write_goal_and_focus_competencies`; `EditSequenceLadderUseCase` reicht den Kopf durch (Zuordnen einer Ablage-Sprosse unverändert, Kopf dort nicht beteiligt).
+  - GUI: `board_mapping` (`HEAD_ROW_KEY`/`HEAD_ROW_LABEL`, `head_row`, `_cards` als gemeinsamer Kartenbau, Ton, Doppelungs-Hinweis „in der Kopfzeile“), Controller-`_locked` über `side_locked` (mit `0 <=`-Grenze für `view.rungs`; −1 hätte sonst still die oberste Sprosse getroffen), `plan_partial_refresh._touches_sequence_file`, Hilfe „keys“. bw-gui: `BoardRow.locked_lanes` (Commit `e5f2c97`).
+  - Tests: neu `test_sequence_ladder_head.py` (Regeln, Rundweg, Sperre, Undo über die echte Sequenzdatei), Board-Tests (Kopfzeile, Drop-Grenze), Zeilen-Tests um die Kopfzeile ergänzt, `test_plan_partial_refresh` (Sequenzdatei-Schreiben → Ableitung mit leerer Zeilenmenge).
 - Lernstrecke: Kopf wie eine Station, Thema/Ziel/Kompetenz über Symbole unterschieden (2026-11-30, Wunsch der Nutzerin: Thema als größere Überschrift, Ziel und Kompetenz klarer trennbar, das Verblassen nach unten gefiel nicht).
   - Probebilder: A Schriftschnitt (kursive Kompetenz), B Symbole schwarz, C Kompetenz hinterlegt, D Symbole mit grauer Kompetenz. Gewählt wurde D.
   - `_block_styles(scale)`/`_block_paragraphs` gelten für Kopf (`HEADER_SCALE` 1.55) und Stationen. Damit entfallen die eigenen Kopf-Formate. `_draw_station`/`_draw_date`/`_PathGeometry` sind aus `render` gezogen, `_block_height`/`_draw_block` rechnen `spaceBefore` einheitlich.

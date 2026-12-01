@@ -15,6 +15,12 @@ Verschieben und Ideen dorthin sind Regelfehler; Strg+↑/↓ und der Netz-Import
 überspringen sie. Beim Verschieben wird die Eindeutigkeit nur geprüft, wenn der
 Baustein seinen Eindeutigkeitsbereich wechselt – so bleiben Altbestand-Doppelungen
 (`duplicate_groups`) verschieb-, umbenenn- und löschbar, neue entstehen nie.
+
+Die Kopfzeile (`HEAD_RUNG`) nimmt links höchstens einen Baustein (das
+Sequenzziel) und rechts die Leitkompetenzen auf; Material und Ideen sind dort
+gesperrt (`SequenceLadder.side_locked`). Zwischen Kopf und Sprossen wird nie
+verschoben (Strg+↑/↓ bleibt in der Zelle), nur kopiert; der Netz-Import trifft
+den Kopf nie.
 """
 
 from __future__ import annotations
@@ -25,6 +31,7 @@ from typing import Callable, Union
 
 from kursplaner.core.domain.sequence_ladder import (
     COMPETENCE_SIDES,
+    HEAD_RUNG,
     SIDE_RULES,
     BlockRef,
     LadderBlock,
@@ -35,9 +42,21 @@ from kursplaner.core.domain.sequence_ladder import (
     block_text_error,
     conflict_message,
     locked_message,
+    rung_name,
     uniqueness_scope,
 )
 from kursplaner.core.domain.sequence_ladder_entries import network_block_text
+
+HEAD_MOVE_MESSAGE = (
+    "Sequenzziel und Leitkompetenzen bleiben in der Kopfzeile, Sprossen-Bausteine in ihren Sprossen – "
+    "zum Übertragen kopieren (Strg+C) und einfügen (Strg+V)."
+)
+"""Regeltext, wenn ein Baustein zwischen Kopfzeile und Sprossen wechseln soll."""
+
+HEAD_SINGLE_GOAL_MESSAGE = (
+    "Die Sequenz hat genau ein Sequenzziel – das vorhandene umbenennen (F2) statt ein zweites anlegen."
+)
+"""Regeltext, wenn links in der Kopfzeile ein zweiter Baustein entstehen soll."""
 
 
 @dataclass(frozen=True)
@@ -139,9 +158,24 @@ def _require(ladder: SequenceLadder, ref: BlockRef) -> tuple[LadderSlot, LadderB
     return found
 
 
-def _require_open(ladder: SequenceLadder, rung: int) -> None:
-    if ladder.is_locked(rung):
-        raise LadderRuleError(locked_message(rung))
+def _require_open(ladder: SequenceLadder, slot: LadderSlot) -> None:
+    """Regelfehler, wenn die Zielzelle nichts aufnimmt (`SequenceLadder.side_locked`)."""
+    if ladder.side_locked(slot.rung, slot.side):
+        raise LadderRuleError(locked_message(slot.rung))
+
+
+def _require_single_goal(ladder: SequenceLadder, slot: LadderSlot) -> None:
+    """Regelfehler, wenn links in der Kopfzeile ein zweites Sequenzziel entstünde.
+
+    Nur beim Anlegen/Einfügen nötig: Verschieben über die Kopfgrenze ist ohnehin
+    verboten (`HEAD_MOVE_MESSAGE`), innerhalb der Zelle gibt es nur den einen Baustein.
+
+    Args:
+        ladder: Leiter vor der Operation.
+        slot: Zielposition des neuen Bausteins.
+    """
+    if slot.rung == HEAD_RUNG and slot.side is LadderSide.INHALT and ladder.head.inhalt:
+        raise LadderRuleError(HEAD_SINGLE_GOAL_MESSAGE)
 
 
 def _next_open(ladder: SequenceLadder, rung: int, step: int) -> int:
@@ -173,11 +207,13 @@ def _relocate(ladder: SequenceLadder, ref: BlockRef, target: LadderSlot) -> Ladd
     slot, block = _require(ladder, ref)
     if target.side is not slot.side:
         raise LadderRuleError("Bausteine bleiben in ihrer Spalte.")
-    _require_open(ladder, target.rung)
+    if (slot.rung == HEAD_RUNG) != (target.rung == HEAD_RUNG):
+        raise LadderRuleError(HEAD_MOVE_MESSAGE)
+    _require_open(ladder, target)
     if uniqueness_scope(target.side, target.rung) != uniqueness_scope(slot.side, slot.rung):
         clash = ladder.conflict(target.side, target.rung, block.text, ignore=ref)
         if clash is not None:
-            raise LadderRuleError(f"Sprosse {target.rung + 1}: {conflict_message(clash, target.side)}")
+            raise LadderRuleError(f"{rung_name(target.rung)}: {conflict_message(clash, target.side)}")
     moved = _insert(_remove(ladder, slot), target, block)
     return LadderApplyResult(moved, focus=BlockRef(target.rung, target.side, block.text))
 
@@ -197,7 +233,8 @@ def _new_block(side: LadderSide, text: str, kompetenz_id: str | None) -> LadderB
 
 def _add(ladder: SequenceLadder, op: AddBlock) -> LadderApplyResult:
     """Neuen (ggf. eingefügten Netz-)Baustein anlegen; Regeln aus `block_text_error`."""
-    _require_open(ladder, op.slot.rung)
+    _require_open(ladder, op.slot)
+    _require_single_goal(ladder, op.slot)
     block = _new_block(op.slot.side, op.text, op.kompetenz_id)
     error = block_text_error(block.text, ladder, side=op.slot.side, rung=op.slot.rung)
     if error:
@@ -231,6 +268,10 @@ def _step(ladder: SequenceLadder, op: StepBlock) -> LadderApplyResult:
     count = len(ladder.rung(slot.rung).blocks(slot.side))
     if op.up and slot.index > 0:
         target = LadderSlot(slot.rung, slot.side, slot.index - 1)
+    elif slot.rung == HEAD_RUNG and not op.up and slot.index < count - 1:
+        target = LadderSlot(slot.rung, slot.side, slot.index + 1)
+    elif slot.rung == HEAD_RUNG:  # Kopfzeile: nie über ihre Zelle hinaus
+        return LadderApplyResult(ladder, focus=op.ref)
     elif op.up:
         above = _next_open(ladder, slot.rung + 1, 1)
         target = LadderSlot(above, slot.side, len(ladder.rung(above).blocks(slot.side)))
@@ -286,7 +327,7 @@ def _ideas(ladder: SequenceLadder, op: SetIdeas) -> LadderApplyResult:
     z. B. schon vorhanden), bleibt wörtlich im Ideenfeld und erzeugt einen Hinweis – nichts
     geht still verloren.
     """
-    _require_open(ladder, op.rung)
+    _require_open(ladder, LadderSlot(op.rung, LadderSide.MATERIAL, 0))  # Ideen: wie Material gesperrt
     material, rest = split_material_lines(op.lines)
     kept: list[str] = []
     notes: list[str] = []

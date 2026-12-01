@@ -24,6 +24,12 @@ Gesperrte Sprossen (`SequenceLadder.locked_rungs`, z. B. LZK/Hospitation/Ausfall
 nehmen keine Bausteine und keine Ideen auf; die Sperre wird aus den Terminen
 abgeleitet und nie gespeichert (`sequence_ladder_homes`). Bausteine, die schon
 vor der Eindeutigkeitsregel doppelt standen, meldet `duplicate_groups`.
+
+Über allen Sprossen liegt die **Kopfzeile** der Sequenz (`HEAD_RUNG`,
+`SequenceLadder.head`): links das Sequenzziel (höchstens ein Baustein), rechts
+die Leitkompetenzen; Material und Ideen nimmt sie nicht auf (`side_locked`).
+Sie ist ein eigener Eindeutigkeitsbereich, und Bausteine wechseln nie zwischen
+Kopf und Sprossen (nur kopieren).
 Siehe `docs/ARCHITEKTUR_KERN.md` §37.
 """
 
@@ -190,15 +196,33 @@ def collision_keys(block: LadderBlock) -> frozenset[tuple[str, str]]:
     return frozenset({("text", block_key(block.text))})
 
 
+HEAD_RUNG = -1
+"""Index der Kopfzeile (Sequenzziel, Leitkompetenzen); liegt nie in `SequenceLadder.rungs`."""
+
+HEAD_SIDES: tuple[LadderSide, ...] = (LadderSide.INHALT, LadderSide.PROZESS)
+"""Seiten, die die Kopfzeile aufnimmt: links das Sequenzziel, rechts die Leitkompetenzen."""
+
+HEAD_NAME = "Kopfzeile"
+"""Name der Kopfzeile in Meldungen (`rung_name`)."""
+
+
+def rung_name(rung: int) -> str:
+    """Name einer Sprosse in Meldungen: ``"Kopfzeile"`` oder ``"Sprosse <n>"`` (1-basiert)."""
+    return HEAD_NAME if rung == HEAD_RUNG else f"Sprosse {rung + 1}"
+
+
 def uniqueness_scope(side: LadderSide, rung: int) -> tuple[object, ...]:
     """Eindeutigkeitsbereich eines Bausteins (aus `SIDE_RULES`, sonst nirgends abgefragt).
 
     Links (Stunden-/Teilziele) ist die ganze Spalte ein Bereich, rechts
     (geförderte Kompetenzen, die oberste vorrangig) und beim Material jede Sprosse für sich.
-    Zwei Bausteine kollidieren genau dann, wenn ihr Bereich gleich ist und ihre
-    Texte übereinstimmen (`collision_keys`).
+    Die Kopfzeile ist je Seite ein eigener Bereich (das Sequenzziel kollidiert nie
+    mit Stundenzielen). Zwei Bausteine kollidieren genau dann, wenn ihr Bereich
+    gleich ist und ihre Texte übereinstimmen (`collision_keys`).
     """
-    return (side, rung) if SIDE_RULES[side].per_rung else (side,)
+    if rung == HEAD_RUNG or SIDE_RULES[side].per_rung:
+        return (side, rung)
+    return (side,)
 
 
 @dataclass(frozen=True)
@@ -207,22 +231,46 @@ class SequenceLadder:
 
     Attributes:
         rungs: Sprossen von unten nach oben.
-        locked_rungs: Indizes gesperrter Sprossen (keine Bausteine, keine Ideen).
+        locked_rungs: Indizes gesperrter Sprossen (keine Bausteine, keine Ideen);
+            darf `HEAD_RUNG` enthalten (Kopfzeile nicht darstellbar).
+        head: Kopfzeile (`HEAD_RUNG`): Sequenzziel links, Leitkompetenzen rechts.
     """
 
     rungs: tuple[LadderRung, ...] = ()
     locked_rungs: frozenset[int] = field(default_factory=frozenset)
+    head: LadderRung = LadderRung()
 
     def rung(self, index: int) -> LadderRung:
-        """Sprosse *index*; jenseits der gespeicherten Sprossen eine leere Sprosse."""
+        """Sprosse *index* (`HEAD_RUNG` = Kopfzeile); jenseits der gespeicherten Sprossen eine leere."""
+        if index == HEAD_RUNG:
+            return self.head
         return self.rungs[index] if 0 <= index < len(self.rungs) else LadderRung()
 
     def is_locked(self, index: int) -> bool:
         """``True``, wenn Sprosse *index* gesperrt ist."""
         return index in self.locked_rungs
 
+    def side_locked(self, index: int, side: LadderSide) -> bool:
+        """Ob die Zelle *side* der Sprosse *index* nichts aufnimmt – einzige Sperrregel je Zelle.
+
+        Gesperrt sind alle Zellen gesperrter Sprossen und in der Kopfzeile die
+        Seiten außerhalb von `HEAD_SIDES` (Material; die Ideen prüft `SetIdeas`
+        über dieselbe Regel mit `LadderSide.MATERIAL`).
+
+        Args:
+            index: Sprosse (`HEAD_RUNG` = Kopfzeile).
+            side: Seite der Zelle.
+        """
+        return self.is_locked(index) or (index == HEAD_RUNG and side not in HEAD_SIDES)
+
+    def indexed_rungs(self) -> tuple[tuple[int, LadderRung], ...]:
+        """Kopfzeile und alle Sprossen mit Index – Grundlage der Eindeutigkeitsprüfungen."""
+        return ((HEAD_RUNG, self.head), *enumerate(self.rungs))
+
     def with_rung(self, index: int, rung: LadderRung) -> SequenceLadder:
-        """Kopie mit ersetzter Sprosse; fehlende Sprossen darunter werden leer ergänzt."""
+        """Kopie mit ersetzter Sprosse (`HEAD_RUNG` = Kopfzeile); fehlende Sprossen darunter werden leer ergänzt."""
+        if index == HEAD_RUNG:
+            return replace(self, head=rung)
         if index < 0:
             raise LadderRuleError("Unter der ersten Sprosse gibt es keine Sprosse.")
         rungs = list(self.rungs) + [LadderRung()] * max(0, index + 1 - len(self.rungs))
@@ -263,7 +311,7 @@ class SequenceLadder:
         """
         scope, wanted = uniqueness_scope(side, rung), collision_keys(LadderBlock(text))
         ignored = (ignore.rung, ignore.side, block_key(ignore.text)) if ignore is not None else None
-        for rung_index, other in enumerate(self.rungs):
+        for rung_index, other in self.indexed_rungs():
             if uniqueness_scope(side, rung_index) != scope:
                 continue
             for block in other.blocks(side):
@@ -288,7 +336,7 @@ class SequenceLadder:
         """
         by_key: dict[tuple[object, ...], list[BlockRef]] = {}
         keys_of: dict[BlockRef, set[tuple[object, ...]]] = {}
-        for index, rung in enumerate(self.rungs):
+        for index, rung in self.indexed_rungs():
             for side in LadderSide:
                 scope = uniqueness_scope(side, index)
                 for block in rung.blocks(side):
@@ -348,12 +396,18 @@ def locked_message(rung: int, reason: str = "") -> str:
     """Nutzerlesbare Meldung: Sprosse *rung* (0-basiert) ist gesperrt.
 
     Args:
-        rung: Index der Sprosse (0 = unten).
+        rung: Index der Sprosse (0 = unten, `HEAD_RUNG` = Kopfzeile).
         reason: Tatsächlicher Grund (`sequence_ladder_homes.locked_reason`); ohne ihn
             werden alle möglichen Gründe genannt (Aufrufer, die die Terminart nicht kennen).
     """
+    if rung == HEAD_RUNG:
+        return f"{HEAD_NAME}: {reason or HEAD_LOCKED_REASON}."
     why = reason or "LZK, Hospitation, Ausfall oder Termin ohne eigene, lesbare Unterrichtsdatei"
-    return f"Sprosse {rung + 1} nimmt keine Bausteine oder Ideen auf ({why})."
+    return f"{rung_name(rung)} nimmt keine Bausteine oder Ideen auf ({why})."
+
+
+HEAD_LOCKED_REASON = "nimmt nur das Sequenzziel (links) und Leitkompetenzen (rechts) auf, kein Material und keine Ideen"
+"""Standardgrund, wenn eine Aktion in der Kopfzeile eine gesperrte Zelle trifft."""
 
 
 def block_text_error(

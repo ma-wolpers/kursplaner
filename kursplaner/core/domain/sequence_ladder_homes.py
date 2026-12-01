@@ -8,6 +8,11 @@ Speicherort, es gibt keine Kopie, die synchron gehalten werden müsste:
 | Termin mit Unterricht-Einheit | `UnitHome` | ``Stundenziel`` + ``Teilziele`` | ``Kompetenzen`` | ``Material`` | ``## Ideen`` im Body |
 | LZK / Hospitation / Ausfall | `MarkerHome` | gesperrt | gesperrt | gesperrt | gesperrt |
 | jenseits der Termine („??“) | `AblageHome` | Sequenzdatei | Sequenzdatei | Sequenzdatei | Sequenzdatei |
+| Kopfzeile (`HEAD_RUNG`) | `SequenceHeadContent` | ``Sequenzziel`` | ``Leitkompetenzen`` | gesperrt | gesperrt |
+
+Die Kopfzeile lebt im Frontmatter der Sequenzdatei (dieselben Felder wie die
+Grid-Spannzellen); `head_entries`/`head_with_entries` sind ihre einzige
+Feld-Zuordnung.
 
 **Positionsregel** (nur hier): der oberste linke Baustein einer Einheit ist ihr
 ``Stundenziel``, die übrigen sind ``Teilziele`` (`goals_from_left`). Wird das
@@ -33,6 +38,8 @@ from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_kinds import KIND_AUSFALL, KIND_HOSPITATION, KIND_LZK, KIND_UNTERRICHT
 from kursplaner.core.domain.lesson_yaml_policy import LessonType, lesson_list_entries
 from kursplaner.core.domain.sequence_ladder import (
+    HEAD_RUNG,
+    HEAD_SIDES,
     SIDE_RULES,
     LadderBlock,
     LadderRuleError,
@@ -246,6 +253,53 @@ def unit_with_entries(unit: UnitContent, side: LadderSide, entries: Sequence[str
     return replace(unit, **{field_name: tuple(entries)})
 
 
+@dataclass(frozen=True)
+class SequenceHeadContent:
+    """Inhalt der Kopfzeile, wie im Frontmatter der Sequenzdatei gespeichert (Einträge roh).
+
+    Attributes:
+        sequenzziel: ``Sequenzziel`` (leer = nicht gesetzt).
+        leitkompetenzen: ``Leitkompetenzen`` (oben → unten).
+    """
+
+    sequenzziel: str = ""
+    leitkompetenzen: tuple[str, ...] = ()
+
+
+def head_entries(head: SequenceHeadContent, side: LadderSide) -> tuple[str, ...]:
+    """Gespeicherte Einträge einer Kopfzeilen-Seite – einzige Zuordnung Seite ↔ Sequenzdatei-Feld.
+
+    Links das Sequenzziel (ein Eintrag oder keiner), rechts die Leitkompetenzen,
+    Material nie (`HEAD_SIDES`).
+    """
+    if side is LadderSide.INHALT:
+        ziel = head.sequenzziel.strip()
+        return (ziel,) if ziel else ()
+    return tuple(head.leitkompetenzen) if side is LadderSide.PROZESS else ()
+
+
+def head_with_entries(head: SequenceHeadContent, side: LadderSide, entries: Sequence[str]) -> SequenceHeadContent:
+    """Kopie von *head* mit neuen Einträgen einer Seite (Gegenstück zu `head_entries`).
+
+    Links zählt nur der erste Eintrag (die Operationen lassen ohnehin nur ein
+    Sequenzziel zu, `sequence_ladder_ops._require_single_goal`).
+    """
+    if side is LadderSide.INHALT:
+        return replace(head, sequenzziel=entries[0] if entries else "")
+    if side is LadderSide.PROZESS:
+        return replace(head, leitkompetenzen=tuple(entries))
+    return head
+
+
+def _head_problem(head: SequenceHeadContent | None) -> str | None:
+    """Warum die Kopfzeile nicht als Bausteine darstellbar ist, sonst ``None`` (dann wird sie gesperrt)."""
+    if head is None:
+        return "Sequenzziel/Leitkompetenzen der Sequenzdatei nicht lesbar"
+    if any("\n" in entry or "\r" in entry for side in HEAD_SIDES for entry in head_entries(head, side)):
+        return "mehrzeiliges Sequenzziel oder Leitkompetenz – bitte in den Sequenzfeldern im Hauptfenster bearbeiten"
+    return None
+
+
 def _unrepresentable(unit: UnitContent) -> str | None:
     for side in LadderSide:
         if any("\n" in entry or "\r" in entry for entry in unit_entries(unit, side)):
@@ -277,12 +331,19 @@ class ComposedLadder:
     notes: tuple[str, ...] = ()
 
 
-def compose_ladder(homes: LadderHomes, units: Mapping[Path, UnitContent], ablage: SequenceLadder) -> ComposedLadder:
-    """Leiter aus Einheiten (*units* je Datei) und Ablage zusammensetzen.
+def compose_ladder(
+    homes: LadderHomes,
+    units: Mapping[Path, UnitContent],
+    ablage: SequenceLadder,
+    head: SequenceHeadContent | None = SequenceHeadContent(),
+) -> ComposedLadder:
+    """Leiter aus Einheiten (*units* je Datei), Ablage und Kopfzeile zusammensetzen.
 
     Eine Einheit, die fehlt (nicht lesbar) oder nicht als Bausteine darstellbar
     ist (mehrzeiliger Eintrag), macht ihre Sprosse gesperrt und erzeugt einen
     Hinweis – sie wird nie umgedeutet und daher auch nie zurückgeschrieben.
+    Dasselbe gilt für die Kopfzeile: *head* ``None`` (nicht lesbar) oder ein
+    mehrzeiliger Eintrag sperrt sie (`HEAD_RUNG` in ``locked_rungs``).
     """
     rungs: list[LadderRung] = []
     locked = set(homes.locked_rungs)
@@ -306,15 +367,28 @@ def compose_ladder(homes: LadderHomes, units: Mapping[Path, UnitContent], ablage
             notes.append(f"Sprosse {index + 1}: doppelter Eintrag in der Einheit wird nur einmal gezeigt.")
         rungs.append(rung)
     rungs.extend(ablage.trimmed().rungs)
-    return ComposedLadder(SequenceLadder(tuple(rungs), frozenset(locked)).trimmed(), tuple(notes))
+    head_rung = LadderRung()
+    if (problem := _head_problem(head)) is not None:
+        notes.append(f"Kopfzeile: {problem}; gesperrt.")
+        locked.add(HEAD_RUNG)
+    elif head is not None:
+        for side in HEAD_SIDES:
+            blocks, _dropped = _cell_blocks(head_entries(head, side), side)
+            head_rung = head_rung.with_blocks(side, blocks)
+    ladder = SequenceLadder(tuple(rungs), frozenset(locked), head_rung)
+    return ComposedLadder(ladder.trimmed(), tuple(notes))
 
 
 @dataclass(frozen=True)
 class LadderSplit:
-    """Zurückverteilte Leiter: nur geänderte Einheiten (neuer Inhalt) und die ganze Ablage."""
+    """Zurückverteilte Leiter: nur geänderte Einheiten (neuer Inhalt), die ganze Ablage und ggf. der Kopf.
+
+    ``head`` ist ``None``, wenn die Kopfzeile unverändert ist (oder nicht mitgegeben wurde).
+    """
 
     units: Mapping[Path, UnitContent]
     ablage: SequenceLadder
+    head: SequenceHeadContent | None = None
 
 
 def _raw_entries(units: Mapping[Path, UnitContent], side: LadderSide) -> dict[LadderBlock, str]:
@@ -341,17 +415,36 @@ def _unit_from_rung(
     return new if rung.ideen == tuple(old.ideen) else replace(new, ideen=tuple(rung.ideen))
 
 
-def split_ladder(ladder: SequenceLadder, homes: LadderHomes, units: Mapping[Path, UnitContent]) -> LadderSplit:
+def _head_from_rung(rung: LadderRung, old: SequenceHeadContent) -> SequenceHeadContent:
+    """Neuer Kopfinhalt; unveränderte Seiten und Bausteine behalten ihren gespeicherten Text."""
+    new = old
+    for side in HEAD_SIDES:
+        stored = head_entries(old, side)
+        if rung.blocks(side) != _cell_blocks(stored, side)[0]:
+            raw = {block_from_entry(entry, side): entry.strip() for entry in stored}
+            new = head_with_entries(new, side, _entries(rung.blocks(side), raw))
+    return new
+
+
+def split_ladder(
+    ladder: SequenceLadder,
+    homes: LadderHomes,
+    units: Mapping[Path, UnitContent],
+    head: SequenceHeadContent | None = None,
+) -> LadderSplit:
     """Verteilt *ladder* auf ihre Speicherorte zurück (Gegenstück zu `compose_ladder`).
 
     Args:
         ladder: Leiter nach einer Operation.
         homes: Dieselben Speicherorte wie beim Zusammensetzen.
         units: Die Einheiten-Inhalte, aus denen zusammengesetzt wurde.
+        head: Der Kopfinhalt, aus dem zusammengesetzt wurde; ``None`` = Kopf wird
+            nicht zurückverteilt (Aufrufer, die ihn nicht ändern).
 
     Raises:
-        LadderRuleError: Eine gesperrte Sprosse trägt Inhalt (darf nach den
-            Operationen nie vorkommen; Schutz gegen stilles Verwerfen).
+        LadderRuleError: Eine gesperrte Sprosse oder die gesperrte Kopfzeile trägt
+            geänderten Inhalt (darf nach den Operationen nie vorkommen; Schutz
+            gegen stilles Verwerfen).
     """
     raw = {side: _raw_entries(units, side) for side in LadderSide}
     changed: dict[Path, UnitContent] = {}
@@ -367,4 +460,10 @@ def split_ladder(ladder: SequenceLadder, homes: LadderHomes, units: Mapping[Path
         if new != unit:
             changed[path] = new
     ablage = SequenceLadder(tuple(ladder.rung(i) for i in range(len(homes.terms), len(ladder.rungs))))
-    return LadderSplit(changed, ablage.trimmed())
+    new_head = None
+    if head is not None and ladder.is_locked(HEAD_RUNG):
+        if not ladder.head.is_empty:
+            raise LadderRuleError(locked_message(HEAD_RUNG))
+    elif head is not None and (candidate := _head_from_rung(ladder.head, head)) != head:
+        new_head = candidate
+    return LadderSplit(changed, ablage.trimmed(), new_head)

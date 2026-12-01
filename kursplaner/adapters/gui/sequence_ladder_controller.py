@@ -285,11 +285,10 @@ class SequenceLadderController:
         return result
 
     def _locked(self, slot: LadderSlot) -> bool:
-        """Gesperrte Sprosse: Hinweis statt Texteingabe (Regeltext aus der Domain)."""
-        if self.ladder.is_locked(slot.rung):
-            kind = (
-                self.view.rungs[slot.rung].kind if self.view is not None and slot.rung < len(self.view.rungs) else None
-            )
+        """Gesperrte Zelle (Sprosse oder Kopfzeilen-Seite, `side_locked`): Hinweis statt Texteingabe."""
+        if self.ladder.side_locked(slot.rung, slot.side):
+            known = self.view is not None and 0 <= slot.rung < len(self.view.rungs)
+            kind = self.view.rungs[slot.rung].kind if known and self.view is not None else None
             reason = locked_reason(kind) if kind is not None else ""
             self._dialogs.show_info("Sequenzleiter", locked_message(slot.rung, reason))
             return True
