@@ -67,10 +67,10 @@ from kursplaner.core.domain.lesson_directory import resolve_lesson_dir
 from kursplaner.core.domain.lesson_files import list_lesson_files
 from kursplaner.core.domain.models import StartRequest, StartResult
 from kursplaner.core.domain.unterrichtsbesuch_policy import (
-    UB_YAML_KEY_BEOBACHTUNG,
     UB_YAML_KEY_BEREICH,
     UB_YAML_KEY_LANGENTWURF,
     ub_link_stem,
+    ub_observation_focus,
 )
 from kursplaner.core.domain.yaml_registry import parse_stufe
 from kursplaner.core.flows.lesson_transfer_flow import LessonTransferFlowWriteRequest
@@ -839,7 +839,7 @@ class MainWindowActionController:
             kinds.append("Fach")
 
         langentwurf = self._bool_value(ub_yaml.get(UB_YAML_KEY_LANGENTWURF, False))
-        beobachtung = str(ub_yaml.get(UB_YAML_KEY_BEOBACHTUNG, "")).strip()
+        beobachtung = ub_observation_focus(ub_yaml)
         return tuple(kinds), langentwurf, beobachtung
 
     def _remove_selected_ub_link(self, *, selected_index: int, row_index: int, workspace_root: pathlib.Path) -> bool:

@@ -9,7 +9,32 @@ from kursplaner.core.domain.oberthema_values import (
     UnsupportedOberthemaValue,
     distinct_raw_entries,
 )
-from kursplaner.core.domain.unterrichtsbesuch_policy import UB_LESSON_KEY
+from kursplaner.core.domain.unterrichtsbesuch_policy import UB_LESSON_KEY, ub_link_stem
+
+OBSERVATION_FOCUS_KEY = "Beobachtungsschwerpunkte"
+"""YAML-Feld einer Hospitation und zugleich Grid-Zeile für den Beobachtungsschwerpunkt.
+
+Bei einer Unterrichtsstunde mit UB zeigt dieselbe Zeile den Beobachtungsschwerpunkt
+der UB-Datei (siehe `observation_focus_from_ub`).
+"""
+
+
+def observation_focus_from_ub(lesson_data: Mapping[str, object]) -> bool:
+    """Ob die Zeile `OBSERVATION_FOCUS_KEY` dieser Einheit die UB-Datei meint – einzige Regel.
+
+    Eine Einheit mit ``Unterrichtsbesuch``-Link (nur Unterricht darf ihn tragen)
+    hat ihren Beobachtungsschwerpunkt in der UB-Datei
+    (`unterrichtsbesuch_policy.UB_YAML_KEY_BEOBACHTUNG`); eine Hospitation in
+    ihrer eigenen Stunden-YAML. Anzeige, Zellbau und Speichern fragen hier.
+
+    Args:
+        lesson_data: Stunden-YAML der Einheit.
+
+    Returns:
+        ``True``, wenn Lesen und Schreiben über die UB-Datei laufen.
+    """
+    return bool(ub_link_stem(lesson_data))
+
 
 LessonType = Literal["Unterricht", "LZK", "Ausfall", "Hospitation"]
 
@@ -63,7 +88,7 @@ _ALLOWED_BY_TYPE: dict[LessonType, tuple[str, ...]] = {
         "Dauer",
         "Stundenthema",
         "Oberthema",
-        "Beobachtungsschwerpunkte",
+        OBSERVATION_FOCUS_KEY,
     ),
 }
 
@@ -90,7 +115,7 @@ def infer_stundentyp(data: dict[str, object]) -> LessonType:
         except RuntimeError:
             pass
 
-    if "Beobachtungsschwerpunkte" in data:
+    if OBSERVATION_FOCUS_KEY in data:
         return "Hospitation"
     if any(key in data for key in ("Kompetenzhorizont", "Inhaltsübersicht")):
         return "LZK"
@@ -233,7 +258,7 @@ def default_yaml_for_type(stundentyp: LessonType, *, topic: str = "", duration: 
         defaults.update(
             {
                 "Oberthema": "",
-                "Beobachtungsschwerpunkte": "",
+                OBSERVATION_FOCUS_KEY: "",
             }
         )
 

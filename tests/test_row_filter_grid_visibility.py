@@ -118,8 +118,8 @@ def test_ausfallgrund_visible_on_ausfall_day_but_not_unterricht_day(tmp_path):
 
 
 def test_override_never_creates_cell_for_field_missing_in_lesson_schema(tmp_path):
-    """Eine Unterrichtsstunde hat keine Beobachtungsschwerpunkte: der Override holt die
-    Zeile in die Unterricht-Ansicht, macht das Feld bei der Stunde aber nicht bearbeitbar."""
+    """Eine Unterrichtsstunde ohne UB hat keine Beobachtungsschwerpunkte: die Zeile steht in
+    der Unterricht-Ansicht, das Feld ist bei dieser Stunde aber nicht bearbeitbar."""
     overrides = {
         "Beobachtungsschwerpunkte": frozenset(
             {RowDisplayModeUseCase.MODE_HOSPITATION, RowDisplayModeUseCase.MODE_UNTERRICHT}
@@ -133,6 +133,36 @@ def test_override_never_creates_cell_for_field_missing_in_lesson_schema(tmp_path
     assert "Beobachtungsschwerpunkte" in keys
     assert renderer._field_is_visible_for_day("Beobachtungsschwerpunkte", day) is False
     assert app.row_display_mode_usecase.is_editable("Beobachtungsschwerpunkte", day, app.row_filter_settings) is False
+
+
+def test_observation_focus_row_has_cell_for_unterricht_with_ub(tmp_path):
+    """Standardmäßig steht „Beobachtungsschwerpunkte“ auch in der Unterricht-Ansicht; eine
+    Zelle gibt es dort nur bei einer Einheit mit UB (Wert aus der UB-Datei)."""
+    app = _make_app()
+    renderer = GridRenderer(app)
+    plain_day = _linked_day(tmp_path)
+    ub_day = make_day_column(
+        link=plain_day.link,
+        yaml={"Stundentyp": "Unterricht", "Unterrichtsbesuch": "[[ub 26-11-02]]", "Beobachtungsschwerpunkt": "X"},
+    )
+    keys = [key for key, _ in app.row_display_mode_usecase.row_defs_for_mode("unterricht", app.row_filter_settings)]
+
+    assert "Beobachtungsschwerpunkte" in keys
+    assert renderer._field_is_visible_for_day("Beobachtungsschwerpunkte", ub_day) is True
+    assert app.row_display_mode_usecase.is_editable("Beobachtungsschwerpunkte", ub_day) is True
+    assert renderer._field_is_visible_for_day("Beobachtungsschwerpunkte", plain_day) is False
+
+
+def test_observation_focus_row_respects_filter_for_ub_day(tmp_path):
+    overrides = {"Beobachtungsschwerpunkte": frozenset({RowDisplayModeUseCase.MODE_HOSPITATION})}
+    app = _make_app(field_mode_overrides=overrides)
+    renderer = GridRenderer(app)
+    ub_day = make_day_column(
+        link=_linked_day(tmp_path).link,
+        yaml={"Stundentyp": "Unterricht", "Unterrichtsbesuch": "[[ub 26-11-02]]"},
+    )
+
+    assert renderer._field_is_visible_for_day("Beobachtungsschwerpunkte", ub_day) is False
 
 
 def test_ausfallgrund_override_shows_reason_only_on_ausfall_days(tmp_path):

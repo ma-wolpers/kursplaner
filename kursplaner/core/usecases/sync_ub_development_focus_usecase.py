@@ -3,13 +3,18 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from kursplaner.core.domain.unterrichtsbesuch_policy import with_ub_development_list
+from kursplaner.core.domain.lesson_yaml_policy import observation_focus_from_ub
+from kursplaner.core.domain.unterrichtsbesuch_policy import with_ub_development_list, with_ub_observation_focus
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
 from kursplaner.core.usecases.ub_files import existing_ub_path
 
 
 class SyncUbDevelopmentFocusUseCase:
-    """Schreibt eine UB-Entwicklungsliste (``Baustellen``/``Ressourcen``) aus dem Grid in die UB-Datei."""
+    """Schreibt Grid-Zellen einer Einheit mit UB in deren UB-Datei.
+
+    Betrifft die Entwicklungslisten (``Baustellen``/``Ressourcen``) und den
+    Beobachtungsschwerpunkt (Grid-Zeile ``Beobachtungsschwerpunkte``).
+    """
 
     def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository):
         self.lesson_repo = lesson_repo
@@ -44,4 +49,40 @@ class SyncUbDevelopmentFocusUseCase:
 
         yaml_data, body = self.ub_repo.load_ub_markdown(ub_path)
         self.ub_repo.save_ub_markdown(ub_path, with_ub_development_list(yaml_data, field, entries), body)
+        return True
+
+    def observation_focus_from_ub(self, lesson_path: Path) -> bool:
+        """Ob der Beobachtungsschwerpunkt dieser Einheit in ihrer UB-Datei liegt.
+
+        Liest die Stunden-YAML frisch und wendet die Domain-Regel
+        `lesson_yaml_policy.observation_focus_from_ub` an.
+
+        Args:
+            lesson_path: Stunden-Datei der Grid-Spalte.
+
+        Returns:
+            ``True`` bei einer Einheit mit ``Unterrichtsbesuch``-Link.
+        """
+        return observation_focus_from_ub(self._lesson_data(lesson_path))
+
+    def save_observation_focus(self, *, workspace_root: Path, lesson_path: Path, text: str) -> bool:
+        """Ersetzt den Beobachtungsschwerpunkt im Frontmatter der verknüpften UB-Datei.
+
+        Die übrigen Schlüssel (auch die Entwicklungslisten) und der Body bleiben
+        unverändert.
+
+        Args:
+            workspace_root: Workspace-Stamm (für den UB-Ordner).
+            lesson_path: Stunden-Datei mit ``Unterrichtsbesuch``-Link.
+            text: Neuer Beobachtungsschwerpunkt (wird getrimmt).
+
+        Returns:
+            ``False``, wenn die Einheit keine existierende UB-Datei hat.
+        """
+        ub_path = existing_ub_path(self.ub_repo, workspace_root, self._lesson_data(lesson_path))
+        if ub_path is None:
+            return False
+
+        yaml_data, body = self.ub_repo.load_ub_markdown(ub_path)
+        self.ub_repo.save_ub_markdown(ub_path, with_ub_observation_focus(yaml_data, text), body)
         return True

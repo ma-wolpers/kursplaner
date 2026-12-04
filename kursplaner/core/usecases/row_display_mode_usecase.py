@@ -8,8 +8,10 @@ from kursplaner.core.domain.lesson_kinds import KIND_AUSFALL, KIND_HOSPITATION, 
 from kursplaner.core.domain.lesson_yaml_policy import (
     ALL_LESSON_YAML_KEYS,
     LIST_FIELDS,
+    OBSERVATION_FOCUS_KEY,
     allowed_keys_for_type,
     infer_stundentyp,
+    observation_focus_from_ub,
 )
 from kursplaner.core.domain.unterrichtsbesuch_policy import (
     UB_DEVELOPMENT_FIELDS,
@@ -47,6 +49,8 @@ class RowDisplayModeUseCase:
         ("Sonderziele", "Welche Sonderziele"),
         ("Kompetenzen", "Welche Kompetenzen"),
         ("Material", "Welche Materialien"),
+        # Nur Einheiten mit UB haben hier eine Zelle (Wert aus der UB-Datei).
+        (OBSERVATION_FOCUS_KEY, f"Welche {OBSERVATION_FOCUS_KEY}"),
         (UB_STEPS_FIELD, f"Welche {UB_STEPS_FIELD}"),
         (UB_RESOURCES_FIELD, f"Welche {UB_RESOURCES_FIELD}"),
     )
@@ -66,7 +70,7 @@ class RowDisplayModeUseCase:
     HOSPITATION_ROWS: tuple[RowDef, ...] = (
         ("Stundenthema", "Welches Stundenthema"),
         ("Oberthema", "Welches Oberthema"),
-        ("Beobachtungsschwerpunkte", "Welche Beobachtungsschwerpunkte"),
+        (OBSERVATION_FOCUS_KEY, f"Welche {OBSERVATION_FOCUS_KEY}"),
     )
 
     MODE_UNTERRICHT = KIND_UNTERRICHT
@@ -198,7 +202,9 @@ class RowDisplayModeUseCase:
           verlinkten Stunden-Datei sie erlaubt (`allowed_keys_for_type`; eine als
           Ausfall markierte Unterrichtsstunde behält z. B. ihr ``Stundenziel``),
           ``Ausfallgrund`` nur bei Ausfällen, UB-Felder nur bei Unterricht mit
-          verknüpfter UB-Datei.
+          verknüpfter UB-Datei. ``Beobachtungsschwerpunkte`` hat zwei Quellen
+          (`observation_focus_from_ub`): bei Unterricht mit UB die UB-Datei,
+          sonst das Hospitations-Schema.
 
         Ein Override kann damit eine Zeile in weitere Ansichten holen, aber nie ein
         Feld für eine Stunde bearbeitbar machen, die es nicht hat – sonst verwürfe
@@ -219,6 +225,8 @@ class RowDisplayModeUseCase:
             return False
         if field_key == "Ausfallgrund":
             return mode == self.MODE_AUSFALL
+        if field_key == OBSERVATION_FOCUS_KEY and observation_focus_from_ub(day.yaml):
+            return mode == self.MODE_UNTERRICHT
         if field_key in ALL_LESSON_YAML_KEYS:
             return field_key in allowed_keys_for_type(infer_stundentyp(day.yaml))
         return True

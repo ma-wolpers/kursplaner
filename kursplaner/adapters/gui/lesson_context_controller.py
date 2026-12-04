@@ -7,9 +7,14 @@ from datetime import datetime
 from kursplaner.core.domain.content_markers import normalize_marker_text
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_naming import build_lesson_stem, parse_mmdd
-from kursplaner.core.domain.lesson_yaml_policy import infer_stundentyp
+from kursplaner.core.domain.lesson_yaml_policy import (
+    OBSERVATION_FOCUS_KEY,
+    infer_stundentyp,
+    observation_focus_from_ub,
+)
 from kursplaner.core.domain.list_cell_text import format_list_cell
 from kursplaner.core.domain.plan_table import sanitize_hour_title
+from kursplaner.core.domain.unterrichtsbesuch_policy import ub_observation_focus
 from kursplaner.core.domain.wiki_links import strip_wiki_link
 from kursplaner.core.usecases.row_display_mode_usecase import RowDisplayModeUseCase
 
@@ -61,10 +66,13 @@ class MainWindowLessonContextController:
             # mehrerer LZK-Themen (`` | ``) und Warnmarker bei ungültigem
             # Wert — zentral in `DayColumn.oberthema_display`.
             return day.oberthema_display()
+        if field_key == OBSERVATION_FOCUS_KEY and observation_focus_from_ub(yaml_data):
+            # Einheit mit UB: Wert stammt aus der UB-Datei (beim Laden eingemischt).
+            return ub_observation_focus(yaml_data)
         if field_key in {
             "Stundenziel",
             "Inhaltsübersicht",
-            "Beobachtungsschwerpunkte",
+            OBSERVATION_FOCUS_KEY,
         }:
             return str(yaml_data.get(field_key, "")).strip()
         if field_key == "Kompetenzhorizont":

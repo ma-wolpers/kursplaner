@@ -10,10 +10,10 @@ from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_directory import is_valid_unterricht_link
 from kursplaner.core.domain.lesson_yaml_policy import canonicalize_lesson_yaml
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
-from kursplaner.core.domain.unterrichtsbesuch_policy import UB_RESOURCES_FIELD, UB_STEPS_FIELD, ub_link_stem
+from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
 from kursplaner.core.domain.wiki_links import first_wiki_link_label, strip_wiki_link
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
-from kursplaner.core.usecases.ub_files import load_development_lists
+from kursplaner.core.usecases.ub_files import load_ub_grid_values
 
 
 @dataclass(frozen=True)
@@ -152,10 +152,8 @@ class LoadPlanDetailUseCase:
             lesson = self._ensure_valid_lesson_yaml(link)
             yaml_data = lesson.data if isinstance(lesson.data, dict) else {}
             if self.ub_repo is not None and ub_link_stem(yaml_data):
-                steps, resources = load_development_lists(
-                    self.ub_repo, self._workspace_root_from_table(table), yaml_data
-                )
-                yaml_data = {**yaml_data, UB_STEPS_FIELD: steps, UB_RESOURCES_FIELD: resources}
+                ub_values = load_ub_grid_values(self.ub_repo, self._workspace_root_from_table(table), yaml_data)
+                yaml_data = {**yaml_data, **ub_values}
 
         return DayColumn(
             row_index=row_index,

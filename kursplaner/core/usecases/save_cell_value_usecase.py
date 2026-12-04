@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.day_column import DayColumn
+from kursplaner.core.domain.lesson_yaml_policy import OBSERVATION_FOCUS_KEY
 from kursplaner.core.domain.list_cell_text import parse_list_cell
 from kursplaner.core.domain.oberthema_values import OBERTHEMA_KEY
 from kursplaner.core.domain.plan_table import PlanTableData
@@ -242,25 +243,15 @@ class SaveCellValueUseCase:
                 error_message=f"Speichern des Felds '{field_key}' in der Stunden-YAML abgebrochen.",
             )
 
-        if field_key in UB_DEVELOPMENT_FIELDS:
-            if self.sync_ub_development_focus_usecase is None:
-                return SaveCellValueResult(
-                    proceed=False,
-                    error_message="UB-Synchronisierung ist nicht verfügbar.",
-                )
-
-            saved = self.sync_ub_development_focus_usecase.save_list(
-                workspace_root=self._workspace_root_from_table(table),
-                lesson_path=lesson_path,
-                field=field_key,
-                entries=list_entries if list_entries is not None else parse_list_cell(value),
+        ub_sync = self.sync_ub_development_focus_usecase
+        if field_key in UB_DEVELOPMENT_FIELDS or (
+            field_key == OBSERVATION_FOCUS_KEY
+            and ub_sync is not None
+            and ub_sync.observation_focus_from_ub(lesson_path)
+        ):
+            return self._save_to_ub_file(
+                table=table, field_key=field_key, value=value, lesson_path=lesson_path, list_entries=list_entries
             )
-            if not saved:
-                return SaveCellValueResult(
-                    proceed=False,
-                    error_message=("UB-Synchronisierung fehlgeschlagen: keine verknüpfte UB-Datei für diese Einheit."),
-                )
-            return SaveCellValueResult(proceed=True, lesson_path=lesson_path)
 
         self.lesson_edit.set_lesson_field(
             lesson_path,
@@ -269,4 +260,50 @@ class SaveCellValueUseCase:
             list_entries=list_entries,
         )
 
+        return SaveCellValueResult(proceed=True, lesson_path=lesson_path)
+
+    def _save_to_ub_file(
+        self,
+        *,
+        table: PlanTableData,
+        field_key: str,
+        value: str,
+        lesson_path: Path,
+        list_entries: list[str] | None,
+    ) -> SaveCellValueResult:
+        """Schreibt eine Grid-Zelle in die UB-Datei der Einheit statt in die Stunden-YAML.
+
+        Entwicklungslisten (``Baustellen``/``Ressourcen``) gehen als Liste,
+        ``Beobachtungsschwerpunkte`` einer Einheit mit UB als Text an
+        `SyncUbDevelopmentFocusUseCase`.
+
+        Args:
+            table: Planungstabelle (für den Workspace-Stamm).
+            field_key: Grid-Feld.
+            value: Roher Zelltext.
+            lesson_path: Stunden-Datei mit ``Unterrichtsbesuch``-Link.
+            list_entries: Bereits geparste Listeneinträge, falls vorhanden.
+
+        Returns:
+            Erfolg oder eine Fehlermeldung (Sync fehlt, keine UB-Datei).
+        """
+        ub_sync = self.sync_ub_development_focus_usecase
+        if ub_sync is None:
+            return SaveCellValueResult(proceed=False, error_message="UB-Synchronisierung ist nicht verfügbar.")
+
+        workspace_root = self._workspace_root_from_table(table)
+        if field_key == OBSERVATION_FOCUS_KEY:
+            saved = ub_sync.save_observation_focus(workspace_root=workspace_root, lesson_path=lesson_path, text=value)
+        else:
+            saved = ub_sync.save_list(
+                workspace_root=workspace_root,
+                lesson_path=lesson_path,
+                field=field_key,
+                entries=list_entries if list_entries is not None else parse_list_cell(value),
+            )
+        if not saved:
+            return SaveCellValueResult(
+                proceed=False,
+                error_message="UB-Synchronisierung fehlgeschlagen: keine verknüpfte UB-Datei für diese Einheit.",
+            )
         return SaveCellValueResult(proceed=True, lesson_path=lesson_path)

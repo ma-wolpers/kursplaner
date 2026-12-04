@@ -10,12 +10,12 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     UB_KIND_FACH,
     UB_KIND_PAEDAGOGIK,
     UB_LESSON_KEY,
-    UB_YAML_KEY_BEOBACHTUNG,
     UB_YAML_KEY_BEREICH,
     UB_YAML_KEY_EINHEIT,
     UB_YAML_KEY_LANGENTWURF,
     build_ub_stem,
     normalize_ub_kinds,
+    with_ub_observation_focus,
 )
 from kursplaner.core.domain.wiki_links import build_wiki_link
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
@@ -102,13 +102,15 @@ class MarkUnitAsUbUseCase:
         if ub_path.exists() and ub_path.is_file():
             existing_yaml, body = self.ub_repo.load_ub_markdown(ub_path)
 
-        ub_yaml = {
-            **{field: existing_yaml[field] for field in UB_DEVELOPMENT_FIELDS if field in existing_yaml},
-            UB_YAML_KEY_BEREICH: bereich,
-            UB_YAML_KEY_LANGENTWURF: bool(langentwurf),
-            UB_YAML_KEY_BEOBACHTUNG: str(beobachtungsschwerpunkt or "").strip(),
-            UB_YAML_KEY_EINHEIT: build_wiki_link(lesson_path.stem),
-        }
+        ub_yaml = with_ub_observation_focus(
+            {
+                **{field: existing_yaml[field] for field in UB_DEVELOPMENT_FIELDS if field in existing_yaml},
+                UB_YAML_KEY_BEREICH: bereich,
+                UB_YAML_KEY_LANGENTWURF: bool(langentwurf),
+                UB_YAML_KEY_EINHEIT: build_wiki_link(lesson_path.stem),
+            },
+            beobachtungsschwerpunkt,
+        )
 
         self.ub_repo.save_ub_markdown(ub_path, ub_yaml, body)
 

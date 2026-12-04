@@ -1,8 +1,9 @@
-"""UB-Datei einer Einheit finden und ihre Entwicklungslisten lesen – je eine Stelle.
+"""UB-Datei einer Einheit finden und ihre Grid-Werte lesen – je eine Stelle.
 
 Stamm aus dem Lesson-YAML: `unterrichtsbesuch_policy.ub_link_stem`; Dateiname:
 `UbRepository.ub_markdown_path`; Listen im Frontmatter:
-`unterrichtsbesuch_policy.ub_development_lists`.
+`unterrichtsbesuch_policy.ub_development_lists`; Beobachtungsschwerpunkt:
+`unterrichtsbesuch_policy.ub_observation_focus`.
 """
 
 from __future__ import annotations
@@ -10,7 +11,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from kursplaner.core.domain.unterrichtsbesuch_policy import ub_development_lists, ub_link_stem
+from kursplaner.core.domain.unterrichtsbesuch_policy import (
+    UB_RESOURCES_FIELD,
+    UB_STEPS_FIELD,
+    UB_YAML_KEY_BEOBACHTUNG,
+    ub_development_lists,
+    ub_link_stem,
+    ub_observation_focus,
+)
 from kursplaner.core.ports.repositories import UbRepository
 
 
@@ -23,20 +31,38 @@ def existing_ub_path(ub_repo: UbRepository, workspace_root: Path, lesson_data: M
     return path if path.exists() and path.is_file() else None
 
 
-def load_development_lists(
+def load_ub_grid_values(
     ub_repo: UbRepository, workspace_root: Path, lesson_data: Mapping[str, object]
-) -> tuple[list[str], list[str]]:
-    """``(Baustellen, Ressourcen)`` der verknüpften UB-Datei; leer ohne lesbare Datei.
+) -> dict[str, object]:
+    """Grid-Werte der verknüpften UB-Datei, zum Einmischen in die Stunden-YAML einer Spalte.
+
+    Liefert immer alle drei Schlüssel: ``Baustellen`` und ``Ressourcen`` (Listen)
+    sowie `UB_YAML_KEY_BEOBACHTUNG` (Text, gelesen über `ub_observation_focus`).
+    Ohne lesbare UB-Datei sind alle leer.
 
     Ein Eintrag, der die Listen-Invariante verletzt, gilt wie eine nicht lesbare
     Datei (`ListFieldViolationError` ist ein `RuntimeError`): die Einheit bleibt
     ladbar, die UB-Zellen bleiben leer.
+
+    Args:
+        ub_repo: Zugriff auf UB-Dateien.
+        workspace_root: Workspace-Stamm (für den UB-Ordner).
+        lesson_data: Stunden-YAML der Einheit (mit ``Unterrichtsbesuch``-Link).
+
+    Returns:
+        ``{Baustellen: [...], Ressourcen: [...], Beobachtungsschwerpunkt: "..."}``.
     """
+    empty: dict[str, object] = {UB_STEPS_FIELD: [], UB_RESOURCES_FIELD: [], UB_YAML_KEY_BEOBACHTUNG: ""}
     path = existing_ub_path(ub_repo, workspace_root, lesson_data)
     if path is None:
-        return [], []
+        return empty
     try:
         ub_yaml, _body = ub_repo.load_ub_markdown(path)
-        return ub_development_lists(ub_yaml, source_label=str(path))
+        steps, resources = ub_development_lists(ub_yaml, source_label=str(path))
     except (OSError, RuntimeError, ValueError):
-        return [], []
+        return empty
+    return {
+        UB_STEPS_FIELD: steps,
+        UB_RESOURCES_FIELD: resources,
+        UB_YAML_KEY_BEOBACHTUNG: ub_observation_focus(ub_yaml),
+    }

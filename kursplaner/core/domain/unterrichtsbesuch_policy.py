@@ -29,6 +29,39 @@ def ub_link_stem(lesson_data: Mapping[str, object]) -> str:
     return strip_wiki_link(str(lesson_data.get(UB_LESSON_KEY, "") or "").strip())
 
 
+def ub_observation_focus(ub_yaml: Mapping[str, object]) -> str:
+    """Beobachtungsschwerpunkt aus dem Frontmatter einer UB-Datei – einzige Lesestelle.
+
+    Liest ebenso die Stunden-YAML einer Grid-Spalte, in die
+    `ub_files.load_ub_grid_values` den Wert unter demselben Schlüssel
+    (`UB_YAML_KEY_BEOBACHTUNG`) eingemischt hat.
+
+    Args:
+        ub_yaml: UB-Frontmatter bzw. um UB-Werte ergänzte Stunden-YAML.
+
+    Returns:
+        Der getrimmte Text; ``""``, wenn keiner gesetzt ist.
+    """
+    return str(ub_yaml.get(UB_YAML_KEY_BEOBACHTUNG, "") or "").strip()
+
+
+def with_ub_observation_focus(ub_yaml: Mapping[str, object], text: object) -> dict[str, object]:
+    """Kopie von *ub_yaml* mit ersetztem Beobachtungsschwerpunkt – einzige Schreibstelle.
+
+    Genutzt vom UB-Dialog (`MarkUnitAsUbUseCase`) und von der Grid-Zeile
+    „Beobachtungsschwerpunkte“ (`SyncUbDevelopmentFocusUseCase`). Die
+    Schlüsselreihenfolge in der Datei legt `UbRepository.save_ub_markdown` fest.
+
+    Args:
+        ub_yaml: Bisheriges UB-Frontmatter (bleibt unverändert).
+        text: Neuer Beobachtungsschwerpunkt; wird getrimmt, leer bleibt ``""``.
+
+    Returns:
+        Neues Frontmatter-Dict.
+    """
+    return {**ub_yaml, UB_YAML_KEY_BEOBACHTUNG: str(text or "").strip()}
+
+
 UB_STEPS_FIELD = "Baustellen"
 """Grid-Feld und zugleich YAML-Listenfeld der UB-Datei (Entwicklungsschritte aus dem Besuch)."""
 UB_RESOURCES_FIELD = "Ressourcen"
@@ -83,6 +116,7 @@ def with_ub_development_list(ub_yaml: Mapping[str, object], field: str, entries:
     if field not in UB_DEVELOPMENT_FIELDS:
         raise ValueError(f"Keine UB-Entwicklungsliste: {field!r}")
     return {**ub_yaml, field: raise_on_violation(field, list(entries), allow_scalar=False)}
+
 
 JAHRGANGSSTUFE_MIN = 5
 JAHRGANGSSTUFE_MAX = 13
