@@ -55,8 +55,7 @@ class ScreenMenusMixin:
                 label="Lesson-Index neu aufbauen",
                 command=lambda: self._emit_intent(UiIntent.REBUILD_LESSON_INDEX),
             ),
-            SharedMenuItem(type="separator"),
-            SharedMenuItem(type="command", label="Beenden", command=self.app.destroy),
+            # "Einstellungen" und "Beenden" hängt BwBaseWindow an.
         )
 
     def _menu_items_edit(self):

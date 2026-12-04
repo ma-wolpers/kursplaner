@@ -60,7 +60,7 @@ def _labels(items):
 
 def test_menu_labels_take_keys_from_bindings():
     menus = _menus()
-    assert _labels(menus._menu_items_file()) == ["Neu (Strg+N)", "Lesson-Index neu aufbauen", "Beenden"]
+    assert _labels(menus._menu_items_file()) == ["Neu (Strg+N)", "Lesson-Index neu aufbauen"]
     assert _labels(menus._menu_items_edit()) == ["Undo (Strg+Z)", "Redo (Strg+Y)", "Letzte Änderungen"]
     assert _labels(menus._menu_items_action()) == [
         "Einheit kopieren (Strg+C)",
