@@ -2,7 +2,6 @@ from .action_button_state_usecase import ActionButtonStateUseCase
 from .command_executor_usecase import CommandEntry, CommandExecutorUseCase, FileDelta
 from .convert_to_ausfall_usecase import ConvertToAusfallUseCase
 from .convert_to_lzk_usecase import ConvertToLzkUseCase
-from .grid_cell_policy_usecase import GridCellPolicyUseCase
 from .history_usecase import HistoryUseCase
 from .invalidate_repository_caches_usecase import InvalidateRepositoryCachesUseCase
 from .lesson_commands_usecase import LessonCommandsUseCase
@@ -49,7 +48,6 @@ __all__ = [
     "RebuildSubjectSourceIndexUseCase",
     "RemoveUnitUbLinkUseCase",
     "PathSettingsUseCase",
-    "GridCellPolicyUseCase",
     "CommandEntry",
     "FileDelta",
 ]

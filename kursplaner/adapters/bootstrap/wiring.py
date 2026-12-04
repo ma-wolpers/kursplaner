@@ -49,7 +49,6 @@ from kursplaner.core.usecases.export_lzk_expected_horizon_usecase import ExportL
 from kursplaner.core.usecases.export_topic_units_pdf_usecase import ExportTopicUnitsPdfUseCase
 from kursplaner.core.usecases.extend_plan_to_next_vacation_usecase import ExtendPlanToNextVacationUseCase
 from kursplaner.core.usecases.find_markdown_for_selected_usecase import FindMarkdownForSelectedUseCase
-from kursplaner.core.usecases.grid_cell_policy_usecase import GridCellPolicyUseCase
 from kursplaner.core.usecases.history_usecase import DEFAULT_MAX_HISTORY, HistoryUseCase
 from kursplaner.core.usecases.invalidate_lesson_index_usecase import InvalidateLessonIndexUseCase
 from kursplaner.core.usecases.invalidate_repository_caches_usecase import InvalidateRepositoryCachesUseCase
@@ -210,7 +209,6 @@ class GuiDependencies:
     assign_ablage_rung_usecase: AssignAblageRungUseCase
     file_relation_registry_repo: FileSystemFileRelationRegistryRepository
     rebuild_file_relation_registry_usecase: RebuildFileRelationRegistryUseCase
-    grid_cell_policy_usecase: GridCellPolicyUseCase
     row_display_mode_usecase: RowDisplayModeUseCase
     column_visibility_projection_usecase: ColumnVisibilityProjectionUseCase
     new_lesson_form_usecase: NewLessonFormUseCase
@@ -416,7 +414,6 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         sync_ub_development_focus_usecase=sync_ub_development_focus_usecase,
     )
     path_settings_usecase = PathSettingsUseCase()
-    grid_cell_policy_usecase = GridCellPolicyUseCase()
     create_plan_usecase = CreatePlanUseCase(
         plan_repo=plan_repo,
         calendar_repo=calendar_repo,
@@ -618,7 +615,6 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         assign_ablage_rung_usecase=assign_ablage_rung_usecase,
         file_relation_registry_repo=file_relation_registry_repo,
         rebuild_file_relation_registry_usecase=rebuild_file_relation_registry_usecase,
-        grid_cell_policy_usecase=grid_cell_policy_usecase,
         row_display_mode_usecase=row_display_mode_usecase,
         column_visibility_projection_usecase=column_visibility_projection_usecase,
         new_lesson_form_usecase=new_lesson_form_usecase,
