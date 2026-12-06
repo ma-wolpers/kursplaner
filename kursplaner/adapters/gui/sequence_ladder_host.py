@@ -18,11 +18,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
-from bw_gui.dialogs import ChoiceDialogService, ChoiceOption
 from bw_gui.widgets.card_board import Cursor
 
 from kursplaner.adapters.gui.detail_surface import DetailSurface
-from kursplaner.adapters.gui.dialog_services import messagebox
+from kursplaner.adapters.gui.dialog_services import ChoiceOption, choicedialog, messagebox
 from kursplaner.adapters.gui.plan_partial_refresh import refresh_after_files_written
 from kursplaner.adapters.gui.sequence_choices import SequenceChoice, sequence_choices, view_for_path, view_for_rows
 from kursplaner.adapters.gui.sequence_ladder_assign_flow import AssignRungFlow
@@ -89,7 +88,7 @@ class SequenceLadderHost:
             messagebox.showinfo(title, _NO_SEQUENCE, parent=self.app)
             return None
         options = [ChoiceOption(str(choice.path), choice.title, choice.detail) for choice in choices]
-        key = ChoiceDialogService().askchoice(title, "Welche Sequenz?", options, parent=self.app)
+        key = choicedialog.askchoice(title, "Welche Sequenz?", options, parent=self.app)
         return Path(key) if key else None
 
     # -- Oberfläche ---------------------------------------------------------------

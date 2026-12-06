@@ -78,7 +78,7 @@ def test_question_offers_both_columns_and_maps_the_answer(monkeypatch):
             seen.append((message, [(o.key, o.label, o.description) for o in options]))
             return options[1].key
 
-    monkeypatch.setattr(bar_module, "ChoiceDialogService", FakeChoice)
+    monkeypatch.setattr(bar_module, "choicedialog", FakeChoice())
     assert bar_module.ask_mixed_side(None, 1, 3) is LadderSide.PROZESS
     message, options = seen[0]
     assert "1 der 3" in message and "übrigen" in message

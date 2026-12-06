@@ -63,6 +63,7 @@ The format is based on Keep a Changelog.
   - Betroffen: `core/domain/{grade_groups,plan_row_placement,school_wide_cancellation,row_identity}.py`, `core/config/{school_wide_cancellations_store,ui_preferences_store}.py`, `core/usecases/school_wide_cancellation_{preview,apply,revert,overlap_query,diagnostics}_usecase.py`, `core/usecases/{bulk_cancellation_coordinator,apply_school_wide_cancellations_to_new_rows_usecase}.py`, `core/flows/school_wide_cancellation_flow.py`, `adapters/gui/{grade_group_selector,school_wide_cancellation_dialog,conflict_decision_dialog,settings_window}.py`.
 
 ### Changed
+- **Für Mitentwickelnde:** Knopf-Auswahldialoge laufen nur noch über `dialog_services.choicedialog` (vorher drei eigene Instanzen). Verhalten unverändert.
 - **Unterrichtsbesuche rücken nie mehr automatisch mit.** Beim Einfügen mit Verschieben, beim Umwandeln in eine LZK und beim Zuordnen einer Leiter-Sprosse bleiben jetzt neben LZKs auch Einheiten mit Unterrichtsbesuch an ihrem Termin; die anderen Einheiten rücken an ihnen vorbei.
 - **Verschieben scheitert nicht mehr am Planende.** Ist bis zum Ende des Plans kein Termin frei, landet die letzte Einheit in einer neuen Zeile ohne Datum (rot umrandet), statt dass der Vorgang abbricht.
 - **Menü „Datei“ endet mit „Einstellungen“ und „Beenden“.** Bisher stand „Einstellungen“ unter „Beenden“. „Beenden“ kommt jetzt aus bw-gui und schließt das Programm auf demselben Weg wie das Kreuz oben rechts, also mit derselben Rückfrage, falls es eine gibt.

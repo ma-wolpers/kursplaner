@@ -58,11 +58,11 @@ def test_context_unites_all_runs_of_one_file():
 def test_overview_offers_each_file_once_with_count_and_span(monkeypatch):
     seen = {}
 
-    def fake_askchoice(self, title, message, options, **kw):
+    def fake_askchoice(title, message, options, **kw):
         seen["options"] = options
         return options[1].key
 
-    monkeypatch.setattr(host_module.ChoiceDialogService, "askchoice", fake_askchoice)
+    monkeypatch.setattr(host_module.choicedialog, "askchoice", fake_askchoice)
     assert SequenceLadderHost(_app()).choose_sequence() == B
     first = seen["options"][0]
     assert (first.label, first.description) == ("Brüche", "3 Einheiten · Mo 02.11. – Sa 07.11.")

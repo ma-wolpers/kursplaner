@@ -7,6 +7,7 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] Auswahldialog nur noch über `dialog_services.choicedialog` (2026-12-06, Freigabe der Nutzerin): Kompetenznetz-Importleiste, Sequenzleiter-Controller und -Host erzeugten je eine eigene `ChoiceDialogService()`. Tests patchen jetzt die gemeinsame Instanz (`test_kompetenzgraph_import_bar.py`, `test_sequence_ladder_host.py`).
 - Ausfall mit Verschieben, Altfunde 1/2 (2026-12-06, Schritt 8, ARCHITEKTUR_KERN §40).
   - Passungsprüfung: Der Ausfall kannte nur „Datei löschen?“ (außerhalb des Tracked Write, Link blieb stehen) und wandelte eine behaltene Einheit in `Stundentyp: Ausfall` um (Datenverlust, Rücknahme wirkungslos, weil `DayColumn.is_cancel` auch den YAML-Typ prüft). Entscheidung als Parameter `AusfallUnit` am Use Case statt Dateioperation im Controller.
   - `ConvertToAusfallUseCase` (wiring: +`lesson_file_repo`, `ub_repo`, `unit_warnings`): `has_unit`, `unit_is_pinned`, `shift_count`, `paths_before`, `execute(unit=)`; `shifted_warning_text`, `DATELESS_TARGET_TEXT`. Die Warnung schreibt `UnitWarningsUseCase.add`, die UB-Umdatierung `ub_redating`.
@@ -47,7 +48,7 @@ Regel:
   - Reparatur: `RepairLessonYamlFrontmatterUseCase.existing_type/execute(stundentyp=)` behält vorhandene Keys; GUI in neuem `unit_status_controller.py` (Intent `UNIT_REPAIR_YAML`, Menü Aktion), Art per `askchoice`. `overview_controller._ask_yaml_kind/_normalize_yaml_kind/_prompt_and_repair_missing_frontmatter` entfernt (letzteres war eine Kopie der Alias-Tabelle von `normalize_stundentyp`).
   - Fehler im Bestand behoben: `save_linked_lesson_yaml` setzte bei unparsbarem Kopf einen zweiten Kopf vor den alten (Body = ganzer Text); jetzt immer `body_after_frontmatter`.
   - Fehler-Einheiten überspringen: UB-Abgleich-Scan (sonst Warnung bei jedem Laden), Oberthema-Migration.
-  - `dialog_services.choicedialog` als zentrale Instanz (bisher drei eigene `ChoiceDialogService()`-Instanzen in Kompetenznetz-Importleiste, Sequenzleiter-Controller und -Host; nicht umgestellt).
+  - `dialog_services.choicedialog` als zentrale Instanz (die drei früheren eigenen Instanzen sind inzwischen umgestellt, siehe oben).
   - Tests: neu `test_unit_load.py`; Fake in `test_daily_course_log_usecase.py` um die Port-Methoden ergänzt; Menü- und Intent-Tests.
 - Fehler/Warnungen je Einheit, Schritt 1: Schema und Statusmodell (2026-12-06, Wunsch der Nutzerin: fehlerhafte Pläne trotzdem anzeigen, Warnungen per Aktion).
   - Passungsprüfung: Das Schema verwarf jeden nicht gelisteten Key; ein typübergreifendes Feld gab es nicht. Deshalb `lesson_yaml_policy._TYPE_SPECIFIC_KEYS` + `_COMMON_OPTIONAL_KEYS` → `_ALLOWED_BY_TYPE` (abgeleitet). `warnung` ist Listenfeld (Listen-Invariante) und bleibt nur mit Inhalt erhalten.

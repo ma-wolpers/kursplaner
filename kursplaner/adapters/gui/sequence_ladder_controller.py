@@ -23,10 +23,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol, Union
 
-from bw_gui.dialogs import ChoiceDialogService, ChoiceOption
 from bw_gui.widgets.card_board import BoardCell, BoardSlot, Cursor, TextRejection, TextValidator
 
-from kursplaner.adapters.gui.dialog_services import messagebox
+from kursplaner.adapters.gui.dialog_services import ChoiceOption, choicedialog, messagebox
 from kursplaner.adapters.gui.sequence_ladder_assign_flow import ChoiceItem
 from kursplaner.adapters.gui.sequence_ladder_board_mapping import (
     block_ref,
@@ -154,7 +153,7 @@ class TkLadderDialogs:
             ChoiceOption(item.key, item.label, item.description, enabled=item.enabled, emphasized=item.emphasized)
             for item in options
         ]
-        return ChoiceDialogService().askchoice(title, prompt, choices, parent=self._parent)
+        return choicedialog.askchoice(title, prompt, choices, parent=self._parent)
 
     def confirm(self, title: str, message: str) -> bool:
         """Ja/Nein-Rückfrage (bw-gui `askyesno`)."""

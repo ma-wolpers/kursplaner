@@ -18,10 +18,10 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from typing import Protocol
 
-from bw_gui.dialogs import ChoiceDialogService, ChoiceOption
 from bw_gui.runtime import widgets
 from bw_gui.widgets import HoverTooltip
 
+from kursplaner.adapters.gui.dialog_services import ChoiceOption, choicedialog
 from kursplaner.adapters.gui.help_catalog import KOMPETENZGRAPH_HELP
 from kursplaner.adapters.gui.kompetenzgraph_marking import clear_marks, mark_visible, toggle_mark
 from kursplaner.adapters.gui.kompetenzgraph_ui_state import KompetenzGraphUiState
@@ -49,7 +49,7 @@ def ask_mixed_side(parent, mixed: int, total: int) -> LadderSide | None:
         ChoiceOption(side.value, side_title(side), f"Spalte {number}")
         for number, side in enumerate(COMPETENCE_SIDES, start=1)
     ]
-    key = ChoiceDialogService().askchoice(
+    key = choicedialog.askchoice(
         "Spalte wählen",
         f"{which} zu einem Inhalts- und einem Prozessbereich. In welche Spalte sollen sie?{rest}",
         options,
