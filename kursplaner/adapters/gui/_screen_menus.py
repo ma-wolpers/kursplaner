@@ -123,6 +123,22 @@ class ScreenMenusMixin:
                 label=self._menu_label("Als Hospitation markieren", UiIntent.TOOLBAR_HOSPITATION),
                 command=lambda: self._emit_intent(UiIntent.TOOLBAR_HOSPITATION),
             ),
+            SharedMenuItem(type="separator"),
+            SharedMenuItem(
+                type="command",
+                label="Warnung hinzufügen…",
+                command=lambda: self._emit_intent(UiIntent.WARNING_ADD),
+            ),
+            SharedMenuItem(
+                type="command",
+                label="Warnung bearbeiten…",
+                command=lambda: self._emit_intent(UiIntent.WARNING_EDIT),
+            ),
+            SharedMenuItem(
+                type="command",
+                label="Warnung löschen…",
+                command=lambda: self._emit_intent(UiIntent.WARNING_DELETE),
+            ),
             SharedMenuItem(
                 type="command",
                 label="YAML-Kopf reparieren",

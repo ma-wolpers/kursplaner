@@ -78,6 +78,9 @@ class UiIntent:
     TOGGLE_SEQUENCE_LADDER_VIEW = "detail.toggle_sequence_ladder_view"
     TOGGLE_UNIT_PREVIEW = "detail.toggle_unit_preview"
     UNIT_REPAIR_YAML = "detail.unit_repair_yaml"
+    WARNING_ADD = "detail.warning_add"
+    WARNING_EDIT = "detail.warning_edit"
+    WARNING_DELETE = "detail.warning_delete"
 
     # Global shortcut and pointer intents
     SHORTCUT_DETAIL_LEFT = "shortcut.detail_left"

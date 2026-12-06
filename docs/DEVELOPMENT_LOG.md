@@ -7,6 +7,11 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Fehler/Warnungen je Einheit, Schritt 4: Warnungs-Aktionen (2026-12-06, ARCHITEKTUR_KERN §42).
+  - Passungsprüfung: passt; `warnung` ist seit Schritt 1 ein Listenfeld, geschrieben über den einzigen Feld-Schreibweg. Keine eigene Validierung: `warning_text_violation` = `list_entry_violation` auf den getrimmten Text.
+  - `UnitWarningsUseCase` (wiring), Controller-Methoden `add_warning`/`edit_warning`/`delete_warning` mit gemeinsamem `_tracked_write` (auch die Reparatur nutzt ihn jetzt). Auswahl bei mehreren Warnungen per `choicedialog`. Kein Toolbar-Knopf und keine Freigabelogik: Das Menü kennt keine Freigaben; die Aktionen erklären per Hinweis, wenn sie nicht passen.
+  - Guardrail: `tools/ci/guardrail_checks._check_unit_status_writes` verlangt `_tracked_write` in allen Schreibaktionen des Controllers.
+  - Tests: neu `test_unit_warnings_usecase.py`; Intent- und Menütests.
 - Fehler/Warnungen je Einheit, Schritt 3: Grid-Darstellung (2026-12-06, ARCHITEKTUR_KERN §42).
   - Passungsprüfung: Die Farbkette stand doppelt (`_create_text_cell`, `_apply_cell_state`), ebenso die Ausfall-Ausnahmefelder und die Kursiv-Regel. Neu `grid_cell_visual.py` (`CellVisual`, `cell_visual`, `cell_visual_for_day`, `apply_cell_visual`, `CANCEL_EXEMPT_FIELDS`) als einzige Entscheidung; beide Wege wenden nur noch an. Toter Code entfernt: Parameter `lzk_masked` (überall `False`) und die ungenutzte Delegation `KursplanerPlanDelegationMixin._create_text_cell`.
   - `lesson_kind_tints.UNIT_STATUS_TINTS` (Schlüssel = `UnitStatusLevel.value` = Kopfzustand). Kopf: `error`/`warning` vor Terminart, `unresolved` entfällt (fehlende Datei ist Fehler „Datei nicht gefunden“).

@@ -217,3 +217,30 @@ def _check_undo_writeflow_guardrails(errors: list[str]) -> None:
                 "action_controller.py: paste_copied_lesson must call "
                 "self._ask_paste_ub_copy_mode(...) for UB copy decisions"
             )
+
+    _check_unit_status_writes(errors)
+
+
+UNIT_STATUS_WRITE_METHODS = ("repair_selected_unit_yaml", "add_warning", "edit_warning", "delete_warning")
+"""Schreibaktionen des Einheitszustands, die nur über `_tracked_write` (Undo) laufen dürfen."""
+
+
+def _check_unit_status_writes(errors: list[str]) -> None:
+    """Jede Schreibaktion in `unit_status_controller.py` ruft `self._tracked_write(...)` auf."""
+    module = _parse_module("kursplaner/adapters/gui/unit_status_controller.py", errors)
+    if module is None:
+        return
+    controller = _class_by_name(module, "MainWindowUnitStatusController")
+    if controller is None:
+        errors.append("unit_status_controller.py: missing class MainWindowUnitStatusController")
+        return
+    for method_name in UNIT_STATUS_WRITE_METHODS:
+        method = _method_by_name(controller, method_name)
+        if method is None:
+            errors.append(f"unit_status_controller.py: missing method {method_name}")
+            continue
+        if not any(
+            isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "_tracked_write"
+            for node in ast.walk(method)
+        ):
+            errors.append(f"unit_status_controller.py: {method_name} must call self._tracked_write(...)")

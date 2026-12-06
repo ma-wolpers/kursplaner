@@ -135,6 +135,15 @@ class MainWindowUiIntentController:
         if intent == UiIntent.UNIT_REPAIR_YAML:
             self.app.unit_status_controller.repair_selected_unit_yaml()
             return None
+        if intent == UiIntent.WARNING_ADD:
+            self.app.unit_status_controller.add_warning()
+            return None
+        if intent == UiIntent.WARNING_EDIT:
+            self.app.unit_status_controller.edit_warning()
+            return None
+        if intent == UiIntent.WARNING_DELETE:
+            self.app.unit_status_controller.delete_warning()
+            return None
         if intent == UiIntent.TOOLBAR_RESUME:
             self.app.action_controller.restore_selected_from_cancel_action()
             return None

@@ -72,6 +72,9 @@ def test_menu_labels_take_keys_from_bindings():
         "Schatteneinheiten anzeigen…",
         "Kontextaktion: UB markieren / Ausfall zurücknehmen (Strg+B)",
         "Als Hospitation markieren (Strg+O)",
+        "Warnung hinzufügen…",
+        "Warnung bearbeiten…",
+        "Warnung löschen…",
         "YAML-Kopf reparieren",
         "Stundenplanänderung…",
     ]

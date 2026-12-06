@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+import pytest
 from bw_gui.contracts.events import EventResult
 
 import kursplaner.adapters.gui.ui_intent_controller as ui_intent_controller
@@ -1214,3 +1215,21 @@ def test_unit_repair_yaml_intent_delegates_to_unit_status_controller():
     KursplanerApp._handle_ui_intent(app, UiIntent.UNIT_REPAIR_YAML)
 
     assert calls == ["repair"]
+
+
+@pytest.mark.parametrize(
+    ("intent", "method"),
+    [
+        (UiIntent.WARNING_ADD, "add_warning"),
+        (UiIntent.WARNING_EDIT, "edit_warning"),
+        (UiIntent.WARNING_DELETE, "delete_warning"),
+    ],
+)
+def test_warning_intents_delegate_to_unit_status_controller(intent, method):
+    calls: list[str] = []
+    app = _build_dummy_app()
+    app.unit_status_controller = SimpleNamespace(**{method: lambda: calls.append(method)})
+
+    KursplanerApp._handle_ui_intent(app, intent)
+
+    assert calls == [method]

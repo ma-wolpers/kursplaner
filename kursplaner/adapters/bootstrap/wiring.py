@@ -106,6 +106,7 @@ from kursplaner.core.usecases.sync_unit_errors_usecase import SyncUnitErrorsUseC
 from kursplaner.core.usecases.timetable_change_usecase import TimetableChangeUseCase
 from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
 from kursplaner.core.usecases.unit_preview_usecase import LoadUnitPreviewUseCase
+from kursplaner.core.usecases.unit_warnings_usecase import UnitWarningsUseCase
 from kursplaner.core.usecases.update_sequence_goal_field_usecase import UpdateSequenceGoalFieldUseCase
 from kursplaner.infrastructure.export.achievements_report_pdf_renderer import AchievementsReportPdfRenderer
 from kursplaner.infrastructure.export.expected_horizon_markdown_reader import ExpectedHorizonMarkdownReader
@@ -193,6 +194,7 @@ class GuiDependencies:
     rebuild_lesson_index: RebuildLessonIndexUseCase
     invalidate_lesson_index: InvalidateLessonIndexUseCase
     repair_lesson_yaml_frontmatter_usecase: RepairLessonYamlFrontmatterUseCase
+    unit_warnings_usecase: UnitWarningsUseCase
     invalidate_repository_caches: InvalidateRepositoryCachesUseCase
     clear_selected_lesson: ClearSelectedLessonUseCase
     move_selected_columns: MoveSelectedColumnsUseCase
@@ -351,6 +353,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
     rebuild_lesson_index = RebuildLessonIndexUseCase(lesson_index_repo=lesson_index_repo)
     invalidate_lesson_index = InvalidateLessonIndexUseCase(lesson_index_repo=lesson_index_repo)
     repair_lesson_yaml_frontmatter_usecase = RepairLessonYamlFrontmatterUseCase(lesson_repo=lesson_repo)
+    unit_warnings_usecase = UnitWarningsUseCase(lesson_repo=lesson_repo, lesson_edit=lesson_edit)
     invalidate_repository_caches = InvalidateRepositoryCachesUseCase(
         plan_repo=plan_repo,
         subject_source_repo=subject_source_repo,
@@ -601,6 +604,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         rebuild_lesson_index=rebuild_lesson_index,
         invalidate_lesson_index=invalidate_lesson_index,
         repair_lesson_yaml_frontmatter_usecase=repair_lesson_yaml_frontmatter_usecase,
+        unit_warnings_usecase=unit_warnings_usecase,
         invalidate_repository_caches=invalidate_repository_caches,
         clear_selected_lesson=clear_selected_lesson,
         move_selected_columns=move_selected_columns,
