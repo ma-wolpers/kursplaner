@@ -1,4 +1,4 @@
-"""Farbtöne der Einheitstypen (Ausfall, LZK, Hospitation) – einzige Quelle.
+"""Farbtöne der Einheitstypen (Ausfall, LZK, Hospitation) und Einheitszustände (Fehler, Warnung) – einzige Quelle.
 
 Grid-Spaltenköpfe, Zellen, ausgeblendete-Spalten-Marker, Auswahl-Kopfzeilen und
 die Sequenzleiter färben Termine eines Typs identisch. Die Werte gehen als
@@ -15,8 +15,9 @@ from bw_gui.theming import canvas_tinted_fill, theme_label_tinted, theme_text_ti
 
 from kursplaner.adapters.gui.ui_theme import HOSPITATION_SEED
 from kursplaner.core.domain.lesson_kinds import KIND_AUSFALL, KIND_HOSPITATION, KIND_LZK
+from kursplaner.core.domain.unit_status import UnitStatusLevel
 
-__all__ = ["KIND_AUSFALL", "KIND_HOSPITATION", "KIND_LZK", "LESSON_KIND_TINTS", "LessonKindTint"]
+__all__ = ["KIND_AUSFALL", "KIND_HOSPITATION", "KIND_LZK", "LESSON_KIND_TINTS", "UNIT_STATUS_TINTS", "LessonKindTint"]
 
 
 @dataclass(frozen=True)
@@ -47,6 +48,17 @@ LESSON_KIND_TINTS: dict[str, LessonKindTint] = {
     KIND_LZK: LessonKindTint("success_soft", 0.72, "panel_strong", None, "LZK"),
     KIND_HOSPITATION: LessonKindTint(HOSPITATION_SEED, 0.38, "panel_strong", None, "Hosp."),
 }
+
+
+UNIT_STATUS_TINTS: dict[str, LessonKindTint] = {
+    UnitStatusLevel.ERROR.value: LessonKindTint("danger_soft", 0.9, "panel_strong", None, "Fehler"),
+    UnitStatusLevel.WARNING.value: LessonKindTint("danger_soft", 0.45, "panel_strong", None, "Warnung"),
+}
+"""Rötliche Tönung für Fehler- und Warn-Einheiten (`DayColumn.status`), Fehler kräftiger.
+
+Schlüssel sind die Werte von `UnitStatusLevel` und zugleich die Kopfzustände im
+Grid. ``danger_soft`` statt ``warning_soft``, weil Ausfall diesen Ton schon trägt.
+"""
 
 
 def _fg(tint: LessonKindTint) -> dict[str, str]:

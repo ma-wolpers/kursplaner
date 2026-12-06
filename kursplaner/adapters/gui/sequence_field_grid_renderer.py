@@ -5,6 +5,7 @@ from typing import Callable
 from bw_gui.runtime import ui
 from bw_gui.theming import theme_label_token
 
+from kursplaner.adapters.gui.grid_cell_visual import cell_visual
 from kursplaner.adapters.gui.grid_pointer_groups import GridPointerGroups
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.usecases.sync_topic_sequence_plans_usecase import view_blocks
@@ -245,9 +246,7 @@ class SequenceFieldGridRenderer:
             cell = self._create_text_cell(
                 self.app.grid_inner,
                 value,
-                editable=True,
-                canceled=False,
-                unresolved_link=False,
+                cell_visual(editable=True),
                 height_lines=self.app.collapsed_row_lines,
             )
             cell.grid(row=row_idx, column=full_span.start, columnspan=len(full_span), sticky="nsew")
@@ -259,9 +258,7 @@ class SequenceFieldGridRenderer:
             blank_cell = self._create_text_cell(
                 self.app.grid_inner,
                 "",
-                editable=False,
-                canceled=grid_col_is_cancel.get(grid_col, False),
-                unresolved_link=False,
+                cell_visual(editable=False, canceled=grid_col_is_cancel.get(grid_col, False)),
                 height_lines=self.app.collapsed_row_lines,
             )
             blank_cell.grid(row=row_idx, column=grid_col, sticky="nsew")

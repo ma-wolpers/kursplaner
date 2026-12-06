@@ -13,6 +13,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.course_rhythm import WeekdayRhythm
 from kursplaner.core.domain.day_column import DayColumn
+from kursplaner.core.domain.unit_status import UnitLoadIssue
 
 
 def make_day_column(
@@ -26,6 +27,7 @@ def make_day_column(
     group_name: str = "",
     rhythm: tuple[WeekdayRhythm, ...] = (),
     hidden_kinds_before: tuple[str, ...] = (),
+    load_issue: UnitLoadIssue | None = None,
 ) -> DayColumn:
     """Baut ein `DayColumn` mit sinnvollen Leer-Defaults; Tests überschreiben nur, was sie brauchen."""
     return DayColumn(
@@ -38,4 +40,5 @@ def make_day_column(
         group_name=group_name,
         rhythm=rhythm,
         hidden_kinds_before=hidden_kinds_before,
+        load_issue=load_issue,
     )

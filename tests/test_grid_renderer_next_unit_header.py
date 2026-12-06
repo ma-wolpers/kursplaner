@@ -72,18 +72,18 @@ def test_hospitation_column_as_next_unit_keeps_hospitation_background_but_adds_g
     assert text.endswith("▶")
 
 
-def test_unresolved_link_column_not_next_unit_shows_only_warning_glyph():
+def test_unresolved_link_column_is_an_error_with_only_warning_glyph():
     columns = [make_day_column(row_index=0, datum="18-02-26", inhalt="[[fehlt]]", link=None)]
     text, col_type = _visual_state(columns, next_unit_index=None)
-    assert col_type == "unresolved"
+    assert col_type == "error"
     assert text.endswith("⚠")
     assert "▶" not in text
 
 
-def test_unresolved_link_column_as_next_unit_combines_both_glyphs():
+def test_unresolved_link_error_column_as_next_unit_combines_both_glyphs():
     columns = [make_day_column(row_index=0, datum="18-02-26", inhalt="[[fehlt]]", link=None)]
     text, col_type = _visual_state(columns, next_unit_index=0)
-    assert col_type == "unresolved"
+    assert col_type == "error"
     assert "⚠" in text
     assert text.endswith("▶")
 

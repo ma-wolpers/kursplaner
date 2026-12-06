@@ -14,15 +14,15 @@ from bw_gui.theming import THEME_ORDER, tinted_color
 import kursplaner.adapters.gui.grid_renderer as grid_renderer_module
 import kursplaner.adapters.gui.ui_theme  # noqa: F401  (registriert die Kursplaner-Themes)
 from kursplaner.adapters.gui.grid_renderer import GridRenderer
-from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_TINTS
+from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_TINTS, UNIT_STATUS_TINTS
 from kursplaner.adapters.gui.toolbar_icon_styler import _STYLE_TINT
 
-_HEADER_STATES = (*LESSON_KIND_TINTS, "unresolved", "next_unit", "normal")
+_HEADER_STATES = (*LESSON_KIND_TINTS, *UNIT_STATUS_TINTS, "next_unit", "normal")
 
 
 @pytest.mark.parametrize("theme_key", list(THEME_ORDER))
 def test_lesson_kind_and_toolbar_tints_resolve(theme_key):
-    for tint in LESSON_KIND_TINTS.values():
+    for tint in (*LESSON_KIND_TINTS.values(), *UNIT_STATUS_TINTS.values()):
         tinted_color(tint.color_tint, degree=tint.degree, base_token=tint.base_token, theme_key=theme_key)
     for color in filter(None, _STYLE_TINT.values()):
         tinted_color(color, theme_key=theme_key)

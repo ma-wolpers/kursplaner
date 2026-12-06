@@ -266,6 +266,7 @@ def _real_renderer_for_remount(tk_root, *, field_value: str, pending_text: str |
     renderer = object.__new__(GridRenderer)
     renderer._pointer_groups = GridPointerGroups(None)
     renderer._field_help_tooltips = []
+    renderer._cell_tooltips = {}
     renderer._row_layout_cache = {}
     grid_inner = tk.Frame(tk_root)
     fixed_inner = tk.Frame(tk_root)

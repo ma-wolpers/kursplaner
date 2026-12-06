@@ -16,7 +16,7 @@ from kursplaner.core.domain.list_cell_text import format_list_cell
 from kursplaner.core.domain.plan_table import sanitize_hour_title
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_observation_focus
 from kursplaner.core.domain.wiki_links import strip_wiki_link
-from kursplaner.core.usecases.row_display_mode_usecase import RowDisplayModeUseCase
+from kursplaner.core.usecases.row_display_mode_usecase import RAW_TEXT_FIELD, RowDisplayModeUseCase
 
 
 class MainWindowLessonContextController:
@@ -41,6 +41,8 @@ class MainWindowLessonContextController:
         """Projiziert den Zellwert eines Feldes aus `day_columns` in UI-Text."""
         if field_key == "inhalt":
             return self._display_content_text(day)
+        if field_key == RAW_TEXT_FIELD:
+            return day.load_issue.raw_text if day.load_issue is not None else ""
 
         if field_key == "Stundenthema":
             if not day.is_valid_unterricht_file:

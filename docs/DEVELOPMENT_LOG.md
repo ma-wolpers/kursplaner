@@ -7,6 +7,13 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Fehler/Warnungen je Einheit, Schritt 3: Grid-Darstellung (2026-12-06, ARCHITEKTUR_KERN §42).
+  - Passungsprüfung: Die Farbkette stand doppelt (`_create_text_cell`, `_apply_cell_state`), ebenso die Ausfall-Ausnahmefelder und die Kursiv-Regel. Neu `grid_cell_visual.py` (`CellVisual`, `cell_visual`, `cell_visual_for_day`, `apply_cell_visual`, `CANCEL_EXEMPT_FIELDS`) als einzige Entscheidung; beide Wege wenden nur noch an. Toter Code entfernt: Parameter `lzk_masked` (überall `False`) und die ungenutzte Delegation `KursplanerPlanDelegationMixin._create_text_cell`.
+  - `lesson_kind_tints.UNIT_STATUS_TINTS` (Schlüssel = `UnitStatusLevel.value` = Kopfzustand). Kopf: `error`/`warning` vor Terminart, `unresolved` entfällt (fehlende Datei ist Fehler „Datei nicht gefunden“).
+  - Tooltips: `_cell_tooltips[(Feld, Tag)]` (beim Remount überschrieben, beim Neuaufbau geleert) und Kopf-Tooltips mit `text_provider` → `_tooltip_text` (Zustand + Feldhilfe).
+  - Rohtext: `row_display_mode_usecase.RAW_TEXT_FIELD` in `COMMON_ROWS`, `field_is_relevant_for_day` (nur Fehler-Spalten; dort keine YAML-Felder), `is_editable` (nie), `field_value` (Rohtext). Entscheidung gegen eine Spannzelle: Die Virtualisierung kennt nur Zellen je (Feld, Tag).
+  - Verhaltensänderung: Zellen einer Spalte mit fehlender Datei sind jetzt gesperrt, wenn das Feld nicht editierbar ist (vorher eingebbar, aber ohne Wirkung).
+  - Tests: neu `test_grid_cell_visual.py`; `test_tint_tokens_in_all_themes.py` (Status-Tönungen, Kopfzustände), `test_grid_renderer_next_unit_header.py`, `test_grid_renderer_column_mount.py`, `day_column_factory` (`load_issue`).
 - Fehler/Warnungen je Einheit, Schritt 2: tolerantes Laden, `fehler`-Abgleich, Reparatur als Aktion (2026-12-06, ARCHITEKTUR_KERN §42).
   - Passungsprüfung: `DayColumn` kannte keinen Ladezustand, Laden war alles-oder-nichts; §41 verlangt einen schreibfreien Ladepfad. Daher Laden (`unit_load.load_unit`, schreibfrei) und Spiegeln (`SyncUnitErrorsUseCase` beim Kursladen) getrennt.
   - Port: `LessonLoadOutcome`, `load_lesson_outcome`, `sync_unit_error`, `load_partial_lesson_frontmatter`. FS-Repo: `LOAD_ERRORS` als einzige Liste, Cache trägt das Flag „veralteter `fehler`“, `load_lessons_for_rows` überspringt Fehler-Einheiten.

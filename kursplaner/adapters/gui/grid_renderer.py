@@ -8,21 +8,18 @@ from bw_gui.theming import (
     theme_canvas,
     theme_label_tinted,
     theme_label_token,
-    theme_text,
     theme_widget_border,
 )
 
+from kursplaner.adapters.gui.grid_cell_visual import CellVisual, apply_cell_visual, cell_visual, cell_visual_for_day
 from kursplaner.adapters.gui.grid_pointer_groups import GridPointerGroups
 from kursplaner.adapters.gui.help_catalog import LESSON_BUILDER_HELP
 from kursplaner.adapters.gui.hover_tooltip import HoverTooltip
 from kursplaner.adapters.gui.lesson_kind_tints import (
-    KIND_AUSFALL,
-    KIND_HOSPITATION,
-    KIND_LZK,
     LESSON_KIND_TINTS,
+    UNIT_STATUS_TINTS,
     apply_canvas_tint,
     apply_label_tint,
-    apply_text_tint,
 )
 from kursplaner.adapters.gui.sequence_field_grid_renderer import (
     SEQUENCE_FIELD_ROW_ORDER,
@@ -46,6 +43,7 @@ class GridRenderer:
         """Speichert die App-Referenz als Render- und Event-Kontext."""
         self.app = app
         self._field_help_tooltips: list[HoverTooltip] = []
+        self._cell_tooltips: dict[tuple[str, int], HoverTooltip] = {}
         self._marker_widgets: list[ui.Canvas] = []
         self._marker_kinds_by_widget: dict[int, tuple[str, ...]] = {}
         self._marker_column_width = 12
@@ -121,8 +119,9 @@ class GridRenderer:
         """Liefert Header-Text und Spalten-Zustandsschlüssel für eine Tages-Spalte.
 
         Returns:
-            (date_text, col_type) — col_type ist die Terminart (`DayColumn.lesson_kind`,
-            außer Unterricht) oder 'unresolved', 'next_unit', 'normal'.
+            (date_text, col_type) — col_type ist der Einheitszustand ('error'/'warning',
+            `DayColumn.status`, mit ``⚠``), sonst die Terminart (`DayColumn.lesson_kind`,
+            außer Unterricht) oder 'next_unit', 'normal'.
             Angewendet über `apply_header_style` (einziger Stilweg eines Kopfs).
 
         Die "nächste Einheit"-Markierung (persistente, spaltenkopf-only
@@ -131,8 +130,8 @@ class GridRenderer:
         nie kollidierende Kanäle: einen eigenen Hintergrund-`col_type`
         ``"next_unit"`` für den häufigsten Fall (keine speziellere Einfärbung
         aktiv), und ein angehängtes Glyph im Header-Text als Fallback, wenn
-        der Hintergrund bereits durch cancel/hospitation/lzk/unresolved belegt
-        ist — analog zum bestehenden ``⚠``-Muster für `unresolved`.
+        der Hintergrund bereits durch Fehler/Warnung oder eine Terminart belegt
+        ist — analog zum ``⚠``-Muster des Einheitszustands.
         """
         if day_index >= len(self.app.day_columns):
             return "", "normal"
@@ -141,21 +140,22 @@ class GridRenderer:
         is_next_unit = day_index == self._next_unit_index
         next_unit_marker = " ▶" if is_next_unit else ""
 
+        status_key = day.status.level.value
+        if status_key in UNIT_STATUS_TINTS:
+            return f"{date_text} {WARNING_GLYPH}{next_unit_marker}", status_key
         kind = day.lesson_kind()
         if kind in LESSON_KIND_TINTS:
             return f"{date_text}{next_unit_marker}", kind
-        if day.is_unresolved_link():
-            return f"{date_text} {WARNING_GLYPH}{next_unit_marker}", "unresolved"
         if is_next_unit:
             return date_text, "next_unit"
         return date_text, "normal"
 
     def _apply_header_color(self, label: ui.Label, col_type: str) -> None:
         """Wendet Spalten-Typ-Farben auf ein Header-Label an (kein Hex-Wert im Consumer)."""
-        if col_type in LESSON_KIND_TINTS:
+        if col_type in UNIT_STATUS_TINTS:
+            apply_label_tint(label, UNIT_STATUS_TINTS[col_type])
+        elif col_type in LESSON_KIND_TINTS:
             apply_label_tint(label, LESSON_KIND_TINTS[col_type])
-        elif col_type == "unresolved":
-            theme_label_token(label, bg_token="warning_soft")
         elif col_type == "next_unit":
             theme_label_tinted(label, "info_soft", degree=0.5, base_token="panel_strong")
         else:
@@ -432,9 +432,7 @@ class GridRenderer:
                 cell = self._sequence_field_renderer._create_text_cell(
                     self.app.grid_inner,
                     value,
-                    editable=True,
-                    canceled=False,
-                    unresolved_link=False,
+                    cell_visual(editable=True),
                     height_lines=self.app.collapsed_row_lines,
                 )
                 cell.grid(row=row_idx, column=sub_span.start, columnspan=len(sub_span), sticky="nsew")
@@ -563,49 +561,25 @@ class GridRenderer:
         if self.app.ui_state.selection_level == self.app.ui_state.SELECTION_LEVEL_CELL:
             self.app.ui_state.set_selection_level(self.app.ui_state.SELECTION_LEVEL_COLUMN)
 
-    def _apply_cell_state(
-        self,
-        widget: ui.Text,
-        *,
-        text: str,
-        editable: bool,
-        canceled: bool,
-        unresolved_link: bool,
-        row_height: int,
-        is_lzk: bool,
-        is_hospitation: bool,
-        lzk_masked: bool,
-        italic: bool,
-    ) -> None:
-        """Schreibt Inhalt/Stil einer existierenden Zelle ohne Widget-Neubau."""
+    def _apply_cell_state(self, widget: ui.Text, *, text: str, visual: CellVisual, row_height: int) -> None:
+        """Schreibt Inhalt/Stil einer existierenden Zelle ohne Widget-Neubau (Stil: `apply_cell_visual`)."""
         widget.configure(state="normal")
         widget.delete("1.0", "end")
         widget.insert("1.0", text)
         widget.configure(height=max(self.app.collapsed_row_lines, row_height))
-        widget.configure(font=("Consolas", self.app.preview_font_size, "italic") if italic else self.app.preview_font)
+        widget.configure(font=self._cell_font(visual))
+        apply_cell_visual(widget, visual)
 
-        if canceled:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_AUSFALL])
-            widget.configure(state="disabled")
-            return
-        if unresolved_link:
-            theme_text(widget, bg_token="warning_soft")
-            return
-        if lzk_masked:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_LZK].muted())
-            widget.configure(state="disabled")
-            return
-        if is_hospitation:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_HOSPITATION])
-            return
-        if is_lzk:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_LZK])
-            return
-        if editable:
-            theme_text(widget)
-            return
-        theme_text(widget, bg_token="bg_panel", fg_token="fg_muted")
-        widget.configure(state="disabled")
+    def _cell_font(self, visual: CellVisual):
+        """Schrift einer Zelle (kursiv laut `CellVisual.italic`)."""
+        return ("Consolas", self.app.preview_font_size, "italic") if visual.italic else self.app.preview_font
+
+    def _tooltip_text(self, day_index: int, help_text: str = "") -> str:
+        """Hover-Text: Fehler/Warnungen der Spalte (live aus `day_columns`), dann die Feldhilfe."""
+        status_text = ""
+        if 0 <= day_index < len(self.app.day_columns):
+            status_text = self.app.day_columns[day_index].status.tooltip_text()
+        return "\n\n".join(part for part in (status_text, help_text) if part)
 
     def _apply_cell_selection_style(self, widget: ui.Text, *, field_key: str, day_index: int) -> None:
         """Hebt die aktuell ausgewählte Navigationszelle sichtbar hervor."""
@@ -618,29 +592,15 @@ class GridRenderer:
         self._apply_ub_border(widget, day_index)
         widget.configure(borderwidth=self._border_thickness(day_index), relief="solid")
 
-    def _create_text_cell(
-        self,
-        parent: ui.Widget,
-        text: str,
-        editable: bool,
-        canceled: bool,
-        unresolved_link: bool,
-        height_lines: int,
-        *,
-        is_lzk: bool = False,
-        is_hospitation: bool = False,
-        lzk_masked: bool = False,
-        italic: bool = False,
-    ) -> ui.Text:
-        """Erzeugt ein Text-Widget für eine Grid-Zelle mit zustandsabhängiger Darstellung."""
+    def _create_text_cell(self, parent: ui.Widget, text: str, visual: CellVisual, height_lines: int) -> ui.Text:
+        """Erzeugt ein Text-Widget für eine Grid-Zelle; Darstellung aus `cell_visual`."""
         width_chars = max(14, self.app.day_column_width // 9)
-        cell_font = ("Consolas", self.app.preview_font_size, "italic") if italic else self.app.preview_font
         widget = ui.Text(
             parent,
             wrap="word",
             width=width_chars,
             height=max(self.app.collapsed_row_lines, height_lines),
-            font=cell_font,
+            font=self._cell_font(visual),
             relief="solid",
             borderwidth=1,
             padx=6,
@@ -648,24 +608,7 @@ class GridRenderer:
             undo=True,
         )
         widget.insert("1.0", text)
-
-        if canceled:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_AUSFALL])
-            widget.configure(state="disabled")
-        elif unresolved_link:
-            theme_text(widget, bg_token="warning_soft")
-        elif lzk_masked:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_LZK].muted())
-            widget.configure(state="disabled")
-        elif is_hospitation:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_HOSPITATION])
-        elif is_lzk:
-            apply_text_tint(widget, LESSON_KIND_TINTS[KIND_LZK])
-        elif editable:
-            theme_text(widget)
-        else:
-            theme_text(widget, bg_token="bg_panel", fg_token="fg_muted")
-            widget.configure(state="disabled")
+        apply_cell_visual(widget, visual)
 
         self._pointer_groups.wheel(widget)
         self._apply_cell_selection_style(widget, field_key="", day_index=-1)
@@ -697,30 +640,21 @@ class GridRenderer:
         `_grow_row_minsize_for_cell()` (grow-only, s. Item 2) braucht -- die
         beiden Aufrufer erledigen das jeweils selbst nach diesem Aufruf.
         """
-        is_cancel = day.is_cancel()
-        is_unresolved_link = day.is_unresolved_link()
-        is_lzk = day.is_lzk()
-        is_hospitation = day.is_hospitation()
         editable = self.app.row_display_mode_usecase.is_editable(field_key, day, self.app.row_filter_settings)
-        canceled_visual = is_cancel and field_key not in {"Vertretungsmaterial", "Ausfallgrund"}
         row_height, _collapsible, _expanded, _label_text = self._row_layout(field_key)
 
         cell = self._create_text_cell(
             self.app.grid_inner,
             value,
-            editable=editable,
-            canceled=canceled_visual,
-            unresolved_link=is_unresolved_link,
+            cell_visual_for_day(day, field_key, editable=editable),
             height_lines=row_height,
-            is_lzk=is_lzk,
-            is_hospitation=is_hospitation,
-            lzk_masked=False,
-            italic=(field_key == "Kompetenzhorizont" and is_lzk),
         )
         cell.grid(row=row_idx, column=grid_column, sticky="nsew")
         self._apply_cell_selection_style(cell, field_key=field_key, day_index=day_index)
-        if help_text:
-            self._field_help_tooltips.append(HoverTooltip(cell, help_text))
+        # Text erst beim Hovern: eine später hinzukommende Warnung erscheint ohne Neuaufbau.
+        self._cell_tooltips[(field_key, day_index)] = HoverTooltip(
+            cell, "", text_provider=lambda index=day_index, help_text=help_text: self._tooltip_text(index, help_text)
+        )
 
         self._pointer_groups.cell(cell, field_key=field_key, day_index=day_index, editable=editable)
         if editable:
@@ -740,6 +674,7 @@ class GridRenderer:
         self.invalidate_row_layout_cache()
         self.app._is_rebuilding_grid = True
         self._field_help_tooltips.clear()
+        self._cell_tooltips.clear()
         self.app.ui_state.clear_active_editor()
         self.app.cell_widgets = {}
         self.app.header_labels = {}
@@ -836,6 +771,9 @@ class GridRenderer:
             self._apply_ub_border(header, day_index)
             header.grid(row=0, column=grid_col, sticky="nsew")
             self._pointer_groups.header(header, day_index=day_index)
+            self._field_help_tooltips.append(
+                HoverTooltip(header, "", text_provider=lambda index=day_index: self._tooltip_text(index))
+            )
             self.app.header_labels[day_index] = header
 
         row_idx = 0
@@ -935,19 +873,11 @@ class GridRenderer:
         row_height, _collapsible, _expanded, _label_text = self._row_layout(field_key)
         day = self.app.day_columns[day_index]
         editable = self.app.row_display_mode_usecase.is_editable(field_key, day, self.app.row_filter_settings)
-        canceled_visual = day.is_cancel() and field_key not in {"Vertretungsmaterial", "Ausfallgrund"}
-        value = self.app._field_value(day, field_key)
         self._apply_cell_state(
             cell,
-            text=value,
-            editable=editable,
-            canceled=canceled_visual,
-            unresolved_link=day.is_unresolved_link(),
+            text=self.app._field_value(day, field_key),
+            visual=cell_visual_for_day(day, field_key, editable=editable),
             row_height=row_height,
-            is_lzk=day.is_lzk(),
-            is_hospitation=day.is_hospitation(),
-            lzk_masked=False,
-            italic=(field_key == "Kompetenzhorizont" and day.is_lzk()),
         )
         self._apply_cell_selection_style(cell, field_key=field_key, day_index=day_index)
         if sync_row_style:

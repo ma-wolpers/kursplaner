@@ -6,8 +6,6 @@ from __future__ import annotations
 
 import pathlib
 
-from bw_gui.runtime import ui
-
 from kursplaner.adapters.gui.lesson_context_controller import MainWindowLessonContextController
 from kursplaner.core.domain.day_column import DayColumn
 
@@ -137,30 +135,6 @@ class KursplanerPlanDelegationMixin:
     def _move_selected_column_focus(self, direction: int) -> bool:
         """Verschiebt die Spaltenselektion per Tastatur zur nächsten stattfindenden Einheit."""
         return self.selection_controller.move_selection_to_adjacent_occurring(direction)
-
-    def _create_text_cell(
-        self,
-        parent: ui.Widget,
-        text: str,
-        editable: bool,
-        canceled: bool,
-        unresolved_link: bool,
-        height_lines: int,
-        *,
-        is_lzk: bool = False,
-        lzk_masked: bool = False,
-    ) -> ui.Text:
-        """Erzeugt ein Text-Widget für eine Grid-Zelle mit passendem Rendering."""
-        return self.grid_renderer._create_text_cell(
-            parent,
-            text,
-            editable,
-            canceled,
-            unresolved_link,
-            height_lines,
-            is_lzk=is_lzk,
-            lzk_masked=lzk_masked,
-        )
 
     def _rebuild_grid(self):
         """High-frequency Entry: rendert das komplette Plan-Grid neu."""

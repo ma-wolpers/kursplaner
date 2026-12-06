@@ -22,6 +22,14 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
 
 RowDef = tuple[str, str]
 
+RAW_TEXT_FIELD = "Rohtext"
+"""Grid-Zeile mit dem Dateitext einer nicht ladbaren Einheit (`DayColumn.load_issue`).
+
+Nur Fehler-Spalten haben hier eine Zelle; dafür entfallen dort alle YAML-Felder
+(`field_is_relevant_for_day`). Ohne Fehler-Einheit im Plan blendet das Grid die
+Zeile aus, weil keine Spalte eine Zelle hat.
+"""
+
 
 @dataclass(frozen=True)
 class RowDisplayModeDefinition:
@@ -39,6 +47,7 @@ class RowDisplayModeUseCase:
         ("inhalt", "Inhalt"),
         ("startzeit", "Wann"),
         ("stunden", "Wie lange"),
+        (RAW_TEXT_FIELD, "Rohtext (nicht ladbar)"),
     )
 
     UNTERRICHT_ROWS: tuple[RowDef, ...] = (
@@ -202,7 +211,8 @@ class RowDisplayModeUseCase:
           verlinkten Stunden-Datei sie erlaubt (`allowed_keys_for_type`; eine als
           Ausfall markierte Unterrichtsstunde behält z. B. ihr ``Stundenziel``),
           ``Ausfallgrund`` nur bei Ausfällen, UB-Felder nur bei Unterricht mit
-          verknüpfter UB-Datei. ``Beobachtungsschwerpunkte`` hat zwei Quellen
+          verknüpfter UB-Datei; `RAW_TEXT_FIELD` nur bei Fehler-Einheiten, die
+          dafür keine YAML-Felder haben. ``Beobachtungsschwerpunkte`` hat zwei Quellen
           (`observation_focus_from_ub`): bei Unterricht mit UB die UB-Datei,
           sonst das Hospitations-Schema.
 
@@ -222,6 +232,10 @@ class RowDisplayModeUseCase:
         if field_key in UB_DEVELOPMENT_FIELDS:
             return mode == self.MODE_UNTERRICHT and bool(ub_link_stem(day.yaml))
         if mode not in self.effective_modes_for_field(field_key, settings):
+            return False
+        if field_key == RAW_TEXT_FIELD:
+            return day.load_issue is not None
+        if day.load_issue is not None and field_key in ALL_LESSON_YAML_KEYS:
             return False
         if field_key == "Ausfallgrund":
             return mode == self.MODE_AUSFALL
@@ -290,7 +304,7 @@ class RowDisplayModeUseCase:
         Ausfallgrund ist read-only: der Grund wird ausschließlich über "Als
         Ausfall markieren" gesetzt (Markertext in der `Thema/Ausfall`-Zelle).
         """
-        if field_key in {"datum", "stunden", "startzeit", "inhalt", "thema/ausfall", "Ausfallgrund"}:
+        if field_key in {"datum", "stunden", "startzeit", "inhalt", "thema/ausfall", "Ausfallgrund", RAW_TEXT_FIELD}:
             return False
         if field_key == "Kompetenzhorizont" and day.is_lzk():
             return False
