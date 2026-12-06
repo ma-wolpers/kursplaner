@@ -7,6 +7,10 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Löschen/Ausfall-Rücknahme mit Nachrücken (2026-12-06, Schritt 6, ARCHITEKTUR_KERN §40).
+  - Passungsprüfung: passt; beide Use Cases bekommen `pull_following` und `pull_preview` über `PlanCommandsUseCase.plan_pull`/`pull_following_lessons`. Die Rücknahme rechnet die Vorschau auf einer Kopie (`dataclasses.replace`), weil der Termin erst ohne Marker frei ist; trägt die Zeile noch eine Einheit, rückt nichts nach.
+  - GUI: `action_controller._ask_pull_following` als einzige Formulierung (Ja/Nein/Abbrechen, `PINNED_UNITS_HINT`), ohne nachrückbare Einheit keine Frage. Ein Tracked Write je Aktion (Plan-Datei genügt: Links wandern, Dateien nicht).
+  - Tests: neu `test_pull_following.py`.
 - Verschiebe-Kern (2026-12-06, Schritt 5 des Fehler/Warnungen-Plans, ARCHITEKTUR_KERN §40).
   - Passungsprüfung: `shift_moves` hatte schon die gewünschte Semantik (ein Termin, bis zur nächsten Lücke); es fehlten Gegenrichtung, Planende und eine Festregel. Festregel war `is_lzk_row` (nur LZK, nicht ladbare Datei = beweglich) – UBs rückten still mit.
   - `lesson_yaml_policy.is_pinned_lesson` (+`PINNED_LESSON_TYPES`) als einzige Regel; `PlanCommandsUseCase.is_pinned_row` über `load_lesson_outcome` (nicht ladbar = fest).

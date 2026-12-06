@@ -45,6 +45,10 @@ class ClearSelectedLessonUseCase:
         """Leitet den Workspace-Stamm robust aus einem Projektpfad ab."""
         return infer_workspace_root_from_path(path)
 
+    def pull_preview(self, table: PlanTableData, row_index: int) -> int:
+        """Wie viele Einheiten beim Löschen von *row_index* nachrücken würden (ohne zu schreiben)."""
+        return len(self.plan_commands.plan_pull(table, row_index))
+
     def execute(
         self,
         table: PlanTableData,
@@ -53,14 +57,23 @@ class ClearSelectedLessonUseCase:
         workspace_root: Path | None = None,
         delete_lesson_markdown: bool = False,
         delete_ub_markdown: bool = False,
+        pull_following: bool = False,
     ) -> ClearSelectedLessonResult:
         """Leert die Zielzeile, speichert die Planung und liefert optionalen Schatten-Link.
 
         Invariante:
         - Nach Ausführung ist die Zelle `Inhalt` der Zielzeile leer.
         - Die Änderung ist in der Plan-Datei persistiert.
+
+        Args:
+            pull_following: Die ganze Nutzlast der Zeile leeren (auch das
+                geplante Thema) und die folgenden beweglichen Einheiten einen
+                Termin vorrücken lassen, bis zur nächsten Lücke
+                (`PlanCommandsUseCase.pull_following_lessons`; terminfeste bleiben).
         """
         link = self.plan_commands.clear_selected_lesson(table, row_index)
+        if pull_following:
+            self.plan_commands.pull_following_lessons(table, row_index)
         lesson_path = link if isinstance(link, Path) else None
         ub_stem = ""
         ub_path: Path | None = None

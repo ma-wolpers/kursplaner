@@ -74,6 +74,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
 )
 from kursplaner.core.domain.yaml_registry import parse_stufe
 from kursplaner.core.flows.lesson_transfer_flow import LessonTransferFlowWriteRequest
+from kursplaner.core.usecases.plan_commands_usecase import PINNED_UNITS_HINT
 from kursplaner.core.usecases.query_ub_achievements_usecase import (
     UbAchievementsResult,
     group_achievements_by_domain,
@@ -1747,6 +1748,12 @@ class MainWindowActionController:
                 return
             delete_ub_markdown = bool(ub_choice)
 
+        pull_following = self._ask_pull_following(
+            "Einheit löschen", self._clear_selected_lesson_uc.pull_preview(self.app.current_table, row_index)
+        )
+        if pull_following is None:
+            return
+
         try:
             result = self._run_tracked_write(
                 label="Einheit löschen",
@@ -1756,6 +1763,7 @@ class MainWindowActionController:
                     workspace_root=workspace_root,
                     delete_lesson_markdown=True,
                     delete_ub_markdown=delete_ub_markdown,
+                    pull_following=pull_following,
                 ),
                 extra_after_from_result=lambda item: [
                     path
@@ -1837,6 +1845,30 @@ class MainWindowActionController:
 
         self._refresh_after_write(selected_index=selected_index)
 
+    def _ask_pull_following(self, title: str, count: int) -> bool | None:
+        """Fragt, ob spätere Einheiten in einen frei werdenden Termin vorrücken (Löschen, Ausfall-Rücknahme).
+
+        Einzige Formulierung dieser Rückfrage. Ohne nachrückbare Einheit
+        (*count* = 0) wird nicht gefragt.
+
+        Args:
+            title: Dialogtitel der Aktion.
+            count: Anzahl der Einheiten, die nachrücken würden (Vorschau des Use Cases).
+
+        Returns:
+            ``True`` = vorrücken, ``False`` = Termin frei lassen, ``None`` = abbrechen.
+        """
+        if count <= 0:
+            return False
+        units = "1 spätere Unterrichtseinheit" if count == 1 else f"{count} spätere Unterrichtseinheiten"
+        return messagebox.askyesnocancel(
+            title,
+            f"Sollen {units} einen Termin vorrücken, um den frei werdenden Termin zu füllen?\n\n"
+            f"{PINNED_UNITS_HINT}; das Vorrücken endet an der nächsten Lücke.\n\n"
+            "Ja: vorrücken\nNein: Termin frei lassen\nAbbrechen: nichts ändern",
+            parent=self.app,
+        )
+
     def restore_selected_from_cancel_action(self):
         """Hebt eine Ausfall-Markierung der ausgewählten Spalte auf."""
         context = self._single_selection_context()
@@ -1855,11 +1887,19 @@ class MainWindowActionController:
         )
         if not confirmed:
             return
+        pull_following = self._ask_pull_following(
+            "Ausfall zurücknehmen",
+            self._restore_selected_from_cancel_uc.pull_preview(self.app.current_table, row_index),
+        )
+        if pull_following is None:
+            return
 
         try:
             self._run_tracked_write(
                 label="Ausfall zurücknehmen",
-                action=lambda: self._restore_selected_from_cancel_uc.execute(self.app.current_table, row_index),
+                action=lambda: self._restore_selected_from_cancel_uc.execute(
+                    self.app.current_table, row_index, pull_following=pull_following
+                ),
             )
         except Exception as exc:
             messagebox.showerror("Ausfall zurücknehmen", str(exc), parent=self.app)
