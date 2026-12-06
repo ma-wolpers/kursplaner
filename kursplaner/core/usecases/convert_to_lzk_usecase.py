@@ -11,7 +11,7 @@ from kursplaner.core.domain.wiki_links import strip_wiki_link
 from kursplaner.core.ports.repositories import PlanRepository
 from kursplaner.core.usecases.lesson_commands_usecase import LessonCommandsUseCase
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
-from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
+from kursplaner.core.usecases.plan_commands_usecase import SHIFT_FROM_CANCEL_ERROR, PlanCommandsUseCase
 
 
 @dataclass(frozen=True)
@@ -123,7 +123,7 @@ class ConvertToLzkUseCase:
             if not shifted:
                 return LzkConflictResolution(
                     proceed=False,
-                    error_message="Verschieben würde das Tabellenende überschreiten. Keine Änderung durchgeführt.",
+                    error_message=f"{SHIFT_FROM_CANCEL_ERROR} Keine Änderung durchgeführt.",
                     shadow_link=existing_file,
                 )
             return LzkConflictResolution(proceed=True)

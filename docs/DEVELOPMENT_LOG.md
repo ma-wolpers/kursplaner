@@ -7,6 +7,12 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Verschiebe-Kern (2026-12-06, Schritt 5 des Fehler/Warnungen-Plans, ARCHITEKTUR_KERN §40).
+  - Passungsprüfung: `shift_moves` hatte schon die gewünschte Semantik (ein Termin, bis zur nächsten Lücke); es fehlten Gegenrichtung, Planende und eine Festregel. Festregel war `is_lzk_row` (nur LZK, nicht ladbare Datei = beweglich) – UBs rückten still mit.
+  - `lesson_yaml_policy.is_pinned_lesson` (+`PINNED_LESSON_TYPES`) als einzige Regel; `PlanCommandsUseCase.is_pinned_row` über `load_lesson_outcome` (nicht ladbar = fest).
+  - `plan_row_payload`: `_movable_slots` (gemeinsam), `shift_moves` mit virtuellem Endtermin, `apply_moves` hängt ihn an; neu `pull_moves`/`apply_pull`. `PlanCommandsUseCase.plan_pull`/`pull_following_lessons` (mit `strip_empty_dateless_rows`).
+  - Meldungen: `SHIFT_FROM_CANCEL_ERROR` ersetzt „Tabellenende überschreiten“ (LZK-Umwandlung, Einfügen) und `assign_ablage_rung_usecase.NO_FREE_SLOT_ERROR`; `PINNED_UNITS_HINT` ersetzt „LZKs bleiben stehen“ in den Leiter-Dialogen.
+  - Tests: `test_plan_row_payload.py` (Endtermin, Ausfall-Start, Festregel inkl. UB/nicht ladbar/Hospitation, Nachrücken, datumslose Zeilen), `test_sequence_ladder_assign_flow.py`.
 - Fehler/Warnungen je Einheit, Schritt 4: Warnungs-Aktionen (2026-12-06, ARCHITEKTUR_KERN §42).
   - Passungsprüfung: passt; `warnung` ist seit Schritt 1 ein Listenfeld, geschrieben über den einzigen Feld-Schreibweg. Keine eigene Validierung: `warning_text_violation` = `list_entry_violation` auf den getrimmten Text.
   - `UnitWarningsUseCase` (wiring), Controller-Methoden `add_warning`/`edit_warning`/`delete_warning` mit gemeinsamem `_tracked_write` (auch die Reparatur nutzt ihn jetzt). Auswahl bei mehreren Warnungen per `choicedialog`. Kein Toolbar-Knopf und keine Freigabelogik: Das Menü kennt keine Freigaben; die Aktionen erklären per Hinweis, wenn sie nicht passen.

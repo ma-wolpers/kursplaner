@@ -18,6 +18,7 @@ from kursplaner.core.domain.sequence_ladder_assign import TargetKind
 from kursplaner.core.domain.topic_sequence_runs import TopicSequence
 from kursplaner.core.usecases.assign_ablage_rung_usecase import AssignCheck, AssignTarget, AssignTargets
 from kursplaner.core.usecases.edit_sequence_ladder_usecase import EditSequenceLadderResult
+from kursplaner.core.usecases.plan_commands_usecase import PINNED_UNITS_HINT
 
 K = TargetKind
 DAYS = [
@@ -104,7 +105,7 @@ def test_free_row_is_written_without_questions():
 def test_other_sequence_asks_before_shifting_and_declining_writes_nothing():
     flow, dialogs, usecase = _flow(AssignCheck(creates_file=True, shifted=3), choices=("3",), confirm=False)
     assert _run(flow) is None and usecase.executed == []
-    assert "3 Einheiten rücken" in dialogs.confirms[0] and "LZKs bleiben stehen" in dialogs.confirms[0]
+    assert "3 Einheiten rücken" in dialogs.confirms[0] and PINNED_UNITS_HINT in dialogs.confirms[0]
 
 
 def test_loose_unit_offers_insert_or_merge():

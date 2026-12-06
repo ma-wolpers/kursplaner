@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from kursplaner.core.domain.plan_row_payload import PayloadColumns, RowPayload, shift_moves, swap_payloads
-from kursplaner.core.domain.plan_table import PlanTableData
+from kursplaner.core.domain.plan_row_payload import PayloadColumns, RowPayload, pull_moves, shift_moves, swap_payloads
+from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
+from kursplaner.core.ports.repositories import LessonLoadOutcome
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 
 HEADERS = ["Datum", "Inhalt", "Thema/Ausfall"]
@@ -28,22 +29,28 @@ class _NoLinks:
         return None
 
 
-class _LzkAt(_NoLinks):
-    """Lesson-Repo, das die Zeilen in *rows* als LZK-Dateien meldet."""
+class _UnitsAt(_NoLinks):
+    """Lesson-Repo mit Dateien für die Zeilen in *data_by_row*; ``None`` = nicht ladbare Datei."""
 
-    def __init__(self, tmp_path: Path, rows: set[int]) -> None:
-        self._files = {row: tmp_path / f"lzk{row}.md" for row in rows}
+    def __init__(self, tmp_path: Path, data_by_row: dict[int, dict | None]) -> None:
+        self._files = {row: tmp_path / f"unit{row}.md" for row in data_by_row}
+        self._data = {self._files[row]: data for row, data in data_by_row.items()}
         for path in self._files.values():
-            path.write_text("---\nStundentyp: LZK\n---\n", encoding="utf-8")
+            path.write_text("x", encoding="utf-8")
 
     def resolve_row_link_path(self, _table, row):
         return self._files.get(row)
 
-    def load_lesson_yaml(self, path):
-        class _Lesson:
-            data = {"Stundentyp": "LZK"}
+    def load_lesson_outcome(self, path):
+        data = self._data[path]
+        if data is None:
+            return LessonLoadOutcome(lesson=None, error=RuntimeError("kaputt"))
+        return LessonLoadOutcome(lesson=LessonYamlData(path, dict(data)))
 
-        return _Lesson()
+
+def _LzkAt(tmp_path: Path, rows: set[int]) -> _UnitsAt:
+    """Lesson-Repo, das die Zeilen in *rows* als LZK-Dateien meldet."""
+    return _UnitsAt(tmp_path, {row: {"Stundentyp": "LZK"} for row in rows})
 
 
 def test_read_skips_a_slot_marker_and_write_never_overwrites_it():
@@ -81,11 +88,72 @@ def test_a_row_with_only_a_planned_topic_is_not_free():
     assert shift_moves(table, 0) == ((1, 2), (0, 1))
 
 
-def test_no_free_slot_changes_nothing():
+def test_without_free_slot_the_last_unit_goes_to_a_new_dateless_row():
     table = _table(("[[a]]", "[[g A]]"), ("[[b]]", "[[g B]]"))
-    before = _pairs(table)
+    commands = PlanCommandsUseCase(_NoLinks())
+
+    assert commands.plan_shift(table, 0) == ((1, 2), (0, 1))
+    assert commands.shift_existing_lessons_forward(table, 0)
+    assert _pairs(table) == [("", ""), ("[[a]]", "[[g A]]"), ("[[b]]", "[[g B]]")]
+    assert table.rows[2][0] == ""
+
+
+def test_shift_from_a_cancelled_row_is_refused():
+    table = _table(("", "X Wandertag"), ("", ""))
+
     assert PlanCommandsUseCase(_NoLinks()).shift_existing_lessons_forward(table, 0) is False
-    assert _pairs(table) == before
+
+
+def test_ub_and_unloadable_units_are_pinned_hospitations_are_not(tmp_path):
+    table = _table(("[[ub]]", "[[g A]]"), ("[[x]]", "[[g A]]"), ("[[ho]]", "HO g"), ("[[af]]", ""))
+    commands = PlanCommandsUseCase(
+        _UnitsAt(
+            tmp_path,
+            {
+                0: {"Stundentyp": "Unterricht", "Unterrichtsbesuch": "[[ub 26-11-03]]"},
+                1: None,
+                2: {"Stundentyp": "Hospitation"},
+                3: {"Stundentyp": "Ausfall"},
+            },
+        )
+    )
+
+    assert [commands.is_pinned_row(table, row) for row in range(4)] == [True, True, False, True]
+
+
+def test_pull_moves_following_units_forward_up_to_the_next_gap(tmp_path):
+    table = _table(
+        ("[[del]]", "[[g A]]"),
+        ("[[b]]", "[[g B]]"),
+        ("", "X Ferien X"),
+        ("[[lzk]]", "LZK [[g A]]"),
+        ("[[c]]", "[[g C]]"),
+        ("", ""),
+        ("[[d]]", "[[g D]]"),
+    )
+    commands = PlanCommandsUseCase(_LzkAt(tmp_path, {3}))
+
+    assert commands.plan_pull(table, 0) == ((1, 0), (4, 1))
+    assert commands.pull_following_lessons(table, 0) == 2
+    assert _pairs(table) == [
+        ("[[b]]", "[[g B]]"),
+        ("[[c]]", "[[g C]]"),
+        ("", "X Ferien X"),
+        ("[[lzk]]", "LZK [[g A]]"),
+        ("", ""),
+        ("", ""),
+        ("[[d]]", "[[g D]]"),
+    ]
+
+
+def test_pull_into_a_cancelled_row_does_nothing_and_strips_empty_dateless_rows():
+    table = _table(("", "X Wandertag"), ("[[a]]", "[[g A]]"))
+    assert pull_moves(table, 0) == ()
+
+    table = _table(("", ""), ("[[a]]", "[[g A]]"))
+    table.rows.append(["", "[[b]]", "[[g B]]"])
+    assert PlanCommandsUseCase(_NoLinks()).pull_following_lessons(table, 0) == 2
+    assert _pairs(table) == [("[[a]]", "[[g A]]"), ("[[b]]", "[[g B]]")]
 
 
 def test_swap_moves_both_cells_and_keeps_slot_markers():

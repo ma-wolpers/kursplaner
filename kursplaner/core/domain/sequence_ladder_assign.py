@@ -9,7 +9,7 @@ die reinen Regeln, der Use Case `assign_ablage_rung_usecase` liest und schreibt:
 | Termin dieser Sequenz (`MEMBER`) | nicht wählbar |
 | LZK, Hospitation, Ausfall (`BLOCKED`) | nicht wählbar (`assign_target_error`) |
 | leerer Termin (`FREE`) | Unterrichtsdatei anlegen, dann übernehmen |
-| belegt (`OCCUPIED`: andere Sequenz, geplantes Thema, …) | neue Einheit einfügen, ab dort rückt alles einen Termin nach hinten (LZKs bleiben, `plan_row_payload.shift_moves`) |
+| belegt (`OCCUPIED`: andere Sequenz, geplantes Thema, …) | neue Einheit einfügen, ab dort rückt alles einen Termin nach hinten (terminfeste Einheiten bleiben, `plan_row_payload.shift_moves`) |
 | Unterricht ohne Oberthema (`LOOSE_UNIT`) | wie `OCCUPIED` **oder** Inhalt übernehmen; vorher warnen, was überschrieben wird |
 
 **Übernahme** (`merge_rung_into_unit`): Eine Kompetenz-Seite (links Ziele, rechts

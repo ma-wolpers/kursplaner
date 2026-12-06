@@ -3,11 +3,25 @@ from __future__ import annotations
 from pathlib import Path
 
 from kursplaner.core.domain.content_markers import build_ausfall_marker
-from kursplaner.core.domain.lesson_yaml_policy import infer_stundentyp
-from kursplaner.core.domain.plan_row_payload import Move, apply_moves, shift_moves, swap_payloads
+from kursplaner.core.domain.lesson_yaml_policy import is_pinned_lesson
+from kursplaner.core.domain.plan_row_payload import (
+    Move,
+    apply_moves,
+    apply_pull,
+    pull_moves,
+    shift_moves,
+    swap_payloads,
+)
+from kursplaner.core.domain.plan_row_placement import strip_empty_dateless_rows
 from kursplaner.core.domain.plan_table import COLUMN_INHALT, COLUMN_THEMA_AUSFALL, PlanTableData
 from kursplaner.core.domain.wiki_links import build_dataview_lesson_link, first_wiki_link
 from kursplaner.core.ports.repositories import LessonRepository
+
+SHIFT_FROM_CANCEL_ERROR = "Ab einem Ausfall-Termin kann nicht verschoben werden."
+"""Einzige Meldung, wenn eine Verschiebung bei einem Ausfall beginnen soll (sonst gibt es immer Platz)."""
+
+PINNED_UNITS_HINT = "LZKs und Unterrichtsbesuche bleiben stehen"
+"""Einziger Dialoghinweis auf die Festregel (`is_pinned_lesson`) bei jeder automatischen Verschiebung."""
 
 
 class PlanCommandsUseCase:
@@ -99,48 +113,75 @@ class PlanCommandsUseCase:
             table.rows[row_index][idx_inhalt] = marker
         return link
 
-    def is_lzk_row(self, table: PlanTableData, row_index: int) -> bool:
-        """``True``, wenn die verlinkte Einheit eine LZK ist (fester Termin beim Verschieben).
+    def is_pinned_row(self, table: PlanTableData, row_index: int) -> bool:
+        """``True``, wenn die verlinkte Einheit terminfest ist (`is_pinned_lesson`: LZK, Ausfall, UB).
 
-        Gleiche Typregel wie `DayColumn.stundentyp` (`infer_stundentyp` auf der
-        verlinkten YAML); eine nicht lesbare Datei gilt als nicht fest.
+        Eine nicht ladbare Datei gilt als fest: Ihre Art ist unbekannt, und eine
+        LZK oder ein UB darf nie still mitrücken. Zeilen ohne Datei sind beweglich.
         """
         link = self.lesson_repo.resolve_row_link_path(table, row_index)
         if not isinstance(link, Path) or not link.is_file():
             return False
-        try:
-            return infer_stundentyp(self.lesson_repo.load_lesson_yaml(link).data) == "LZK"
-        except (OSError, RuntimeError, TypeError, ValueError):
-            return False
+        lesson = self.lesson_repo.load_lesson_outcome(link).lesson
+        return lesson is None or is_pinned_lesson(lesson.data)
 
     def plan_shift(self, table: PlanTableData, start_row_index: int) -> tuple[Move, ...] | None:
-        """Vorschau des Verschiebens ab *start_row_index* (LZKs bleiben stehen), ohne zu schreiben.
+        """Vorschau des Verschiebens ab *start_row_index* (terminfeste Einheiten bleiben), ohne zu schreiben.
 
         Returns:
-            Die Bewegungen (`plan_row_payload.shift_moves`) oder ``None``, wenn
-            bis zum Tabellenende kein freier Termin kommt.
+            Die Bewegungen (`plan_row_payload.shift_moves`; ohne Lücke bis zum Ende
+            mit einem datumslosen Endtermin) oder ``None``, wenn die Startzeile ein Ausfall ist.
         """
-        return shift_moves(table, start_row_index, lambda row: self.is_lzk_row(table, row))
+        return shift_moves(table, start_row_index, lambda row: self.is_pinned_row(table, row))
 
     def shift_existing_lessons_forward(self, table: PlanTableData, start_row_index: int) -> bool:
-        """Verschiebt Einheiten ab einer Zeile um einen Termin nach hinten bis zum ersten freien Termin.
+        """Verschiebt Einheiten ab einer Zeile um einen Termin nach hinten bis zur nächsten Lücke.
 
         Link und Thema-Zelle wandern gemeinsam (`plan_row_payload`); Ausfall-/Ferientermine
-        und LZKs bleiben stehen und werden übersprungen. Die Startzeile selbst wird auch
-        dann verschoben, wenn sie eine LZK ist (ausdrücklich gewählt).
+        und terminfeste Einheiten bleiben stehen und werden übersprungen. Die Startzeile
+        selbst wird auch dann verschoben, wenn sie fest ist (ausdrücklich gewählt). Ohne
+        Lücke bis zum Tabellenende landet die letzte Einheit in einer angehängten
+        datumslosen Zeile.
 
         Args:
             table: Planungstabelle.
             start_row_index: Zeile, die frei werden soll.
 
         Returns:
-            ``True`` bei erfolgreicher Verschiebung, sonst ``False`` (Tabelle unverändert).
+            ``True`` bei erfolgreicher Verschiebung, ``False``, wenn die Startzeile
+            ein Ausfall ist (`SHIFT_FROM_CANCEL_ERROR`; Tabelle unverändert).
         """
         moves = self.plan_shift(table, start_row_index)
         if moves is None:
             return False
         apply_moves(table, moves, start_row_index)
         return True
+
+    def plan_pull(self, table: PlanTableData, gap_row_index: int) -> tuple[Move, ...]:
+        """Vorschau des Nachrückens in *gap_row_index* (terminfeste Einheiten bleiben), ohne zu schreiben.
+
+        Returns:
+            Die Bewegungen (`plan_row_payload.pull_moves`); leer, wenn nichts nachrückt.
+        """
+        return pull_moves(table, gap_row_index, lambda row: self.is_pinned_row(table, row))
+
+    def pull_following_lessons(self, table: PlanTableData, gap_row_index: int) -> int:
+        """Leert *gap_row_index* und lässt die folgenden beweglichen Einheiten einen Termin vorrücken.
+
+        Endet an der nächsten Lücke; eine dabei leer gewordene datumslose Zeile
+        am Ende wird entfernt (`strip_empty_dateless_rows`).
+
+        Args:
+            table: Planungstabelle (wird verändert, nicht gespeichert).
+            gap_row_index: Zu füllende Zeile.
+
+        Returns:
+            Anzahl der nachgerückten Einheiten.
+        """
+        moves = self.plan_pull(table, gap_row_index)
+        apply_pull(table, moves, gap_row_index)
+        table.rows[:] = strip_empty_dateless_rows(table.headers, table.rows)
+        return len(moves)
 
     def swap_contents(self, table: PlanTableData, row_a: int, row_b: int) -> None:
         """Tauscht die Einheiten zweier Zeilen (Link + Thema-Zelle, Termine bleiben).

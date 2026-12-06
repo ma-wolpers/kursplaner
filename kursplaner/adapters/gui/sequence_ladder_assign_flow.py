@@ -34,6 +34,7 @@ from kursplaner.core.usecases.assign_ablage_rung_usecase import (
 )
 from kursplaner.core.usecases.edit_sequence_ladder_usecase import EditSequenceLadderResult
 from kursplaner.core.usecases.load_sequence_ladder_usecase import rung_info
+from kursplaner.core.usecases.plan_commands_usecase import PINNED_UNITS_HINT
 
 TITLE = "Sprosse zuordnen"
 SUGGESTION_PREFIX = "Vorschlag: "
@@ -128,7 +129,7 @@ def target_options(targets: AssignTargets) -> list[ChoiceItem]:
 def shift_message(day: DayColumn, shifted: int) -> str:
     """Rückfrage vor dem Einfügen mit Verschieben."""
     units = "1 Einheit rückt" if shifted == 1 else f"{shifted} Einheiten rücken"
-    return f"Ab {_day_label(day)} {units} um einen Termin nach hinten. LZKs bleiben stehen.\n\nEinfügen?"
+    return f"Ab {_day_label(day)} {units} um einen Termin nach hinten. {PINNED_UNITS_HINT}.\n\nEinfügen?"
 
 
 class AssignRungFlow:
@@ -192,7 +193,7 @@ class AssignRungFlow:
         can_insert = not insert_preview.error
         n = insert_preview.shifted
         insert_hint = insert_preview.error or (
-            f"Neue Einheit; {n} Einheit(en) rücken um einen Termin nach hinten, LZKs bleiben stehen."
+            f"Neue Einheit; {n} Einheit(en) rücken um einen Termin nach hinten, {PINNED_UNITS_HINT}."
         )
         options = [
             ChoiceItem("insert", "Einfügen", insert_hint, enabled=can_insert, emphasized=can_insert),

@@ -15,7 +15,7 @@ Je Zielart genau ein Weg (`_prepare` ist die einzige Entscheidungsstelle):
 
 - `FREE` → Unterrichtsdatei anlegen und verlinken, dann übernehmen.
 - `OCCUPIED`, `LOOSE_UNIT` → ab der Zeile alles einen Termin nach hinten
-  (LZKs bleiben, `PlanCommandsUseCase.shift_existing_lessons_forward`), dann wie `FREE`.
+  (terminfeste Einheiten bleiben, `PlanCommandsUseCase.shift_existing_lessons_forward`), dann wie `FREE`.
 - `LOOSE_UNIT` mit ``merge=True`` → Inhalt in die vorhandene Einheit übernehmen.
 
 Danach erhält die Einheit das Oberthema der Sequenz und gehört damit zur Sequenz,
@@ -50,7 +50,7 @@ from kursplaner.core.ports.repositories import LessonRepository, PlanRepository,
 from kursplaner.core.usecases.edit_sequence_ladder_usecase import EditSequenceLadderResult
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.load_sequence_ladder_usecase import sequence_term_days
-from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
+from kursplaner.core.usecases.plan_commands_usecase import SHIFT_FROM_CANCEL_ERROR, PlanCommandsUseCase
 from kursplaner.core.usecases.sequence_ladder_source import LadderSnapshot, SequenceLadderSource
 from kursplaner.core.usecases.sequence_ladder_writes import LadderWriters, ladder_writes
 from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
@@ -62,7 +62,6 @@ FOLLOWING_ROWS = 6
 """So viele Plan-Zeilen nach dem letzten Termin werden als Ziel angeboten."""
 
 MEMBER_ERROR = "Die Zeile gehört schon zu dieser Sequenz."
-NO_FREE_SLOT_ERROR = "Bis zum Planende ist kein Termin frei – die folgenden Einheiten können nicht nach hinten rücken."
 
 
 @dataclass(frozen=True)
@@ -209,7 +208,7 @@ class AssignAblageRungUseCase:
             try:
                 if creates:
                     if prepared.moves and not self._plan_commands.shift_existing_lessons_forward(table, target_row):
-                        raise RuntimeError(NO_FREE_SLOT_ERROR)
+                        raise RuntimeError(SHIFT_FROM_CANCEL_ERROR)
                     hours = max(1, prepared.day.stunden())
                     self._lessons.create_linked_lesson_file(table, target_row, "", hours, lesson_path=path)
                     self._plans.save_plan_table(table)
@@ -264,7 +263,7 @@ class AssignAblageRungUseCase:
             return self._prepare_merge(snapshot, index, content, day)
         moves = self._plan_commands.plan_shift(table, target_row)
         if moves is None:
-            return NO_FREE_SLOT_ERROR
+            return SHIFT_FROM_CANCEL_ERROR
         return _Prepared(snapshot, index, content, day, None, UnitContent(), moves)
 
     def _prepare_merge(self, snapshot: LadderSnapshot, index: int, content: LadderRung, day: DayColumn):

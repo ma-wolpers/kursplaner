@@ -140,6 +140,28 @@ def infer_stundentyp(data: dict[str, object]) -> LessonType:
     return "Unterricht"
 
 
+PINNED_LESSON_TYPES: tuple[LessonType, ...] = ("LZK", "Ausfall")
+"""Stundentypen, die an ihren Termin gebunden sind (Klassenarbeit/LZK, Ausfall)."""
+
+
+def is_pinned_lesson(lesson_data: Mapping[str, object]) -> bool:
+    """Ob eine Einheit terminfest ist – einzige Regel für „rückt nie automatisch mit“.
+
+    Terminfest sind LZK und Ausfall (`PINNED_LESSON_TYPES`) sowie jede Einheit
+    mit Unterrichtsbesuch (`ub_link_stem`). Hospitationen und normaler
+    Unterricht sind beweglich (Entscheidung der Nutzerin 2026-12-06). Alle
+    automatischen Verschiebungen (Einfügen, LZK-Umwandlung, Leiter-Sprosse,
+    Nachrücken, Ausfall-Verschiebung) fragen hier.
+
+    Args:
+        lesson_data: Kanonisiertes Stunden-YAML.
+
+    Returns:
+        ``True``, wenn die Einheit stehen bleibt.
+    """
+    return infer_stundentyp(dict(lesson_data)) in PINNED_LESSON_TYPES or bool(ub_link_stem(lesson_data))
+
+
 def allowed_keys_for_type(stundentyp: LessonType) -> tuple[str, ...]:
     """Liefert die exakt erlaubten YAML-Felder fuer einen Stundentyp."""
     return _ALLOWED_BY_TYPE[stundentyp]

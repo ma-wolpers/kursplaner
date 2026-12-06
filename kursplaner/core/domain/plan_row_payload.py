@@ -19,9 +19,12 @@ Invarianten machen den Versatz unmöglich:
    ruft `clear_slot_marker`.
 
 `shift_moves` ist die reine Planung des Verschiebens „ab Zeile X um einen Termin
-nach hinten“: Ausfall-/Ferienzeilen und feste Zeilen (LZK) werden übersprungen,
-Ziel ist der erste freie Termin. Vorschau (Dialogtext) und Ausführung nutzen
-dieselbe Funktion.
+nach hinten“, `pull_moves` die Gegenrichtung „die Einheiten nach Zeile X rücken
+einen Termin vor“. Beide überspringen Ausfall-/Ferienzeilen und feste
+(terminfeste) Zeilen und enden an der nächsten Lücke (Entscheidung der Nutzerin
+2026-12-06). Kommt beim Verschieben bis zum Tabellenende keine Lücke, gilt ein
+neuer datumsloser Termin am Ende als frei; `apply_moves` hängt ihn an. Vorschau
+(Dialogtext) und Ausführung nutzen dieselben Funktionen.
 """
 
 from __future__ import annotations
@@ -106,42 +109,96 @@ def swap_payloads(table: PlanTableData, row_a: int, row_b: int) -> None:
     columns.write(rows[row_b], payload_a)
 
 
+def _movable_slots(table: PlanTableData, is_fixed: Callable[[int], bool], keep: int) -> list[int]:
+    """Zeilen, die eine Verschiebung als Termin nutzt: kein Ausfall/Ferien, nicht fest (außer *keep*)."""
+    return [
+        index
+        for index, row in enumerate(table.rows)
+        if not resolve_row_cancel_state(table.headers, row) and (index == keep or not is_fixed(index))
+    ]
+
+
 def shift_moves(
     table: PlanTableData,
     start_row: int,
     is_fixed: Callable[[int], bool] = lambda _row: False,
 ) -> tuple[Move, ...] | None:
-    """Plant „ab *start_row* alles um einen Termin nach hinten bis zum ersten freien Termin“.
+    """Plant „ab *start_row* alles um einen Termin nach hinten bis zur nächsten Lücke“.
+
+    Gibt es bis zum Tabellenende keine Lücke, ist das Ziel der letzten Einheit
+    ein neuer, datumsloser Termin mit dem Index ``len(table.rows)``; den legt
+    erst `apply_moves` an.
 
     Args:
         table: Plantabelle (wird nicht verändert).
         start_row: Zeile, die frei werden soll. Sie selbst wird auch dann
             verschoben, wenn sie fest wäre (der Nutzer hat sie ausdrücklich gewählt).
-        is_fixed: Feste Zeilen (LZK) – bleiben stehen und werden übersprungen.
+        is_fixed: Feste Zeilen – bleiben stehen und werden übersprungen.
 
     Returns:
         Die Bewegungen in Ausführungsreihenfolge (hinten zuerst; leer, wenn
-        *start_row* schon frei ist) oder ``None``, wenn *start_row* ein Ausfall
-        ist oder bis zum Tabellenende kein freier Termin kommt.
+        *start_row* schon frei ist) oder ``None``, wenn *start_row* ein Ausfall ist.
     """
     columns, rows = PayloadColumns.of(table), table.rows
-    slots = [
-        index
-        for index, row in enumerate(rows)
-        if not resolve_row_cancel_state(table.headers, row) and (index == start_row or not is_fixed(index))
-    ]
+    slots = _movable_slots(table, is_fixed, keep=start_row)
     if start_row not in slots:
         return None
     start = slots.index(start_row)
     free = next((pos for pos in range(start, len(slots)) if columns.read(rows[slots[pos]]).is_empty), None)
     if free is None:
-        return None
+        slots.append(len(rows))
+        free = len(slots) - 1
     return tuple((slots[pos - 1], slots[pos]) for pos in range(free, start, -1))
 
 
 def apply_moves(table: PlanTableData, moves: Sequence[Move], start_row: int) -> None:
-    """Führt `shift_moves` aus und leert danach *start_row*."""
+    """Führt `shift_moves` aus (hängt den datumslosen Endtermin bei Bedarf an) und leert danach *start_row*."""
     columns, rows = PayloadColumns.of(table), table.rows
     for source, target in moves:
+        if target == len(rows):
+            rows.append([""] * len(table.headers))
         columns.write(rows[target], columns.read(rows[source]))
     columns.clear(rows[start_row])
+
+
+def pull_moves(
+    table: PlanTableData,
+    gap_row: int,
+    is_fixed: Callable[[int], bool] = lambda _row: False,
+) -> tuple[Move, ...]:
+    """Plant „die beweglichen Einheiten nach *gap_row* rücken je einen Termin vor, bis zur nächsten Lücke“.
+
+    *gap_row* gilt als frei, auch wenn sie noch eine Nutzlast trägt (der
+    Aufrufer leert sie, z. B. beim Löschen). Feste Zeilen und Ausfälle bleiben
+    stehen und werden übersprungen; die erste leere bewegliche Zeile beendet
+    das Nachrücken.
+
+    Args:
+        table: Plantabelle (wird nicht verändert).
+        gap_row: Zeile, die gefüllt werden soll.
+        is_fixed: Feste Zeilen.
+
+    Returns:
+        Die Bewegungen in Ausführungsreihenfolge (vorne zuerst); leer, wenn
+        nichts nachrückt oder *gap_row* ein Ausfall ist.
+    """
+    columns, rows = PayloadColumns.of(table), table.rows
+    slots = _movable_slots(table, is_fixed, keep=gap_row)
+    if gap_row not in slots:
+        return ()
+    moves: list[Move] = []
+    for pos in range(slots.index(gap_row) + 1, len(slots)):
+        if columns.read(rows[slots[pos]]).is_empty:
+            break
+        moves.append((slots[pos], slots[pos - 1]))
+    return tuple(moves)
+
+
+def apply_pull(table: PlanTableData, moves: Sequence[Move], gap_row: int) -> None:
+    """Führt `pull_moves` aus: leert *gap_row*, rückt nach und leert die zuletzt frei gewordene Zeile."""
+    columns, rows = PayloadColumns.of(table), table.rows
+    columns.clear(rows[gap_row])
+    for source, target in moves:
+        columns.write(rows[target], columns.read(rows[source]))
+    if moves:
+        columns.clear(rows[moves[-1][0]])

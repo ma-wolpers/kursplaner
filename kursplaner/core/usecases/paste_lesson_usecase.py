@@ -14,7 +14,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
 from kursplaner.core.domain.wiki_links import build_wiki_link
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
-from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
+from kursplaner.core.usecases.plan_commands_usecase import SHIFT_FROM_CANCEL_ERROR, PlanCommandsUseCase
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
 
 
@@ -209,10 +209,7 @@ class PasteLessonUseCase:
             if not shifted:
                 return PasteConflictResolution(
                     proceed=False,
-                    error_message=(
-                        "Verschieben würde das Tabellenende überschreiten. "
-                        "Bestehende Stunde wurde als Schattenstunde markiert."
-                    ),
+                    error_message=f"{SHIFT_FROM_CANCEL_ERROR} Bestehende Stunde wurde als Schattenstunde markiert.",
                     shadow_link=target_link,
                 )
             return PasteConflictResolution(proceed=True)
