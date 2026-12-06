@@ -7,6 +7,11 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Sichtbarer GUI-Test im Repo (2026-12-06, Wunsch der Nutzerin: Testumgebung sichern statt jedes Mal neu bauen).
+  - Entscheidung: Ins Git kommt, was die Umgebung definiert (statische Fixture `tools/gui_e2e/fixture/`, `build_env.py`, `drive_gui.py`, `run.py`), nicht die gebaute Kopie (wäre doppelter Code und sofort veraltet). `run.py` baut sie bei jedem Lauf in Sekunden aus dem aktuellen Stand.
+  - `build_env`: Code und `bw-gui/src` (Pfad über `ensure_bw_gui_on_path`) kopieren, Fixture kopieren, UB-Datei und UB-Übersicht über das UB-Repository erzeugen (Format nur dort), eigene `config/paths.json`; Ziel `<Temp>/kursplaner_gui_e2e`, keine Maschinenpfade im Repo. `COURSE_PLAN` ist die einzige Pfadangabe zum Testkurs, der Treiber bekommt sie übergeben.
+  - `drive_gui`: ersetzt nur die Dialog-Instanzen aus `dialog_services`; jeder unerwartete Dialog und jede Fehlermeldung ist ein Fehlschlag; Exit-Code 0 nur bei allen PASS. Stand: 37/37.
+  - Testkurs heißt „Testkurs 26-2“ (Halbjahr im Namen, sonst meldet der Sequenz-Abgleich einen Fehler), Termine 2027 (der Start archiviert vergangene Einheiten).
 - Link ohne Datei ist terminfest (2026-12-06, Fund aus dem sichtbaren E2E-Lauf: `[[fehlt00]]` rückte bei der Ausfall-Rücknahme nach, obwohl `DayColumn.status` ihn als Fehler zeigt und Fehler-Einheiten fest sein sollen).
   - `wiki_links.has_wiki_link_syntax` als einzige Regel „Zelle verweist auf eine Einheit“ (vorher privat in `DayColumn._has_link_ref`); `PlanCommandsUseCase.is_pinned_row` nutzt sie für Zeilen ohne auflösbare Datei.
   - Tests: `test_plan_row_payload.py` (Fake `_NoLinks` zeigt jetzt auf eine gewöhnliche Datei, neu `_NoFiles` und Test für Link ohne Datei).
