@@ -35,13 +35,18 @@ from kursplaner.core.domain.lesson_directory import is_lesson_dir_name  # noqa: 
 from kursplaner.core.domain.lesson_files import BLATTWERK_MARKER_KEY, is_lesson_file  # noqa: E402
 from kursplaner.core.domain.lesson_naming import is_random_lesson_stem  # noqa: E402
 from kursplaner.core.domain.lesson_yaml_policy import ALL_LESSON_YAML_KEYS  # noqa: E402
+from kursplaner.core.domain.unit_status import UNIT_ERROR_KEY  # noqa: E402
 from kursplaner.core.domain.yaml_registry import LESSON_SCHEMA, parse_yaml_frontmatter  # noqa: E402
 
 UNTERRICHT_DIR_NAME = "10 Unterricht"
 """Name des Vault-Ordners mit allen Kursen (nur für die Standard-Suche ohne Argument)."""
 
-KNOWN_KEYS = ALL_LESSON_YAML_KEYS | {BLATTWERK_MARKER_KEY}
-"""Alle Felder, die irgendein Stundentyp tragen darf, plus Blattwerk-Marker."""
+KNOWN_KEYS = ALL_LESSON_YAML_KEYS | {BLATTWERK_MARKER_KEY, UNIT_ERROR_KEY}
+"""Alle Felder, die irgendein Stundentyp tragen darf, plus Blattwerk-Marker und Ladefehler-Key.
+
+``fehler`` schreibt der Kursplaner beim Laden selbst (`unit_status.UNIT_ERROR_KEY`);
+er ist kein Schemaverstoß, sondern ein Hinweis auf eine reparaturbedürftige Datei.
+"""
 
 
 def lesson_files_under(root: Path) -> list[Path]:

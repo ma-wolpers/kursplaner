@@ -208,6 +208,11 @@ Dateiname für neue Stunde: ein **6-stelliger Zufallscode** aus `[a-z0-9]` (z. B
 
 Pflichtfelder im Stunden-YAML: `Stundentyp` mit einem der Werte `Unterricht`, `LZK`, `Ausfall`, `Hospitation` und `Dauer`. Das `Stundenthema` ist optional und darf leer bleiben – es wird nie durch einen Platzhalter oder den Dateinamen ersetzt.
 
+Zwei weitere Felder darf jeder Stundentyp tragen:
+
+- `warnung`: Liste von Warnungen zur Einheit. Steht nur in der Datei, wenn sie nicht leer ist.
+- `fehler`: aktuelle Beschreibung, warum die Datei nicht geladen werden kann. Der Kursplaner schreibt und entfernt dieses Feld beim Laden selbst; von Hand pflegen ist nicht nötig.
+
 ### Governance fuer Schema/Naming
 
 Verbindliche Dokumentation und Aenderungs-Checkliste:

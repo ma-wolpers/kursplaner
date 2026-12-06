@@ -9,6 +9,7 @@ from kursplaner.core.domain.oberthema_values import (
     UnsupportedOberthemaValue,
     distinct_raw_entries,
 )
+from kursplaner.core.domain.unit_status import UNIT_WARNING_KEY
 from kursplaner.core.domain.unterrichtsbesuch_policy import UB_LESSON_KEY, ub_link_stem
 
 OBSERVATION_FOCUS_KEY = "Beobachtungsschwerpunkte"
@@ -46,7 +47,17 @@ LIST_FIELDS = {
     "Sonderziele",
     "Material",
     "Vertretungsmaterial",
+    UNIT_WARNING_KEY,
 }
+
+_COMMON_OPTIONAL_KEYS: tuple[str, ...] = (UNIT_WARNING_KEY,)
+"""Felder, die jeder Stundentyp tragen darf, aber nur geschrieben werden, wenn sie nicht leer sind.
+
+`canonicalize_lesson_yaml` lässt sie bei leerem Wert weg, sodass nicht jede
+gespeicherte Datei ein leeres ``warnung:`` bekommt. Der Ladefehler-Key
+``fehler`` gehört bewusst **nicht** dazu: Er wird nur vom Laden gepflegt
+(`frontmatter_entry`) und fällt beim regulären Speichern weg.
+"""
 
 _TYPE_ALIASES: dict[str, LessonType] = {
     "u": "Unterricht",
@@ -60,7 +71,7 @@ _TYPE_ALIASES: dict[str, LessonType] = {
     "hospitation": "Hospitation",
 }
 
-_ALLOWED_BY_TYPE: dict[LessonType, tuple[str, ...]] = {
+_TYPE_SPECIFIC_KEYS: dict[LessonType, tuple[str, ...]] = {
     "Unterricht": (
         "Stundentyp",
         "Dauer",
@@ -91,6 +102,11 @@ _ALLOWED_BY_TYPE: dict[LessonType, tuple[str, ...]] = {
         OBSERVATION_FOCUS_KEY,
     ),
 }
+
+_ALLOWED_BY_TYPE: dict[LessonType, tuple[str, ...]] = {
+    stundentyp: keys + _COMMON_OPTIONAL_KEYS for stundentyp, keys in _TYPE_SPECIFIC_KEYS.items()
+}
+"""Erlaubte Felder je Typ: typspezifische plus gemeinsame optionale Felder (abgeleitet)."""
 
 
 ALL_LESSON_YAML_KEYS: frozenset[str] = frozenset(key for keys in _ALLOWED_BY_TYPE.values() for key in keys)
@@ -276,7 +292,9 @@ def canonicalize_lesson_yaml(
 
     Listenfelder (`LIST_FIELDS`) werden dabei gegen die Listen-Invariante
     geprüft (`_normalize_list`); ein ungültiger Eintrag macht die Stunde
-    nicht ladbar (`ListFieldViolationError`).
+    nicht ladbar (`ListFieldViolationError`). Gemeinsame optionale Felder
+    (`_COMMON_OPTIONAL_KEYS`, z. B. ``warnung``) bleiben nur mit Inhalt
+    erhalten; alle nicht erlaubten Keys – auch ``fehler`` – fallen weg.
 
     Args:
         data: Rohes Frontmatter-Dict (oder ``None``).
@@ -306,7 +324,9 @@ def canonicalize_lesson_yaml(
             normalized[key] = _normalize_oberthema_structure(source[key], stundentyp)
             continue
         if key in LIST_FIELDS:
-            normalized[key] = _normalize_list(key, source[key], source_label=source_label)
+            entries = _normalize_list(key, source[key], source_label=source_label)
+            if entries or key not in _COMMON_OPTIONAL_KEYS:
+                normalized[key] = entries
             continue
         if key == "Dauer":
             text = _normalize_scalar(source[key])

@@ -7,6 +7,12 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Fehler/Warnungen je Einheit, Schritt 1: Schema und Statusmodell (2026-12-06, Wunsch der Nutzerin: fehlerhafte Pläne trotzdem anzeigen, Warnungen per Aktion).
+  - Passungsprüfung: Das Schema verwarf jeden nicht gelisteten Key; ein typübergreifendes Feld gab es nicht. Deshalb `lesson_yaml_policy._TYPE_SPECIFIC_KEYS` + `_COMMON_OPTIONAL_KEYS` → `_ALLOWED_BY_TYPE` (abgeleitet). `warnung` ist Listenfeld (Listen-Invariante) und bleibt nur mit Inhalt erhalten.
+  - Neu `core/domain/unit_status.py`: `UNIT_ERROR_KEY`/`UNIT_WARNING_KEY`, `UnitStatus`/`UnitStatusLevel`, `derive_unit_status` (einzige Rangfolge Fehler vor Warnung), `single_line_error_text` (einzeilig, Dateiname statt Maschinenpfad).
+  - Neu `core/domain/frontmatter_entry.set_frontmatter_scalar`: ändert genau eine Key-Zeile (an ihrer Stelle), Rest byte-gleich; ohne Kopf neuer Kopf, unterminierter Kopf → `None`.
+  - `yaml_registry`: `FrontmatterMissingError`, `FrontmatterUnclosedError`, `RequiredKeysError` (mit `keys`) als `RuntimeError`-Unterklassen statt Meldungstext-Vergleich.
+  - `tools/ci/check_einheiten_schema.KNOWN_KEYS` + `UNIT_ERROR_KEY`. Tests: neu `test_unit_status.py`, `test_check_einheiten_schema.py`.
 - `kc_zuordnung`: Vault-Schema-Invariante 13 gelockert (2026-12-06, Nutzerentscheidung).
   - Regel: Mehrere Einträge je Kontext (Bundesland/Schulform/Niveau/Jahrgang) sind erlaubt, wenn die Zitate verschieden sind und Anforderung und Ebene gleich.
   - `kompetenzgraph_kc_zuordnung_mapping._duplicate_issue` ist die einzige Stelle der Regel. Sie verwirft nur noch ein doppeltes Zitat oder eine widersprüchliche Einordnung (der erste Eintrag gewinnt).

@@ -15,6 +15,11 @@ Ziel: Verhindern, dass nur ein Teil (z. B. nur README oder nur Code) geaendert w
 1. YAML-Feldmenge pro Typ:
 `kursplaner/core/domain/lesson_yaml_policy.py`
 
+1a. Typübergreifende Status-Felder `warnung` (Liste, nur mit Inhalt geschrieben) und
+`fehler` (Ladefehler, nur vom Laden gepflegt, beim regulären Speichern verworfen):
+`kursplaner/core/domain/unit_status.py` → `UNIT_WARNING_KEY`, `UNIT_ERROR_KEY`;
+Einzel-Key-Schreiber ohne Umbau der übrigen Datei: `kursplaner/core/domain/frontmatter_entry.py`
+
 2. Erforderliche YAML-Mindestvalidierung beim Parsen (Pflicht: `Stundentyp`, `Dauer`;
 `Stundenthema` ist optional und darf leer sein, es gibt keinen Platzhalter):
 `kursplaner/core/domain/yaml_registry.py` → `LESSON_SCHEMA`
@@ -89,4 +94,5 @@ Der Check bricht mit Exit-Code 1 ab, wenn eine Einheitendatei gegen Naming- oder
 Er fuehrt **keine eigenen Regeln**: Namensformat (`lesson_naming.is_random_lesson_stem`), Endungen,
 Pflichtfelder (`yaml_registry.LESSON_SCHEMA`) und erlaubte Felder (`lesson_yaml_policy`) werden
 importiert. Eine Schema-Aenderung im Code gilt damit automatisch auch fuer den Check.
+`fehler` gilt dort als bekanntes Feld (`unit_status.UNIT_ERROR_KEY`), weil der Kursplaner es selbst schreibt.
 

@@ -192,6 +192,36 @@ leer angelegt und erst später vom Nutzer befüllt (siehe
 """
 
 
+class FrontmatterMissingError(RuntimeError):
+    """Die Datei beginnt nicht mit einem YAML-Block (``---`` in der ersten Zeile fehlt).
+
+    Unterklasse von ``RuntimeError``, damit bestehende ``except RuntimeError``-
+    Aufrufer unverändert greifen; wer den Fall unterscheiden muss (z. B. die
+    Reparatur-Aktion einer Fehler-Einheit), prüft den Typ statt den Meldungstext.
+    """
+
+
+class FrontmatterUnclosedError(RuntimeError):
+    """Der YAML-Block ist geöffnet, aber nie mit ``---`` geschlossen.
+
+    In eine solche Datei wird bewusst nichts geschrieben (auch kein ``fehler``),
+    weil unklar ist, wo der Block enden sollte (`frontmatter_entry.set_frontmatter_scalar`).
+    """
+
+
+class RequiredKeysError(RuntimeError):
+    """Pflichtfelder fehlen oder sind leer.
+
+    Args:
+        message: Nutzerlesbare Meldung (Format unverändert gegenüber früher).
+        keys: Die betroffenen Pflichtfelder.
+    """
+
+    def __init__(self, message: str, keys: Sequence[str]) -> None:
+        super().__init__(message)
+        self.keys: tuple[str, ...] = tuple(keys)
+
+
 def _is_empty_value(value: object) -> bool:
     if value is None:
         return True
@@ -207,10 +237,16 @@ def parse_yaml_frontmatter(
 
     Invariante: Alle ``required_keys`` sind vorhanden; ``non_empty_keys`` sind nicht leer.
     Bei Verstoß wird ein ``RuntimeError`` mit Quellenhinweis ausgelöst.
+
+    Raises:
+        FrontmatterMissingError: Kein YAML-Block am Dateianfang.
+        FrontmatterUnclosedError: YAML-Block nicht geschlossen.
+        RequiredKeysError: Pflichtfelder fehlen oder sind leer.
+        RuntimeError: Ungültige Werte laut ``value_validators``.
     """
     lines = text.splitlines()
     if not lines or lines[0].strip() != "---":
-        raise RuntimeError(
+        raise FrontmatterMissingError(
             f"Fehlendes YAML-Frontmatter in {schema.label}: {source_label}\n"
             "Erwartet wird ein YAML-Block am Dateianfang (--- ... ---)."
         )
@@ -266,7 +302,7 @@ def parse_yaml_frontmatter(
     _finish_block()
 
     if not has_closing:
-        raise RuntimeError(f"YAML-Frontmatter nicht geschlossen in Datei: {source_label}")
+        raise FrontmatterUnclosedError(f"YAML-Frontmatter nicht geschlossen in Datei: {source_label}")
 
     missing = [yaml_key for yaml_key in schema.required_keys if yaml_key not in data]
     if missing:
@@ -275,14 +311,16 @@ def parse_yaml_frontmatter(
             if "Rhythmus" in missing
             else ""
         )
-        raise RuntimeError(
-            f"Fehlende YAML-Felder in {schema.label}: {source_label}\nFehlend: {', '.join(missing)}{hint}"
+        raise RequiredKeysError(
+            f"Fehlende YAML-Felder in {schema.label}: {source_label}\nFehlend: {', '.join(missing)}{hint}",
+            missing,
         )
 
     empty_required = [yaml_key for yaml_key in schema.non_empty_keys if _is_empty_value(data.get(yaml_key, ""))]
     if empty_required:
-        raise RuntimeError(
-            f"Leere YAML-Pflichtfelder in {schema.label}: {source_label}\nLeer: {', '.join(empty_required)}"
+        raise RequiredKeysError(
+            f"Leere YAML-Pflichtfelder in {schema.label}: {source_label}\nLeer: {', '.join(empty_required)}",
+            empty_required,
         )
 
     validators = schema.value_validators or {}

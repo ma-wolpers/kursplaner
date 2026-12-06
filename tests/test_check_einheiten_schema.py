@@ -44,5 +44,12 @@ def test_violations_are_reported(tmp_path):
     assert main([str(tmp_path)]) == 1
 
 
+def test_error_and_warning_keys_are_known(tmp_path):
+    """``fehler`` (vom Laden gepflegt) und ``warnung`` (Nutzerliste) sind keine Schemaverstöße."""
+    _unit(tmp_path, "ab12cd.md", _VALID.replace("Dauer: 2\n", 'Dauer: 2\nfehler: "x"\nwarnung:\n  - "Termin prüfen"\n'))
+
+    assert check_lesson_files(lesson_files_under(tmp_path)) == []
+
+
 def test_missing_root_skips(tmp_path):
     assert main([str(tmp_path / "fehlt")]) == 0
