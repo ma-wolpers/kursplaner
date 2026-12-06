@@ -321,10 +321,14 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         lesson_context_query=lesson_context_query,
     )
     plan_lesson_flow = PlanLessonFlow(plan_regular_lesson=plan_regular_lesson)
+    unit_warnings_usecase = UnitWarningsUseCase(lesson_repo=lesson_repo, lesson_edit=lesson_edit)
     convert_to_ausfall = ConvertToAusfallUseCase(
         plan_commands=plan_commands,
         lesson_repo=lesson_repo,
         plan_repo=plan_repo,
+        lesson_file_repo=lesson_file_repo,
+        ub_repo=ub_repo,
+        unit_warnings=unit_warnings_usecase,
     )
     convert_to_hospitation = ConvertToHospitationUseCase(
         plan_repo=plan_repo,
@@ -353,7 +357,6 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
     rebuild_lesson_index = RebuildLessonIndexUseCase(lesson_index_repo=lesson_index_repo)
     invalidate_lesson_index = InvalidateLessonIndexUseCase(lesson_index_repo=lesson_index_repo)
     repair_lesson_yaml_frontmatter_usecase = RepairLessonYamlFrontmatterUseCase(lesson_repo=lesson_repo)
-    unit_warnings_usecase = UnitWarningsUseCase(lesson_repo=lesson_repo, lesson_edit=lesson_edit)
     invalidate_repository_caches = InvalidateRepositoryCachesUseCase(
         plan_repo=plan_repo,
         subject_source_repo=subject_source_repo,

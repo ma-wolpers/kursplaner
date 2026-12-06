@@ -4,7 +4,7 @@ import logging
 import pathlib
 import re
 
-from kursplaner.adapters.gui.dialog_services import filedialog, messagebox, simpledialog
+from kursplaner.adapters.gui.dialog_services import ChoiceOption, choicedialog, filedialog, messagebox, simpledialog
 from kursplaner.adapters.gui.lesson_builder_dialog import ask_lesson_builder
 from kursplaner.adapters.gui.lzk_column_dialog import ask_lzk_column_dialog
 from kursplaner.adapters.gui.plan_partial_refresh import refresh_after_write
@@ -22,6 +22,9 @@ from kursplaner.core.domain.lesson_yaml_policy import lesson_list_entries
 from kursplaner.core.domain.plan_table import read_yaml_oberthema
 from kursplaner.core.domain.wiki_links import remove_wiki_links, strip_wiki_link
 from kursplaner.core.flows.lzk_lesson_flow import LzkLessonFlowWriteRequest
+from kursplaner.core.usecases.convert_to_ausfall_usecase import AusfallUnit
+from kursplaner.core.usecases.day_label_format import short_day_label
+from kursplaner.core.usecases.plan_commands_usecase import PINNED_UNITS_HINT
 
 
 class MainWindowLessonConversionController:
@@ -279,18 +282,9 @@ class MainWindowLessonConversionController:
         day = self.app.day_columns[selected_index]
         row_index = day.row_index
 
-        link = self.lesson_transfer.resolve_existing_link(self.app.current_table, row_index)
-        if isinstance(link, pathlib.Path) and link.exists():
-            confirm = messagebox.askyesno(
-                "In Ausfall umwandeln",
-                f"Soll die verlinkte Stunden-Datei für {day.datum} gelöscht werden?",
-                parent=self.app,
-            )
-            if confirm:
-                try:
-                    self.lesson_transfer.delete_lesson_file(link)
-                except Exception:
-                    pass
+        unit = self._ask_ausfall_unit(day)
+        if unit is None:
+            return
 
         initial_reason = ""
         if from_column_shortcut:
@@ -304,12 +298,51 @@ class MainWindowLessonConversionController:
         if reason is None:
             return
 
-        self._run_tracked_write(
-            label="Als Ausfall markieren",
-            action=lambda: self.convert_to_ausfall.execute(self.app.current_table, row_index, reason),
-            extra_before=[link] if isinstance(link, pathlib.Path) else None,
-        )
+        try:
+            self._run_tracked_write(
+                label="Als Ausfall markieren",
+                action=lambda: self.convert_to_ausfall.execute(self.app.current_table, row_index, reason, unit=unit),
+                extra_before=self.convert_to_ausfall.paths_before(self.app.current_table, row_index, unit),
+                extra_after_from_result=lambda result: list(result.written),
+            )
+        except Exception as exc:
+            messagebox.showerror("Als Ausfall markieren", str(exc), parent=self.app)
         self._refresh_after_write(selected_index=selected_index)
+
+    def _ask_ausfall_unit(self, day) -> AusfallUnit | None:
+        """Fragt, was beim Ausfall mit der Einheit des Termins geschieht (ohne Einheit: nichts zu fragen).
+
+        Returns:
+            Die Entscheidung oder ``None`` bei Abbruch.
+        """
+        table = self.app.current_table
+        if not self.convert_to_ausfall.has_unit(table, day.row_index):
+            return AusfallUnit.KEEP
+        count = self.convert_to_ausfall.shift_count(table, day.row_index)
+        pinned_note = (
+            " Diese Einheit ist terminfest und bekommt beim Verschieben eine Warnung."
+            if self.convert_to_ausfall.unit_is_pinned(table, day.row_index)
+            else ""
+        )
+        options = [
+            ChoiceOption(
+                AusfallUnit.SHIFT.value,
+                "Einheit verschieben",
+                f"{count} Einheit(en) rücken um einen Termin nach hinten; {PINNED_UNITS_HINT}.{pinned_note}",
+            ),
+            ChoiceOption(AusfallUnit.KEEP.value, "Im Ausfall behalten", "Die Einheit bleibt unverändert im Termin."),
+        ]
+        if day.is_valid_unterricht_file:
+            options.append(
+                ChoiceOption(AusfallUnit.DELETE.value, "Einheit löschen", "Die Einheitsdatei wird gelöscht.")
+            )
+        key = choicedialog.askchoice(
+            "In Ausfall umwandeln",
+            f"Der Termin {short_day_label(day.datum)} enthält eine Einheit. Was soll mit ihr geschehen?",
+            options,
+            parent=self.app,
+        )
+        return None if key is None else AusfallUnit(key)
 
     def convert_selected_to_unterricht(self, *, from_column_shortcut: bool = False):
         if self.app.current_table is None:

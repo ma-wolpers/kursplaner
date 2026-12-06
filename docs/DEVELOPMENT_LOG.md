@@ -7,6 +7,12 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Ausfall mit Verschieben, Altfunde 1/2 (2026-12-06, Schritt 8, ARCHITEKTUR_KERN §40).
+  - Passungsprüfung: Der Ausfall kannte nur „Datei löschen?“ (außerhalb des Tracked Write, Link blieb stehen) und wandelte eine behaltene Einheit in `Stundentyp: Ausfall` um (Datenverlust, Rücknahme wirkungslos, weil `DayColumn.is_cancel` auch den YAML-Typ prüft). Entscheidung als Parameter `AusfallUnit` am Use Case statt Dateioperation im Controller.
+  - `ConvertToAusfallUseCase` (wiring: +`lesson_file_repo`, `ub_repo`, `unit_warnings`): `has_unit`, `unit_is_pinned`, `shift_count`, `paths_before`, `execute(unit=)`; `shifted_warning_text`, `DATELESS_TARGET_TEXT`. Die Warnung schreibt `UnitWarningsUseCase.add`, die UB-Umdatierung `ub_redating`.
+  - GUI: `lesson_conversion_controller._ask_ausfall_unit` (`choicedialog`, „löschen“ nur mit Datei); Fehler als Meldung.
+  - Vertretungsmaterial: keine Code-Änderung nötig, `field_is_relevant_for_day` prüft den Schlüsselsatz der Datei; behaltene Unterrichtseinheiten haben das Feld nicht. GRENZE: Früher umgewandelte Schatten-Dateien bleiben `Stundentyp: Ausfall` (Rücknahme zeigt sie weiter als Ausfall).
+  - Tests: neu `test_convert_to_ausfall_usecase.py`.
 - UB-Umdatierung als gemeinsamer Helfer, Spaltentausch datiert UBs um (2026-12-06, Schritt 7, Altfund der Nutzerin bestätigt).
   - Passungsprüfung: Die Regel lebte nur in `RenameLinkedFileForRowUseCase._sync_ub_after_lesson_rename`; Spaltentausch und die kommende Ausfall-Verschiebung bräuchten Kopien. Daher `core/usecases/ub_redating.py` (`ub_files_of_unit`, `redate_ub_of_unit`); das Umbenennen ruft es nur noch auf.
   - `MoveSelectedColumnsUseCase` (wiring: +`lesson_repo`, `ub_repo`): `ub_paths_before` (Undo-Vorher), `execute` datiert beide Zeilen um und meldet `MoveColumnsResult.ub_paths`; `column_reorder_controller` reicht beides an den Tracked Write.
