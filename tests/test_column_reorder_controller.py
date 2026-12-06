@@ -64,6 +64,9 @@ class _MoveSelectedColumnsSpy:
         self.calls.append((row_a, row_b))
         return None
 
+    def ub_paths_before(self, _table, _row_a: int, _row_b: int):
+        return ()
+
 
 class _ActionControllerSpy:
     def __init__(self):

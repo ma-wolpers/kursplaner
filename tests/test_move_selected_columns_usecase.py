@@ -38,10 +38,19 @@ def _build_table() -> PlanTableData:
     )
 
 
+class _NoUnitsLessonRepo:
+    """Kein Plan-Link zeigt auf eine Datei: nichts umzudatieren."""
+
+    def resolve_row_link_path(self, _table, _row):
+        return None
+
+
 def _build_usecase(plan_repo: _PlanRepoSpy, commands: _PlanCommandsSpy) -> MoveSelectedColumnsUseCase:
     return MoveSelectedColumnsUseCase(
         plan_repo=cast(Any, plan_repo),
         plan_commands=cast(Any, commands),
+        lesson_repo=cast(Any, _NoUnitsLessonRepo()),
+        ub_repo=cast(Any, None),
     )
 
 
@@ -89,3 +98,53 @@ def test_execute_rejects_invalid_row_index():
     assert result.error_message
     assert commands.swap_calls == []
     assert plan_repo.save_calls == 0
+
+
+def test_swap_redates_the_ub_file_and_reports_paths_for_undo(tmp_path):
+    from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
+    from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
+    from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
+    from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+
+    workspace_root = tmp_path / "7thCloud"
+    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Kurs"
+    units = plan_dir / "Einheiten"
+    units.mkdir(parents=True)
+    (units / "aa11aa.md").write_text(
+        '---\nStundentyp: Unterricht\nDauer: 2\nUnterrichtsbesuch: "[[ub 26-11-03]]"\n---\n', encoding="utf-8"
+    )
+    (units / "bb22bb.md").write_text("---\nStundentyp: Unterricht\nDauer: 2\n---\n", encoding="utf-8")
+    ub_repo = FileSystemUbRepository()
+    ub_path = ub_repo.unique_ub_markdown_path(workspace_root, "ub 26-11-03")
+    ub_repo.save_ub_markdown(
+        ub_path,
+        {"Bereich": ["Mathematik"], "Langentwurf": False, "Beobachtungsschwerpunkt": "", "Einheit": "[[aa11aa]]"},
+        new_ub_body(""),
+    )
+    table = PlanTableData(
+        markdown_path=plan_dir / "Kurs.md",
+        headers=["Datum", "Inhalt", "Thema/Ausfall"],
+        rows=[["03-11-26", "[[aa11aa]]", ""], ["05-11-26", "[[bb22bb]]", ""]],
+        start_line=0,
+        end_line=0,
+        source_lines=[],
+        had_trailing_newline=True,
+        metadata={},
+    )
+    lesson_repo = FileSystemLessonRepository()
+    usecase = MoveSelectedColumnsUseCase(
+        plan_repo=cast(Any, _PlanRepoSpy()),
+        plan_commands=PlanCommandsUseCase(lesson_repo),
+        lesson_repo=lesson_repo,
+        ub_repo=ub_repo,
+    )
+
+    before = usecase.ub_paths_before(table, 0, 1)
+    result = usecase.execute(table, 0, 1)
+
+    new_ub = ub_path.with_name("ub 26-11-05.md")
+    assert before == (ub_path, ub_repo.ub_overview_path(workspace_root), units / "aa11aa.md")
+    assert result.ub_paths == (new_ub,)
+    assert new_ub.is_file() and not ub_path.exists()
+    assert "[[ub 26-11-05]]" in (units / "aa11aa.md").read_text(encoding="utf-8")
+    assert ub_repo.load_ub_markdown(new_ub)[0]["Einheit"] == "[[aa11aa]]"

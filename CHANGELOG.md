@@ -107,6 +107,7 @@ The format is based on Keep a Changelog.
 - **Schlanke Scrollbars:** Alle Scrollbars sind jetzt die schlanke native Scrollbar statt der mit Pfeilknöpfen; unter Windows werden sie im dunklen Theme dunkel. Das Mausrad über der Scrollbar eines scrollbaren Bereichs (z. B. im Einstellungsdialog) scrollt jetzt genau dreimal so weit wie über dem Inhalt (bisher unbeabsichtigt fünfmal).
 
 ### Fixed
+- **Einheiten tauschen (Strg+←/→) datiert Unterrichtsbesuche jetzt wirklich um.** Der Dialog versprach das schon, die UB-Datei behielt aber ihr altes Datum (`ub yy-mm-dd`). Jetzt heißt sie nach dem neuen Termin, beide Verweise und die UB-Übersicht werden angepasst; Strg+Z macht alles rückgängig.
 - **Zeilenfilter: keine bearbeitbaren Felder mehr, die eine Stunde gar nicht hat.** Hast du im Zeilenfilter z. B. „Beobachtungsschwerpunkte“ auch für Unterricht angehakt, ließ sich das Feld bei Unterrichtsstunden ausfüllen – der Eintrag verschwand aber beim nächsten Laden wieder. Jetzt bestimmt der Filter nur, in welchen Ansichten eine Zeile erscheint; Zellen gibt es nur bei Stunden, die das Feld haben (eine als Ausfall markierte Unterrichtsstunde behält z. B. ihr Stundenziel). Der Ausfallgrund erscheint entsprechend nur bei Ausfällen.
 - **LZK-Ansicht: Zeile heißt wieder „Welche LZK“.** Dort stand bisher „Welches Stundenthema“.
 - **UB-Ansicht zeigt den Kurs wieder.** War beim Öffnen der UB-Ansicht ein Kurs geöffnet, blieb die Kursspalte im UB-Plan leer („—“), und die Jahrgangs-Ziele zählten keine Besuche. Jetzt wird immer der ganze Unterrichtsordner ausgewertet.

@@ -5,16 +5,9 @@ from pathlib import Path
 
 from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.plan_table import PlanTableData, sanitize_hour_title
-from kursplaner.core.domain.unterrichtsbesuch_policy import (
-    UB_LESSON_KEY,
-    UB_YAML_KEY_EINHEIT,
-    build_ub_stem,
-    ub_link_stem,
-)
-from kursplaner.core.domain.wiki_links import build_wiki_link
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
-from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
+from kursplaner.core.usecases.ub_redating import redate_ub_of_unit
 
 
 @dataclass(frozen=True)
@@ -58,45 +51,16 @@ class RenameLinkedFileForRowUseCase:
         return infer_workspace_root_from_path(table.markdown_path)
 
     def _sync_ub_after_lesson_rename(self, *, table: PlanTableData, row_index: int, lesson_path: Path) -> None:
+        """Gleicht UB-Datei und Verweise nach dem Umbenennen an (`ub_redating.redate_ub_of_unit`)."""
         if self.lesson_repo is None or self.ub_repo is None:
             return
-        try:
-            lesson = self.lesson_repo.load_lesson_yaml(lesson_path)
-        except Exception:
-            return
-        data = lesson.data if isinstance(lesson.data, dict) else {}
-        ub_stem = ub_link_stem(data)
-        if not ub_stem:
-            return
-
-        workspace_root = self._workspace_root_from_table(table)
-        ub_root = self.ub_repo.ensure_ub_root(workspace_root)
-        ub_path = ub_root / f"{ub_stem}.md"
-        if not ub_path.exists() or not ub_path.is_file():
-            return
-
-        try:
-            ub_yaml, ub_body = self.ub_repo.load_ub_markdown(ub_path)
-        except Exception:
-            return
-
-        date_text = self._row_date_text(table, row_index)
-        desired_ub_stem = build_ub_stem(date_text)
-        desired_ub_path = ub_root / f"{desired_ub_stem}.md"
-        if desired_ub_path.exists() and desired_ub_path.resolve() != ub_path.resolve():
-            desired_ub_path = self.ub_repo.unique_ub_markdown_path(workspace_root, desired_ub_stem)
-
-        final_ub_path = ub_path
-        if desired_ub_path.resolve() != ub_path.resolve():
-            final_ub_path = self.ub_repo.rename_ub_markdown(ub_path, desired_ub_path)
-
-        ub_yaml[UB_YAML_KEY_EINHEIT] = build_wiki_link(lesson_path.stem)
-        self.ub_repo.save_ub_markdown(final_ub_path, ub_yaml, ub_body)  # nur der Einheit-Link ändert sich
-
-        data[UB_LESSON_KEY] = build_wiki_link(final_ub_path.stem)
-        lesson.data = data
-        self.lesson_repo.save_lesson_yaml(lesson)
-        self.ub_repo.save_ub_overview(workspace_root, build_ub_overview_markdown(self.ub_repo, workspace_root))
+        redate_ub_of_unit(
+            lesson_repo=self.lesson_repo,
+            ub_repo=self.ub_repo,
+            workspace_root=self._workspace_root_from_table(table),
+            lesson_path=lesson_path,
+            date_text=self._row_date_text(table, row_index),
+        )
 
     def execute(
         self,

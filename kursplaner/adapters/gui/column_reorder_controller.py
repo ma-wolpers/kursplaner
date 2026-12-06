@@ -72,8 +72,9 @@ class MainWindowColumnReorderController:
         """Tauscht die ausgewählte Einheit mit der nächsten stattfindenden in *direction*.
 
         Danach werden nur die zwei getauschten Planzeilen neu eingelesen: der Tausch
-        ändert ausschließlich deren Zelle `Inhalt` und schreibt keine Einheitsdatei
-        (`MoveSelectedColumnsUseCase.execute`). Das Grid patcht der Diff-Refresh.
+        ändert deren Nutzlast und – bei Unterrichtsbesuchen – UB-Datei und
+        UB-Verweis der Einheit (`MoveSelectedColumnsUseCase.execute`, Undo über
+        `ub_paths_before`/`ub_paths`). Das Grid patcht der Diff-Refresh.
         """
         if self.app.current_table is None:
             return
@@ -100,6 +101,10 @@ class MainWindowColumnReorderController:
                 move_plan.row_a,
                 move_plan.row_b,
             ),
+            extra_before=list(
+                self._move_selected_columns_uc.ub_paths_before(self.app.current_table, move_plan.row_a, move_plan.row_b)
+            ),
+            extra_after_from_result=lambda item: list(getattr(item, "ub_paths", ())),
         )
         if hasattr(result, "proceed") and not bool(getattr(result, "proceed", True)):
             messagebox.showerror(

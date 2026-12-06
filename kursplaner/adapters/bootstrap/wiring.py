@@ -392,6 +392,8 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
     move_selected_columns = MoveSelectedColumnsUseCase(
         plan_repo=plan_repo,
         plan_commands=plan_commands,
+        lesson_repo=lesson_repo,
+        ub_repo=ub_repo,
     )
     action_button_state_usecase = ActionButtonStateUseCase(
         move_selected_columns=move_selected_columns,

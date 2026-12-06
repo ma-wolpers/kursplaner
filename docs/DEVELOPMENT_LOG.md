@@ -7,6 +7,11 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- UB-Umdatierung als gemeinsamer Helfer, Spaltentausch datiert UBs um (2026-12-06, Schritt 7, Altfund der Nutzerin bestätigt).
+  - Passungsprüfung: Die Regel lebte nur in `RenameLinkedFileForRowUseCase._sync_ub_after_lesson_rename`; Spaltentausch und die kommende Ausfall-Verschiebung bräuchten Kopien. Daher `core/usecases/ub_redating.py` (`ub_files_of_unit`, `redate_ub_of_unit`); das Umbenennen ruft es nur noch auf.
+  - `MoveSelectedColumnsUseCase` (wiring: +`lesson_repo`, `ub_repo`): `ub_paths_before` (Undo-Vorher), `execute` datiert beide Zeilen um und meldet `MoveColumnsResult.ub_paths`; `column_reorder_controller` reicht beides an den Tracked Write.
+  - Datumslose Zeile: kein Umbenennen (`parse_plan_row_date`), Verweise werden trotzdem angeglichen.
+  - Tests: `test_move_selected_columns_usecase.py` (UB umdatiert, Undo-Pfade), Spy in `test_column_reorder_controller.py`.
 - Löschen/Ausfall-Rücknahme mit Nachrücken (2026-12-06, Schritt 6, ARCHITEKTUR_KERN §40).
   - Passungsprüfung: passt; beide Use Cases bekommen `pull_following` und `pull_preview` über `PlanCommandsUseCase.plan_pull`/`pull_following_lessons`. Die Rücknahme rechnet die Vorschau auf einer Kopie (`dataclasses.replace`), weil der Termin erst ohne Marker frei ist; trägt die Zeile noch eine Einheit, rückt nichts nach.
   - GUI: `action_controller._ask_pull_following` als einzige Formulierung (Ja/Nein/Abbrechen, `PINNED_UNITS_HINT`), ohne nachrückbare Einheit keine Frage. Ein Tracked Write je Aktion (Plan-Datei genügt: Links wandern, Dateien nicht).
