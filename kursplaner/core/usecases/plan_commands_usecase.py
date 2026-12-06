@@ -14,7 +14,7 @@ from kursplaner.core.domain.plan_row_payload import (
 )
 from kursplaner.core.domain.plan_row_placement import strip_empty_dateless_rows
 from kursplaner.core.domain.plan_table import COLUMN_INHALT, COLUMN_THEMA_AUSFALL, PlanTableData
-from kursplaner.core.domain.wiki_links import build_dataview_lesson_link, first_wiki_link
+from kursplaner.core.domain.wiki_links import build_dataview_lesson_link, first_wiki_link, has_wiki_link_syntax
 from kursplaner.core.ports.repositories import LessonRepository
 
 SHIFT_FROM_CANCEL_ERROR = "Ab einem Ausfall-Termin kann nicht verschoben werden."
@@ -116,12 +116,16 @@ class PlanCommandsUseCase:
     def is_pinned_row(self, table: PlanTableData, row_index: int) -> bool:
         """``True``, wenn die verlinkte Einheit terminfest ist (`is_pinned_lesson`: LZK, Ausfall, UB).
 
-        Eine nicht ladbare Datei gilt als fest: Ihre Art ist unbekannt, und eine
-        LZK oder ein UB darf nie still mitrücken. Zeilen ohne Datei sind beweglich.
+        Fehler-Einheiten gelten als fest – eine nicht ladbare Datei ebenso wie ein
+        Link ohne Datei (`DayColumn.status` zeigt beide als Fehler): Ihre Art ist
+        unbekannt, und eine LZK oder ein UB darf nie still mitrücken. Zeilen ohne
+        Link (leer oder nur geplantes Thema) sind beweglich.
         """
         link = self.lesson_repo.resolve_row_link_path(table, row_index)
         if not isinstance(link, Path) or not link.is_file():
-            return False
+            idx_inhalt = table.column_index_optional(COLUMN_INHALT)
+            row = table.rows[row_index]
+            return idx_inhalt is not None and idx_inhalt < len(row) and has_wiki_link_syntax(row[idx_inhalt])
         lesson = self.lesson_repo.load_lesson_outcome(link).lesson
         return lesson is None or is_pinned_lesson(lesson.data)
 

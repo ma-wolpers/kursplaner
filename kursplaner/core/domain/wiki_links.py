@@ -111,6 +111,17 @@ def _label(parts: WikiLinkParts) -> str:
     return parts[1] or parts[0]
 
 
+def has_wiki_link_syntax(text: str) -> bool:
+    """``True``, wenn *text* eine Wiki-Link-Syntax enthält (``[[`` und ``]]``) – einzige Regel.
+
+    Unterscheidet eine Plan-Zelle, die auf eine Einheit verweisen will, von
+    freiem Text; ob das Ziel existiert, prüft der Aufrufer
+    (`DayColumn.is_unresolved_link`, `PlanCommandsUseCase.is_pinned_row`).
+    """
+    stripped = str(text or "").strip()
+    return "[[" in stripped and "]]" in stripped
+
+
 def first_wiki_link(text: str) -> WikiLinkParts | None:
     """Ziel und Alias des ersten ``[[…]]`` in *text* (Ziel wie geschrieben, inkl. Pfad); sonst ``None``."""
     match = _LINK_RE.search(str(text or ""))

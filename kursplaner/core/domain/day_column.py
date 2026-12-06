@@ -56,6 +56,7 @@ from kursplaner.core.domain.unit_status import (
     derive_unit_status,
 )
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
+from kursplaner.core.domain.wiki_links import has_wiki_link_syntax
 
 
 @dataclass(frozen=True)
@@ -218,8 +219,7 @@ class DayColumn:
         return self.lesson_type().lower()
 
     def _has_link_ref(self) -> bool:
-        stripped = self.inhalt.strip()
-        return "[[" in stripped and "]]" in stripped
+        return has_wiki_link_syntax(self.inhalt)
 
     def is_link_header(self) -> bool:
         """``True``, wenn `inhalt` eine Wiki-Link-Syntax enthält."""

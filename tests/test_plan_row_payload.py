@@ -22,15 +22,32 @@ def _pairs(table: PlanTableData) -> list[tuple[str, str]]:
     return [(row[1], row[2]) for row in table.rows]
 
 
-class _NoLinks:
-    """Lesson-Repo ohne Dateien: keine Zeile ist eine LZK."""
+_PLAIN_FILE = Path(__file__)
+"""Existierende Datei, auf die jeder gewöhnliche Link im Fake zeigt."""
+
+
+class _NoFiles:
+    """Lesson-Repo ohne Dateien: jeder Link zeigt ins Leere."""
 
     def resolve_row_link_path(self, _table, _row):
         return None
 
 
+class _NoLinks:
+    """Lesson-Repo, in dem jeder Link auf eine gewöhnliche (bewegliche) Unterrichtsdatei zeigt."""
+
+    def resolve_row_link_path(self, table, row):
+        return _PLAIN_FILE if "[[" in table.rows[row][1] else None
+
+    def load_lesson_outcome(self, path):
+        return LessonLoadOutcome(lesson=LessonYamlData(path, {"Stundentyp": "Unterricht"}))
+
+
 class _UnitsAt(_NoLinks):
-    """Lesson-Repo mit Dateien für die Zeilen in *data_by_row*; ``None`` = nicht ladbare Datei."""
+    """Lesson-Repo mit eigenen Dateien für die Zeilen in *data_by_row*; ``None`` = nicht ladbare Datei.
+
+    Andere Zeilen mit Link verhalten sich wie in `_NoLinks`.
+    """
 
     def __init__(self, tmp_path: Path, data_by_row: dict[int, dict | None]) -> None:
         self._files = {row: tmp_path / f"unit{row}.md" for row in data_by_row}
@@ -38,10 +55,12 @@ class _UnitsAt(_NoLinks):
         for path in self._files.values():
             path.write_text("x", encoding="utf-8")
 
-    def resolve_row_link_path(self, _table, row):
-        return self._files.get(row)
+    def resolve_row_link_path(self, table, row):
+        return self._files.get(row) or super().resolve_row_link_path(table, row)
 
     def load_lesson_outcome(self, path):
+        if path not in self._data:
+            return super().load_lesson_outcome(path)
         data = self._data[path]
         if data is None:
             return LessonLoadOutcome(lesson=None, error=RuntimeError("kaputt"))
@@ -119,6 +138,13 @@ def test_ub_and_unloadable_units_are_pinned_hospitations_are_not(tmp_path):
     )
 
     assert [commands.is_pinned_row(table, row) for row in range(4)] == [True, True, False, True]
+
+
+def test_a_link_without_file_is_pinned_a_planned_topic_is_not():
+    table = _table(("[[fehlt]]", ""), ("", "[[g B]]"), ("", ""))
+    commands = PlanCommandsUseCase(_NoFiles())
+
+    assert [commands.is_pinned_row(table, row) for row in range(3)] == [True, False, False]
 
 
 def test_pull_moves_following_units_forward_up_to_the_next_gap(tmp_path):

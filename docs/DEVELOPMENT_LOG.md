@@ -7,6 +7,9 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Link ohne Datei ist terminfest (2026-12-06, Fund aus dem sichtbaren E2E-Lauf: `[[fehlt00]]` rückte bei der Ausfall-Rücknahme nach, obwohl `DayColumn.status` ihn als Fehler zeigt und Fehler-Einheiten fest sein sollen).
+  - `wiki_links.has_wiki_link_syntax` als einzige Regel „Zelle verweist auf eine Einheit“ (vorher privat in `DayColumn._has_link_ref`); `PlanCommandsUseCase.is_pinned_row` nutzt sie für Zeilen ohne auflösbare Datei.
+  - Tests: `test_plan_row_payload.py` (Fake `_NoLinks` zeigt jetzt auf eine gewöhnliche Datei, neu `_NoFiles` und Test für Link ohne Datei).
 - [intern] Auswahldialog nur noch über `dialog_services.choicedialog` (2026-12-06, Freigabe der Nutzerin): Kompetenznetz-Importleiste, Sequenzleiter-Controller und -Host erzeugten je eine eigene `ChoiceDialogService()`. Tests patchen jetzt die gemeinsame Instanz (`test_kompetenzgraph_import_bar.py`, `test_sequence_ladder_host.py`).
 - Ausfall mit Verschieben, Altfunde 1/2 (2026-12-06, Schritt 8, ARCHITEKTUR_KERN §40).
   - Passungsprüfung: Der Ausfall kannte nur „Datei löschen?“ (außerhalb des Tracked Write, Link blieb stehen) und wandelte eine behaltene Einheit in `Stundentyp: Ausfall` um (Datenverlust, Rücknahme wirkungslos, weil `DayColumn.is_cancel` auch den YAML-Typ prüft). Entscheidung als Parameter `AusfallUnit` am Use Case statt Dateioperation im Controller.
