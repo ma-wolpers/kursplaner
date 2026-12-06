@@ -72,6 +72,7 @@ def test_menu_labels_take_keys_from_bindings():
         "Schatteneinheiten anzeigen…",
         "Kontextaktion: UB markieren / Ausfall zurücknehmen (Strg+B)",
         "Als Hospitation markieren (Strg+O)",
+        "YAML-Kopf reparieren",
         "Stundenplanänderung…",
     ]
     assert _labels(menus._menu_items_view()) == [

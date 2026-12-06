@@ -102,6 +102,7 @@ from kursplaner.core.usecases.subject_sources_usecase import SubjectSourcesUseCa
 from kursplaner.core.usecases.sync_sequence_export_table_usecase import SyncSequenceExportTableUseCase
 from kursplaner.core.usecases.sync_topic_sequence_plans_usecase import SyncTopicSequencePlansUseCase
 from kursplaner.core.usecases.sync_ub_development_focus_usecase import SyncUbDevelopmentFocusUseCase
+from kursplaner.core.usecases.sync_unit_errors_usecase import SyncUnitErrorsUseCase
 from kursplaner.core.usecases.timetable_change_usecase import TimetableChangeUseCase
 from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
 from kursplaner.core.usecases.unit_preview_usecase import LoadUnitPreviewUseCase
@@ -233,6 +234,7 @@ class GuiDependencies:
     cleanup_lzk_expected_horizon_links_usecase: CleanupLzkExpectedHorizonLinksUseCase
     migrate_oberthema_list_usecase: MigrateOberthemaListUseCase
     reconcile_plan_topic_links_usecase: ReconcilePlanTopicLinksUseCase
+    sync_unit_errors_usecase: SyncUnitErrorsUseCase
     expected_horizon_topic_query_usecase: ExpectedHorizonTopicQueryUseCase
     lesson_index_repo: LessonIndexRepository
     daily_course_log_usecase: DailyCourseLogUseCase
@@ -527,6 +529,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
     cleanup_lzk_expected_horizon_links_usecase = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=lesson_repo)
     migrate_oberthema_list_usecase = MigrateOberthemaListUseCase(lesson_repo=lesson_repo)
     reconcile_plan_topic_links_usecase = ReconcilePlanTopicLinksUseCase(plan_repo=plan_repo)
+    sync_unit_errors_usecase = SyncUnitErrorsUseCase(lesson_repo=lesson_repo)
     daily_course_log_usecase = DailyCourseLogUseCase(
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
@@ -636,6 +639,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         cleanup_lzk_expected_horizon_links_usecase=cleanup_lzk_expected_horizon_links_usecase,
         migrate_oberthema_list_usecase=migrate_oberthema_list_usecase,
         reconcile_plan_topic_links_usecase=reconcile_plan_topic_links_usecase,
+        sync_unit_errors_usecase=sync_unit_errors_usecase,
         expected_horizon_topic_query_usecase=expected_horizon_topic_query_usecase,
         lesson_index_repo=lesson_index_repo,
         daily_course_log_usecase=daily_course_log_usecase,

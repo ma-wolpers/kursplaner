@@ -132,6 +132,9 @@ class MainWindowUiIntentController:
         if intent == UiIntent.TOOLBAR_RENAME:
             self.app.action_controller.rename_selected_lesson()
             return None
+        if intent == UiIntent.UNIT_REPAIR_YAML:
+            self.app.unit_status_controller.repair_selected_unit_yaml()
+            return None
         if intent == UiIntent.TOOLBAR_RESUME:
             self.app.action_controller.restore_selected_from_cancel_action()
             return None

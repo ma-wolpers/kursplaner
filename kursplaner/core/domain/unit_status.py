@@ -85,6 +85,22 @@ UNIT_OK = UnitStatus()
 """Zustand einer unauffälligen Einheit."""
 
 
+@dataclass(frozen=True)
+class UnitLoadIssue:
+    """Ladefehler einer verlinkten Einheit, wie ihn eine Plan-Spalte trägt.
+
+    Args:
+        message: Einzeilige Meldung (`single_line_error_text`), dieselbe wie in ``fehler``.
+        raw_text: Dateitext für die Rohtext-Anzeige statt der Detailzellen.
+        repairable: ``True``, wenn „YAML-Kopf reparieren“ den Fehler beheben
+            kann (Kopf fehlt oder Pflichtfelder fehlen/sind leer).
+    """
+
+    message: str
+    raw_text: str = ""
+    repairable: bool = False
+
+
 def derive_unit_status(*, error: str, warnings: Sequence[str]) -> UnitStatus:
     """Leitet den Zustand ab – die **einzige** Rangfolge (Fehler vor Warnung).
 

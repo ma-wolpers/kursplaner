@@ -1,19 +1,42 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from pathlib import Path
 
+from bw_libs.app_paths import atomic_write_text
+from kursplaner.core.domain.frontmatter_entry import set_frontmatter_scalar
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
+from kursplaner.core.domain.unit_status import UNIT_ERROR_KEY
+from kursplaner.core.ports.repositories import LessonLoadOutcome
 from kursplaner.infrastructure.repositories.file_signature import file_signature
 from kursplaner.infrastructure.repositories.markdown_section_files import read_body_section, write_body_section
 from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     create_linked_lesson_file,
     get_row_link_path,
-    load_linked_lesson_yaml,
+    load_linked_lesson,
+    load_partial_lesson_frontmatter,
     load_raw_linked_lesson_frontmatter,
     new_lesson_path,
     save_linked_lesson_yaml,
 )
+
+_LOGGER = logging.getLogger(__name__)
+
+LOAD_ERRORS: tuple[type[Exception], ...] = (OSError, RuntimeError, TypeError, ValueError)
+"""Ausnahmen, die eine Einheit „nicht ladbar“ machen (``UnicodeDecodeError`` ist ein ``ValueError``).
+
+Einzige Liste dieser Regel: `load_lesson_outcome` und damit der Plan, der
+Batch-Lader und die Kursübersicht entscheiden darüber gleich.
+"""
+
+
+def _read_text_or_empty(path: Path) -> str:
+    """Dateitext für die Rohtext-Anzeige; leer, wenn auch das Lesen scheitert."""
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return ""
 
 
 class FileSystemLessonRepository:
@@ -35,7 +58,7 @@ class FileSystemLessonRepository:
 
     def __init__(self) -> None:
         """Initialisiert das Repository mit einem leeren Lesson-YAML-Cache."""
-        self._lesson_yaml_cache: dict[Path, tuple[tuple[int, int], LessonYamlData]] = {}
+        self._lesson_yaml_cache: dict[Path, tuple[tuple[int, int], LessonYamlData, bool]] = {}
 
     def resolve_row_link_path(self, table: PlanTableData, row_index: int) -> Path | None:
         """Liest den verlinkten Stunden-Dateipfad für eine Planzeile."""
@@ -53,25 +76,69 @@ class FileSystemLessonRepository:
         Sync-Tool — die Signatur weicht dann beim nächsten Aufruf ab, ganz
         ohne dass die App das selbst mitbekommen haben muss).
         """
+        return self._load_cached(path)[0]
+
+    def _load_cached(self, path: Path) -> tuple[LessonYamlData, bool]:
+        """Gemeinsamer Cache-Weg von `load_lesson_yaml` und `load_lesson_outcome`.
+
+        Returns:
+            Daten und ``True`` bei veraltetem ``fehler``-Key (`load_linked_lesson`).
+        """
         resolved = path.resolve()
         try:
             signature = file_signature(resolved)
         except OSError:
             self._lesson_yaml_cache.pop(resolved, None)
-            return load_linked_lesson_yaml(path)
+            return load_linked_lesson(path)
 
         cached = self._lesson_yaml_cache.get(resolved)
         if cached is not None and cached[0] == signature:
-            return cached[1]
+            return cached[1], cached[2]
 
-        lesson = load_linked_lesson_yaml(path)
-        self._lesson_yaml_cache[resolved] = (signature, lesson)
-        return lesson
+        lesson, stale_error_key = load_linked_lesson(path)
+        self._lesson_yaml_cache[resolved] = (signature, lesson, stale_error_key)
+        return lesson, stale_error_key
+
+    def load_lesson_outcome(self, path: Path) -> LessonLoadOutcome:
+        """Lädt tolerant: Fehler aus `LOAD_ERRORS` kommen als Ergebnis samt Rohtext zurück."""
+        try:
+            lesson, stale_error_key = self._load_cached(path)
+        except LOAD_ERRORS as exc:
+            return LessonLoadOutcome(lesson=None, error=exc, raw_text=_read_text_or_empty(path))
+        return LessonLoadOutcome(lesson=lesson, stale_error_key=stale_error_key)
+
+    def sync_unit_error(self, path: Path, message: str | None) -> bool:
+        """Setzt bzw. entfernt nur die ``fehler``-Zeile; schreibt nur bei Änderung.
+
+        Ein nicht geschlossener YAML-Kopf bleibt unberührt. Lese- und
+        Schreibfehler werden geloggt (Anzeige im Plan genügt), nicht ausgelöst.
+        """
+        try:
+            text = path.read_text(encoding="utf-8")
+            updated = set_frontmatter_scalar(text, UNIT_ERROR_KEY, message)
+            if updated is None or updated == text:
+                return False
+            atomic_write_text(path, updated, encoding="utf-8")
+        except (OSError, ValueError) as exc:
+            _LOGGER.warning("unit_error.sync failed", extra={"path": str(path), "error": str(exc)})
+            return False
+        self._lesson_yaml_cache.pop(path.resolve(), None)
+        _LOGGER.info("unit_error.sync written", extra={"path": str(path), "cleared": message is None})
+        return True
+
+    def load_partial_lesson_frontmatter(self, path: Path) -> dict[str, object]:
+        """Vorhandene Keys ohne Pflichtfeld-Prüfung (`plan_table_file_repository.load_partial_lesson_frontmatter`)."""
+        return load_partial_lesson_frontmatter(path)
 
     def load_lessons_for_rows(self, table: PlanTableData, row_indices: list[int]) -> dict[int, LessonYamlData]:
-        """Lädt YAML-Daten für mehrere Zeilen, dedupliziert nach Dateipfad."""
+        """Lädt YAML-Daten für mehrere Zeilen, dedupliziert nach Dateipfad.
+
+        Nicht ladbare Einheiten (`LOAD_ERRORS`) fehlen im Ergebnis wie leere
+        Zeilen: Kursübersicht, LZK-Nummer und Oberthema-Vorbelegung laufen so
+        auch mit einer Fehler-Einheit im Plan weiter.
+        """
         loaded_by_row: dict[int, LessonYamlData] = {}
-        loaded_by_path: dict[Path, LessonYamlData] = {}
+        loaded_by_path: dict[Path, LessonYamlData | None] = {}
 
         for row_index in row_indices:
             link_path = get_row_link_path(table, row_index)
@@ -79,11 +146,11 @@ class FileSystemLessonRepository:
                 continue
 
             resolved = link_path.resolve()
-            lesson = loaded_by_path.get(resolved)
-            if lesson is None:
-                lesson = self.load_lesson_yaml(resolved)
-                loaded_by_path[resolved] = lesson
-            loaded_by_row[row_index] = lesson
+            if resolved not in loaded_by_path:
+                loaded_by_path[resolved] = self.load_lesson_outcome(resolved).lesson
+            lesson = loaded_by_path[resolved]
+            if lesson is not None:
+                loaded_by_row[row_index] = lesson
 
         return loaded_by_row
 

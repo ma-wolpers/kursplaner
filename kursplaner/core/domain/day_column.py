@@ -6,7 +6,7 @@ seien, obwohl sie tatsächlich bei jedem Zugriff aus wenigen rohen Feldern neu
 abgeleitet werden. `DayColumn` macht diesen Unterschied explizit: rohe Felder
 sind Attribute (kommen 1:1 aus Tabellenzeile/Repo-Auflösung), alles fachlich
 Hergeleitete ist eine parameterlose Methode ohne Setter — mit zwei
-Ausnahmen (`is_valid_unterricht_file`, `stundentyp`), die als
+Ausnahmen (`is_valid_unterricht_file`, `stundentyp`, dazu `status`), die als
 `functools.cached_property` implementiert sind (Perf-Fix 2026-08-29, siehe
 DEVELOPMENT_LOG): ohne `()` aufgerufen, aber ansonsten mit derselben
 Zusicherung eines reinen, seiteneffektfreien Werts.
@@ -40,7 +40,7 @@ from kursplaner.core.domain.content_markers import (
 )
 from kursplaner.core.domain.course_rhythm import WeekdayRhythm, hours_for_date, start_time_for_date
 from kursplaner.core.domain.lesson_directory import is_valid_unterricht_link
-from kursplaner.core.domain.lesson_yaml_policy import LessonType, infer_stundentyp
+from kursplaner.core.domain.lesson_yaml_policy import LessonType, infer_stundentyp, lesson_list_entries
 from kursplaner.core.domain.list_cell_text import format_list_cell, list_entry_violation
 from kursplaner.core.domain.oberthema_values import (
     OBERTHEMA_INVALID_MARKER,
@@ -48,6 +48,13 @@ from kursplaner.core.domain.oberthema_values import (
     read_oberthema_state,
 )
 from kursplaner.core.domain.plan_table import extract_plan_oberthema, parse_plan_row_date
+from kursplaner.core.domain.unit_status import (
+    FILE_NOT_FOUND_TEXT,
+    UNIT_WARNING_KEY,
+    UnitLoadIssue,
+    UnitStatus,
+    derive_unit_status,
+)
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
 
 
@@ -73,6 +80,8 @@ class DayColumn:
         hidden_kinds_before: Nur für die sichtbarkeits-projizierte Kopie
             (siehe `column_visibility_projection_usecase.py`) — welche
             Feldarten vor dieser Spalte bereits ausgeblendet wurden.
+        load_issue: Ladefehler der verlinkten Datei (`unit_load`); dann ist
+            `yaml` leer und die Spalte zeigt statt der Detailzellen den Rohtext.
     """
 
     row_index: int
@@ -84,6 +93,7 @@ class DayColumn:
     group_name: str
     rhythm: tuple[WeekdayRhythm, ...]
     hidden_kinds_before: tuple[str, ...] = ()
+    load_issue: UnitLoadIssue | None = None
 
     def with_hidden_kinds_before(self, hidden_kinds: tuple[str, ...]) -> DayColumn:
         """Liefert eine Kopie mit gesetztem `hidden_kinds_before` (einzige Mutation im System)."""
@@ -214,6 +224,22 @@ class DayColumn:
     def is_link_header(self) -> bool:
         """``True``, wenn `inhalt` eine Wiki-Link-Syntax enthält."""
         return self._has_link_ref()
+
+    @cached_property
+    def status(self) -> UnitStatus:
+        """Fehler-/Warnzustand der Einheit – einzige Ableitung (`unit_status.derive_unit_status`).
+
+        Fehler ist ein Ladefehler (`load_issue`) oder ein Link ohne Datei
+        (`is_unresolved_link`, „Datei nicht gefunden“); Warnungen kommen aus
+        dem Listenfeld `UNIT_WARNING_KEY` der YAML. Gecacht wie `stundentyp`.
+        """
+        if self.load_issue is not None:
+            error = self.load_issue.message
+        elif self.is_unresolved_link():
+            error = FILE_NOT_FOUND_TEXT
+        else:
+            error = ""
+        return derive_unit_status(error=error, warnings=lesson_list_entries(self.yaml, UNIT_WARNING_KEY))
 
     def is_unresolved_link(self) -> bool:
         """``True``, wenn `inhalt` wie ein Link aussieht, aber `link` nicht aufgelöst werden konnte."""

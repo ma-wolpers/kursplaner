@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 from bw_gui.runtime import treeview_selection, ui, widgets
 
-from kursplaner.adapters.gui.dialog_services import messagebox, simpledialog
+from kursplaner.adapters.gui.dialog_services import messagebox
 from kursplaner.adapters.gui.overview_columns import overview_row_values
 from kursplaner.adapters.gui.plan_view_state import PlanViewState, capture_plan_view, restore_plan_view
 from kursplaner.core.config.ui_preferences_store import (
@@ -17,7 +17,6 @@ from kursplaner.core.config.ui_preferences_store import (
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.next_unit_policy import unit_counts_as_upcoming
 from kursplaner.core.domain.warning_marker import WARNING_GLYPH, warning_text
-from kursplaner.core.usecases.load_plan_detail_usecase import MissingLessonYamlFrontmatterError
 from kursplaner.core.usecases.reconcile_ub_overview_usecase import UbReconcileAction, UbReconcileConflict
 
 
@@ -37,11 +36,11 @@ class MainWindowOverviewController:
         self.list_lessons_usecase = deps.list_lessons_usecase
         self.load_plan_detail_usecase = deps.load_plan_detail_usecase
         self.column_visibility_projection_usecase = deps.column_visibility_projection_usecase
-        self.repair_lesson_yaml_frontmatter_usecase = deps.repair_lesson_yaml_frontmatter_usecase
         self.reconcile_ub_overview_usecase = deps.reconcile_ub_overview_usecase
         self.cleanup_lzk_expected_horizon_links_usecase = deps.cleanup_lzk_expected_horizon_links_usecase
         self.migrate_oberthema_list_usecase = deps.migrate_oberthema_list_usecase
         self.reconcile_plan_topic_links_usecase = deps.reconcile_plan_topic_links_usecase
+        self.sync_unit_errors_usecase = deps.sync_unit_errors_usecase
         self.sync_topic_sequence_plans_usecase = deps.sync_topic_sequence_plans_usecase
         self.archive_former_courses_usecase = deps.archive_former_courses_usecase
         self.path_settings_usecase = app.path_settings_usecase
@@ -143,83 +142,6 @@ class MainWindowOverviewController:
             changed = True
 
         return changed
-
-    @staticmethod
-    def _normalize_yaml_kind(value: str | None) -> str | None:
-        """Normalisiert Nutzereingaben auf kanonische YAML-Artbezeichner."""
-        text = str(value or "").strip().lower()
-        mapping = {
-            "u": "unterricht",
-            "unterricht": "unterricht",
-            "l": "lzk",
-            "lzk": "lzk",
-            "h": "hospitation",
-            "ho": "hospitation",
-            "hospitation": "hospitation",
-        }
-        return mapping.get(text)
-
-    def _ask_yaml_kind(self) -> str | None:
-        """Fragt interaktiv die gewünschte Art für YAML-Reparatur ab.
-
-        Returns:
-            Kanonische Art (`unterricht`, `lzk`, `hospitation`) oder `None`
-            bei Abbruch des Dialogs.
-        """
-        while True:
-            value = simpledialog.askstring(
-                "YAML-Art wählen",
-                "Welche Art soll ergänzt werden?\n"
-                "- Unterricht\n"
-                "- LZK\n"
-                "- Hospitation\n\n"
-                "Eingabe: unterricht | lzk | hospitation",
-                parent=self.app,
-            )
-            if value is None:
-                return None
-            normalized = self._normalize_yaml_kind(value)
-            if normalized is not None:
-                return normalized
-            messagebox.showerror(
-                "Ungültige Art",
-                "Bitte 'unterricht', 'lzk' oder 'hospitation' eingeben.",
-                parent=self.app,
-            )
-
-    def _prompt_and_repair_missing_frontmatter(self, error: MissingLessonYamlFrontmatterError) -> bool:
-        """Steuert den GUI-Reparaturfluss für fehlendes Lesson-Frontmatter.
-
-        Zeigt Bestätigungsdialog, erfragt die Ziel-Art und delegiert die
-        Reparatur an den Use Case.
-        """
-        should_repair = messagebox.askyesno(
-            "YAML fehlt",
-            "Am Dateianfang der Einheit fehlt ein YAML-Frontmatter.\n\n"
-            f"Datei:\n{error.lesson_path}\n\n"
-            "Soll das YAML ergänzt werden?",
-            parent=self.app,
-        )
-        if not should_repair:
-            return False
-
-        kind = self._ask_yaml_kind()
-        if kind is None:
-            return False
-
-        try:
-            self.repair_lesson_yaml_frontmatter_usecase.execute(
-                lesson_path=error.lesson_path,
-                kind=kind,
-            )
-            return True
-        except Exception as exc:
-            messagebox.showerror(
-                "YAML ergänzen fehlgeschlagen",
-                str(exc),
-                parent=self.app,
-            )
-            return False
 
     def sync_course_storage_lifecycle(self, unterricht_dir: pathlib.Path) -> None:
         """Verschiebt Kurse automatisch ins/aus dem Archiv, je nach Lebenszyklus-Status.
@@ -470,6 +392,9 @@ class MainWindowOverviewController:
             if migration.migrated_files:
                 detail = self.load_plan_detail_usecase.execute(path)
             oberthema_problems = migration.problems
+            # Ladefehler der Einheiten in ihren `fehler`-Key spiegeln (einzige Abgleichstelle).
+            if self.sync_unit_errors_usecase.execute(detail.day_columns).written:
+                detail = self.load_plan_detail_usecase.execute(path)
             # Sequenz-Link der Plantabelle aus dem YAML ableiten (einzige Abgleichstelle).
             if self.reconcile_plan_topic_links_usecase.execute(
                 table=detail.table, day_columns=detail.day_columns
@@ -488,13 +413,6 @@ class MainWindowOverviewController:
             self.app._update_row_mode_from_selection()
             self.app.lesson_load_errors.pop(selected, None)
             self.app._show_course_detail()
-        except MissingLessonYamlFrontmatterError as exc:
-            if self._prompt_and_repair_missing_frontmatter(exc):
-                self.load_selected_table(_event, restore=restore)
-                return
-            self.clear_plan_table(f"Tabelle konnte nicht geladen werden: {exc}")
-            self.app._show_course_overview()
-            return
         except Exception as exc:
             self.clear_plan_table(f"Tabelle konnte nicht geladen werden: {exc}")
             self.app._show_course_overview()

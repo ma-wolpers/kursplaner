@@ -123,6 +123,11 @@ class ScreenMenusMixin:
                 label=self._menu_label("Als Hospitation markieren", UiIntent.TOOLBAR_HOSPITATION),
                 command=lambda: self._emit_intent(UiIntent.TOOLBAR_HOSPITATION),
             ),
+            SharedMenuItem(
+                type="command",
+                label="YAML-Kopf reparieren",
+                command=lambda: self._emit_intent(UiIntent.UNIT_REPAIR_YAML),
+            ),
             SharedMenuItem(type="separator"),
             SharedMenuItem(
                 type="command",

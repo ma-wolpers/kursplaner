@@ -1204,3 +1204,13 @@ def test_toggle_expand_mode_uses_rebuild_pipeline_and_ensures_selected_cell_visi
     assert rebuild_calls["count"] == 1
     assert selection_controller.ensure_column_calls == [0]
     assert selection_controller.ensure_row_calls == [("Stundenthema", 0)]
+
+
+def test_unit_repair_yaml_intent_delegates_to_unit_status_controller():
+    calls: list[str] = []
+    app = _build_dummy_app()
+    app.unit_status_controller = SimpleNamespace(repair_selected_unit_yaml=lambda: calls.append("repair"))
+
+    KursplanerApp._handle_ui_intent(app, UiIntent.UNIT_REPAIR_YAML)
+
+    assert calls == ["repair"]

@@ -29,6 +29,7 @@ from kursplaner.adapters.gui.ui_intent_controller import MainWindowUiIntentContr
 from kursplaner.adapters.gui.ui_intents import UiIntent
 from kursplaner.adapters.gui.ui_state import MainWindowUiState
 from kursplaner.adapters.gui.ui_theme import DEFAULT_THEME, normalize_theme_key
+from kursplaner.adapters.gui.unit_status_controller import MainWindowUnitStatusController
 from kursplaner.adapters.gui.window_identity import (
     apply_window_icon,
     bring_window_to_front,
@@ -175,6 +176,7 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         self.path_settings_controller = MainWindowPathSettingsController(self)
         self.lesson_conversion_controller = MainWindowLessonConversionController(self)
         self.column_reorder_controller = MainWindowColumnReorderController(self)
+        self.unit_status_controller = MainWindowUnitStatusController(self)
         self.ui_intent_controller = MainWindowUiIntentController(self)
         self._laufkern_tracking_run_id = "runtime-intents"
         self._laufkern_tracking_sequence = 0

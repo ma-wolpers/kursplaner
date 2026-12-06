@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
+from kursplaner.core.ports.repositories import LessonLoadOutcome
 from kursplaner.core.usecases.daily_course_log_usecase import DailyCourseLogUseCase
 from tests.day_column_factory import make_day_column
 
@@ -27,6 +28,12 @@ class _FakeLessonRepo:
 
     def load_lesson_yaml(self, path: Path) -> LessonYamlData:
         return LessonYamlData(lesson_path=path, data=dict(self.yaml_by_path[path]))
+
+    def load_lesson_outcome(self, path: Path) -> LessonLoadOutcome:
+        return LessonLoadOutcome(lesson=self.load_lesson_yaml(path))
+
+    def sync_unit_error(self, _path: Path, _message: str | None) -> bool:
+        return False
 
 
 def _table_for_rows(plan_path: Path, rows: list[list[str]], rhythm: list[str]) -> PlanTableData:

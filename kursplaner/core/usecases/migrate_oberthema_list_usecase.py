@@ -72,12 +72,16 @@ class MigrateOberthemaListUseCase:
 
     @staticmethod
     def _linked_paths(day_columns: list[DayColumn]) -> list[Path]:
-        """Liefert die existierenden, verlinkten Stunden-Dateien ohne Duplikate in Planreihenfolge."""
+        """Liefert die existierenden, ladbaren verlinkten Stunden-Dateien ohne Duplikate in Planreihenfolge.
+
+        Fehler-Einheiten (`DayColumn.load_issue`) fallen weg: Ihr Kopf ist nicht
+        lesbar, und der Plan zeigt ihren Fehler bereits.
+        """
         seen: set[Path] = set()
         paths: list[Path] = []
         for day in day_columns:
             link = day.link
-            if not isinstance(link, Path) or not link.is_file():
+            if day.load_issue is not None or not isinstance(link, Path) or not link.is_file():
                 continue
             resolved = link.resolve()
             if resolved in seen:

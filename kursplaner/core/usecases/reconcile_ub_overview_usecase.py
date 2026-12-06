@@ -81,7 +81,10 @@ class ReconcileUbOverviewUseCase:
             if not isinstance(lesson_path, Path) or not lesson_path.exists() or not lesson_path.is_file():
                 continue
 
-            lesson = self.lesson_repo.load_lesson_yaml(lesson_path)
+            # Nicht ladbare Einheiten zeigt der Plan als Fehler-Spalte; der Abgleich überspringt sie.
+            lesson = self.lesson_repo.load_lesson_outcome(lesson_path).lesson
+            if lesson is None:
+                continue
             data = lesson.data if isinstance(lesson.data, dict) else {}
             ub_stem = ub_link_stem(data)
             if not ub_stem:

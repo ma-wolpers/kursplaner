@@ -27,9 +27,13 @@ from kursplaner.core.domain.plan_table import (
     LessonYamlData,
     PlanTableData,
 )
+from kursplaner.core.domain.unit_status import UNIT_ERROR_KEY
 from kursplaner.core.domain.wiki_links import build_dataview_lesson_link, first_wiki_link, strip_wiki_link
 from kursplaner.core.domain.yaml_registry import (
+    LESSON_PARTIAL_SCHEMA,
     LESSON_SCHEMA,
+    FrontmatterMissingError,
+    FrontmatterUnclosedError,
     body_after_frontmatter,
     parse_yaml_frontmatter,
     render_yaml_frontmatter,
@@ -45,7 +49,9 @@ __all__ = [
     "PLAN_DATE_RE",
     "load_last_plan_table",
     "save_plan_table",
+    "load_linked_lesson",
     "load_linked_lesson_yaml",
+    "load_partial_lesson_frontmatter",
     "save_linked_lesson_yaml",
     "load_raw_linked_lesson_frontmatter",
     "create_linked_lesson_file",
@@ -151,10 +157,41 @@ def get_row_link_path(table: PlanTableData, row_index: int) -> Path | None:
     return _resolve_hours_link(table.markdown_path, table.rows[row_index][idx_inhalt])
 
 
-def load_linked_lesson_yaml(path: Path) -> LessonYamlData:
+def load_linked_lesson(path: Path) -> tuple[LessonYamlData, bool]:
+    """Lädt und kanonisiert eine Stunden-Datei und meldet einen veralteten ``fehler``-Key.
+
+    Args:
+        path: Pfad zur Stunden-Datei.
+
+    Returns:
+        Die kanonisierten Daten (ohne ``fehler``) und ``True``, wenn das rohe
+        Frontmatter noch `UNIT_ERROR_KEY` trägt, obwohl die Datei ladbar ist.
+
+    Raises:
+        OSError, UnicodeDecodeError, RuntimeError: wenn die Datei nicht ladbar ist.
+    """
     data, _ = _parse_yaml_frontmatter(path)
     normalized = canonicalize_lesson_yaml(data, source_label=str(path))
-    return LessonYamlData(lesson_path=path, data=normalized)
+    return LessonYamlData(lesson_path=path, data=normalized), UNIT_ERROR_KEY in data
+
+
+def load_linked_lesson_yaml(path: Path) -> LessonYamlData:
+    """Lädt und kanonisiert eine Stunden-Datei (siehe `load_linked_lesson`)."""
+    return load_linked_lesson(path)[0]
+
+
+def load_partial_lesson_frontmatter(path: Path) -> dict[str, object]:
+    """Vorhandene Frontmatter-Keys ohne Pflichtfeld-Prüfung (`LESSON_PARTIAL_SCHEMA`).
+
+    Returns:
+        Das rohe Dict; ``{}`` ohne YAML-Kopf oder bei nicht geschlossenem Kopf.
+    """
+    text = path.read_text(encoding="utf-8")
+    try:
+        data, _ = parse_yaml_frontmatter(text, LESSON_PARTIAL_SCHEMA, source_label=str(path))
+    except (FrontmatterMissingError, FrontmatterUnclosedError):
+        return {}
+    return data
 
 
 def load_raw_linked_lesson_frontmatter(path: Path) -> dict[str, object]:
@@ -170,6 +207,11 @@ def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = 
     (`ensure_oberthema_write_allowed`): ein ungültiger Plattenwert wird ohne
     ``repair_oberthema=True`` nie überschrieben.
 
+    Der Body ist immer der Text nach einem vorhandenen YAML-Kopf
+    (`body_after_frontmatter`), auch wenn dieser Kopf ungültig ist (z. B. nur
+    ``fehler:`` oder fehlende Pflichtfelder). Früher galt bei unparsbarem Kopf
+    der ganze Text als Body, und vor den alten Kopf kam ein zweiter.
+
     Raises:
         OberthemaRepairRequired: Wenn ein ungültiges Oberthema still ersetzt würde.
     """
@@ -177,11 +219,10 @@ def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = 
     on_disk_data: dict[str, object] = {}
     if lesson.lesson_path.exists():
         raw = lesson.lesson_path.read_text(encoding="utf-8")
-        body = raw
+        body = body_after_frontmatter(raw)
         parsed = read_or_default(lambda: _parse_yaml_frontmatter(lesson.lesson_path), default=None)
         if parsed is not None:
-            on_disk_data, parsed_raw = parsed
-            body = body_after_frontmatter(parsed_raw)
+            on_disk_data = parsed[0]
 
     normalized = canonicalize_lesson_yaml(lesson.data)
     ensure_oberthema_write_allowed(

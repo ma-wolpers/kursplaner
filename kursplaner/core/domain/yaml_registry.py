@@ -171,6 +171,17 @@ ergänzt ihn `lesson_yaml_policy.canonicalize_lesson_yaml` beim nächsten
 Speichern als leeren Wert – ein leeres Thema wird nie still ersetzt.
 """
 
+LESSON_PARTIAL_SCHEMA = YamlSchema(
+    label=LESSON_SCHEMA.label,
+    required_keys=(),
+    preserve_raw_block_keys=LESSON_SCHEMA.preserve_raw_block_keys,
+)
+"""Wie `LESSON_SCHEMA`, aber ohne Pflichtfeld- und Wertprüfung.
+
+Nur zum Bergen vorhandener Keys einer nicht ladbaren Einheit (YAML-Kopf
+reparieren); nie als Ladeschema für die Anzeige.
+"""
+
 SEQUENCE_PLAN_SCHEMA = YamlSchema(
     label="Sequenz-Datei",
     required_keys=(

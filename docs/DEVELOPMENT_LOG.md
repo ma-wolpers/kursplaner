@@ -7,6 +7,15 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Fehler/Warnungen je Einheit, Schritt 2: tolerantes Laden, `fehler`-Abgleich, Reparatur als Aktion (2026-12-06, ARCHITEKTUR_KERN §42).
+  - Passungsprüfung: `DayColumn` kannte keinen Ladezustand, Laden war alles-oder-nichts; §41 verlangt einen schreibfreien Ladepfad. Daher Laden (`unit_load.load_unit`, schreibfrei) und Spiegeln (`SyncUnitErrorsUseCase` beim Kursladen) getrennt.
+  - Port: `LessonLoadOutcome`, `load_lesson_outcome`, `sync_unit_error`, `load_partial_lesson_frontmatter`. FS-Repo: `LOAD_ERRORS` als einzige Liste, Cache trägt das Flag „veralteter `fehler`“, `load_lessons_for_rows` überspringt Fehler-Einheiten.
+  - `DayColumn.load_issue` (`UnitLoadIssue`) und `status` (abgeleitet). `MissingLessonYamlFrontmatterError` und der Meldungstext-Vergleich entfallen.
+  - Reparatur: `RepairLessonYamlFrontmatterUseCase.existing_type/execute(stundentyp=)` behält vorhandene Keys; GUI in neuem `unit_status_controller.py` (Intent `UNIT_REPAIR_YAML`, Menü Aktion), Art per `askchoice`. `overview_controller._ask_yaml_kind/_normalize_yaml_kind/_prompt_and_repair_missing_frontmatter` entfernt (letzteres war eine Kopie der Alias-Tabelle von `normalize_stundentyp`).
+  - Fehler im Bestand behoben: `save_linked_lesson_yaml` setzte bei unparsbarem Kopf einen zweiten Kopf vor den alten (Body = ganzer Text); jetzt immer `body_after_frontmatter`.
+  - Fehler-Einheiten überspringen: UB-Abgleich-Scan (sonst Warnung bei jedem Laden), Oberthema-Migration.
+  - `dialog_services.choicedialog` als zentrale Instanz (bisher drei eigene `ChoiceDialogService()`-Instanzen in Kompetenznetz-Importleiste, Sequenzleiter-Controller und -Host; nicht umgestellt).
+  - Tests: neu `test_unit_load.py`; Fake in `test_daily_course_log_usecase.py` um die Port-Methoden ergänzt; Menü- und Intent-Tests.
 - Fehler/Warnungen je Einheit, Schritt 1: Schema und Statusmodell (2026-12-06, Wunsch der Nutzerin: fehlerhafte Pläne trotzdem anzeigen, Warnungen per Aktion).
   - Passungsprüfung: Das Schema verwarf jeden nicht gelisteten Key; ein typübergreifendes Feld gab es nicht. Deshalb `lesson_yaml_policy._TYPE_SPECIFIC_KEYS` + `_COMMON_OPTIONAL_KEYS` → `_ALLOWED_BY_TYPE` (abgeleitet). `warnung` ist Listenfeld (Listen-Invariante) und bleibt nur mit Inhalt erhalten.
   - Neu `core/domain/unit_status.py`: `UNIT_ERROR_KEY`/`UNIT_WARNING_KEY`, `UnitStatus`/`UnitStatusLevel`, `derive_unit_status` (einzige Rangfolge Fehler vor Warnung), `single_line_error_text` (einzeilig, Dateiname statt Maschinenpfad).

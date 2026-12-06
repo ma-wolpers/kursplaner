@@ -230,6 +230,27 @@ class PlanRepository(Protocol):
         ...
 
 
+@dataclass(frozen=True)
+class LessonLoadOutcome:
+    """Ergebnis eines toleranten Ladeversuchs einer Stunden-Datei (`LessonRepository.load_lesson_outcome`).
+
+    Genau eines von ``lesson``/``error`` ist gesetzt.
+
+    Args:
+        lesson: Kanonisierte YAML-Daten, wenn die Datei ladbar ist.
+        error: Die Ladeausnahme (Lese-, Parser- oder Listenfehler), sonst ``None``.
+        raw_text: Dateitext bei Fehler (für die Rohtext-Anzeige; leer, wenn auch
+            das Lesen scheitert), bei Erfolg leer.
+        stale_error_key: ``True``, wenn eine ladbare Datei noch einen veralteten
+            ``fehler``-Key (`unit_status.UNIT_ERROR_KEY`) trägt.
+    """
+
+    lesson: LessonYamlData | None
+    error: Exception | None = None
+    raw_text: str = ""
+    stale_error_key: bool = False
+
+
 class LessonRepository(Protocol):
     """Definiert den Vertrag für Lesson Repository.
 
@@ -259,8 +280,52 @@ class LessonRepository(Protocol):
         """
         ...
 
+    def load_lesson_outcome(self, path: Path) -> LessonLoadOutcome:
+        """Lädt eine Stunden-Datei tolerant: Fehler werden zurückgegeben statt ausgelöst.
+
+        Einzige Stelle, die entscheidet, welche Ausnahmen als „Einheit nicht
+        ladbar“ gelten. Erfolge nutzen denselben Cache wie `load_lesson_yaml`.
+
+        Args:
+            path: Pfad zur Stunden-Datei.
+
+        Returns:
+            Einheit oder Fehler samt Rohtext (siehe `LessonLoadOutcome`).
+        """
+        ...
+
+    def sync_unit_error(self, path: Path, message: str | None) -> bool:
+        """Gleicht den ``fehler``-Key der Datei an *message* an (``None`` entfernt ihn).
+
+        Ändert nur diese eine Zeile (`frontmatter_entry.set_frontmatter_scalar`),
+        schreibt nur bei tatsächlicher Änderung und nie in einen nicht
+        geschlossenen YAML-Kopf. Schreibfehler werden geloggt, nicht ausgelöst.
+
+        Args:
+            path: Pfad zur Stunden-Datei.
+            message: Einzeilige Fehlermeldung oder ``None``.
+
+        Returns:
+            ``True``, wenn die Datei geändert wurde.
+        """
+        ...
+
+    def load_partial_lesson_frontmatter(self, path: Path) -> dict[str, object]:
+        """Liest vorhandene Frontmatter-Keys ohne Pflichtfeld-Prüfung (für die Reparatur).
+
+        Args:
+            path: Pfad zur Stunden-Datei.
+
+        Returns:
+            Rohes Key/Value-Dict; leer ohne (lesbaren) YAML-Kopf.
+        """
+        ...
+
     def load_lessons_for_rows(self, table: PlanTableData, row_indices: list[int]) -> dict[int, LessonYamlData]:
         """Lädt verlinkte Stunden-YAMLs für mehrere Tabellenzeilen gebündelt.
+
+        Nicht ladbare Einheiten fehlen im Ergebnis wie leere Zeilen; ihren
+        Fehler zeigt der Plan (`unit_load`).
 
         Args:
             table: Planungstabelle mit Linkspalten.
