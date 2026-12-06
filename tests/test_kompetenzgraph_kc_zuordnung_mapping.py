@@ -73,12 +73,30 @@ def test_empty_kc_verweis_is_allowed():
     assert entries[0].kc_verweis == ""
 
 
-def test_duplicate_combination_is_dropped_with_warning():
+def test_same_quote_twice_in_one_context_is_dropped_with_warning():
     entries, issues = parse_kc_zuordnung_list([_raw_entry(), _raw_entry()])
 
     assert len(entries) == 1
     assert len(issues) == 1
     assert issues[0].severity == "warning"
+
+
+def test_kc_naming_a_competence_twice_in_one_context_keeps_both_quotes():
+    # Invariante 13 gelockert: das KC nennt die Kompetenz im selben Jahrgang an zwei Stellen.
+    entries, issues = parse_kc_zuordnung_list([_raw_entry(kc_verweis="Zitat A."), _raw_entry(kc_verweis="Zitat B.")])
+
+    assert issues == []
+    assert [entry.kc_verweis for entry in entries] == ["Zitat A.", "Zitat B."]
+
+
+def test_contradicting_classification_in_one_context_keeps_the_first():
+    first = _raw_entry(kc_verweis="Zitat A.")
+    other_level = _raw_entry(kc_verweis="Zitat B.", anforderung="weiterfuehrend-optional")
+    other_ebene = _raw_entry(kc_verweis="Zitat C.", ebene="haupt")
+    entries, issues = parse_kc_zuordnung_list([first, other_level, other_ebene])
+
+    assert [entry.kc_verweis for entry in entries] == ["Zitat A."]
+    assert len(issues) == 2 and all("Widersprüchliche Einordnung" in issue.message for issue in issues)
 
 
 def test_multiple_entries_with_different_combinations_are_all_kept():

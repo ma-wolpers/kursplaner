@@ -7,6 +7,11 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- `kc_zuordnung`: Vault-Schema-Invariante 13 gelockert (2026-12-06, Nutzerentscheidung).
+  - Regel: Mehrere Einträge je Kontext (Bundesland/Schulform/Niveau/Jahrgang) sind erlaubt, wenn die Zitate verschieden sind und Anforderung und Ebene gleich.
+  - `kompetenzgraph_kc_zuordnung_mapping._duplicate_issue` ist die einzige Stelle der Regel. Sie verwirft nur noch ein doppeltes Zitat oder eine widersprüchliche Einordnung (der erste Eintrag gewinnt).
+  - Passungsprüfung: Kein Leser setzt einen Eintrag je Kontext voraus. Filter, Ebene, Detailbereich und Filteroptionen iterieren bzw. bilden Mengen.
+  - Tests in `test_kompetenzgraph_kc_zuordnung_mapping.py`.
 - Datei-Menü ohne eigenes „Beenden“ (2026-12-04, Entscheidung der Nutzerin im Blattwerk-Auftrag „Menü Bearbeiten“): bw-gui `07a7d6f` hängt an „Datei“ jetzt „Einstellungen“ und danach „Beenden“ an (`BwBaseWindow.close()`, also mit `on_close`). `_screen_menus._menu_items_file` streicht Trennlinie und eigenes „Beenden“ (`app.destroy`); `tests/test_menu_labels_from_bindings.py` angepasst.
 - [intern] `GridCellPolicyUseCase` entfernt (2026-12-04, Freigabe der Nutzerin): wurde nur in `wiring` gebaut und in `GuiDependencies` gehalten, aber nie aufgerufen; `field_value`/`is_editable` waren Klone von `MainWindowLessonContextController.field_value` bzw. `RowDisplayModeUseCase.is_editable` (offener Punkt im ARCHITEKTUR_UMSETZUNGSPLAN seit 2026-08-09, dort gestrichen). Einzige Zellwert-Projektion ist damit der Controller.
 - Grid-Zeile `Beobachtungsschwerpunkte` mit zwei Quellen (2026-12-04, Wunsch der Nutzerin: der UB-Beobachtungsschwerpunkt hatte keine Zelle, obwohl die Zeile per Override in der Unterricht-Ansicht stand; Entscheidung „eine Zeile, zwei Quellen“, UB-Schlüssel `Beobachtungsschwerpunkt` bleibt ohne Migration).

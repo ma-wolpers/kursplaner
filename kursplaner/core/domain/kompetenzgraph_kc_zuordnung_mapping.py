@@ -82,9 +82,37 @@ def _parse_single_kc_zuordnung_entry(
     return entry, issue
 
 
-def _entry_identity_key(entry: KcZuordnungEintrag) -> tuple[str | None, str | None, str | None, int | None]:
-    """Bildet den Kombinationsschlüssel, der laut Schema pro Datei nur einmal vorkommen darf."""
+def _context_key(entry: KcZuordnungEintrag) -> tuple[str | None, str | None, str | None, int | None]:
+    """KC-Kontext eines Eintrags: Bundesland, Schulform, Niveau, Jahrgang."""
     return (entry.bundesland, entry.schulform, entry.niveau, entry.jahrgang)
+
+
+def _duplicate_issue(
+    entry: KcZuordnungEintrag,
+    seen: dict[tuple[str | None, str | None, str | None, int | None], tuple[KcZuordnungEintrag, set[str]]],
+) -> KompetenzFieldIssue | None:
+    """Prüft Schema-Invariante 13 (gelockert 2026-12-06) für *entry* gegen die bisherigen Einträge.
+
+    Derselbe Kontext darf mehrfach vorkommen, wenn das KC die Kompetenz dort an
+    mehreren Stellen nennt: jeder Eintrag mit eigenem Zitat, aber derselben
+    Einordnung. Verworfen wird nur ein exakt gleiches Zitat im selben Kontext
+    oder eine widersprüchliche Einordnung (andere ``anforderung``/``ebene``,
+    der erste Eintrag gewinnt).
+
+    Returns:
+        ``None`` = Eintrag behalten, sonst die Warnung, mit der er verworfen wird.
+    """
+    key = _context_key(entry)
+    if key not in seen:
+        return None
+    first, quotes = seen[key]
+    if entry.kc_verweis in quotes:
+        message = f"Zitat im Kontext Bundesland/Schulform/Niveau/Jahrgang {key!r} mehrfach vorhanden."
+    elif (entry.anforderung, entry.ebene) != (first.anforderung, first.ebene):
+        message = f"Widersprüchliche Einordnung (anforderung/ebene) im Kontext {key!r}; der erste Eintrag gilt."
+    else:
+        return None
+    return KompetenzFieldIssue(field=_KC_ZUORDNUNG_FIELD, message=message, severity="warning")
 
 
 def parse_kc_zuordnung_list(
@@ -106,9 +134,10 @@ def parse_kc_zuordnung_list(
             nur der fachneutrale Bereich.
 
     Returns:
-        Ein Tupel aus (a) den erfolgreich geparsten, um Duplikate
-        bereinigten Einträgen (Reihenfolge wie im Rohdokument, erster
-        Treffer pro Kombination gewinnt) und (b) allen dabei aufgetretenen
+        Ein Tupel aus (a) den erfolgreich geparsten Einträgen (Reihenfolge wie
+        im Rohdokument; mehrere Einträge je Kontext bleiben erhalten, wenn ihre
+        Zitate verschieden und ihre Einordnung gleich ist – sonst gewinnt der
+        erste, siehe `_duplicate_issue`) und (b) allen dabei aufgetretenen
         weichen Feldproblemen.
     """
     if not isinstance(raw_value, list):
@@ -122,7 +151,7 @@ def parse_kc_zuordnung_list(
 
     allowed = anforderung_values_for(subject)
     issues: list[KompetenzFieldIssue] = []
-    seen_keys: set[tuple[str | None, str | None, str | None, int | None]] = set()
+    seen: dict[tuple[str | None, str | None, str | None, int | None], tuple[KcZuordnungEintrag, set[str]]] = {}
     entries: list[KcZuordnungEintrag] = []
 
     for raw_entry in raw_value:
@@ -131,17 +160,11 @@ def parse_kc_zuordnung_list(
             issues.append(issue)
         if entry is None:
             continue
-        key = _entry_identity_key(entry)
-        if key in seen_keys:
-            issues.append(
-                KompetenzFieldIssue(
-                    field=_KC_ZUORDNUNG_FIELD,
-                    message=f"Kombination Bundesland/Schulform/Niveau/Jahrgang mehrfach vorhanden: {key!r}.",
-                    severity="warning",
-                )
-            )
+        duplicate = _duplicate_issue(entry, seen)
+        if duplicate is not None:
+            issues.append(duplicate)
             continue
-        seen_keys.add(key)
+        seen.setdefault(_context_key(entry), (entry, set()))[1].add(entry.kc_verweis)
         entries.append(entry)
 
     return tuple(entries), issues
