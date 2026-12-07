@@ -154,7 +154,8 @@ def parse_plan_row_date(value: str) -> date | None:
 
     Konsolidiert die zuvor mehrfach unabhaengig implementierte
     DD-MM-YY-Parsing-Logik (Timetable-Change-, Extend-to-Vacation- und
-    Archivierungs-Use-Cases). Liefert ``None`` statt zu werfen, damit
+    Ordner-Abgleich-Use-Cases, letzterer: `SyncLessonFoldersByDateUseCase`).
+    Liefert ``None`` statt zu werfen, damit
     Aufrufer leere/kaputte Zeilen ueberspringen koennen.
 
     Example::

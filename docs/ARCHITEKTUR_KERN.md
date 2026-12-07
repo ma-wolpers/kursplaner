@@ -1115,6 +1115,12 @@ zuerst, sonst teilende Sequenz).
 - Pfade neuer Einheiten (Zufallscode, eindeutig über `.md`/`.ebw` und `Einheiten`/`Alteinheiten`) vergibt nur
   `plan_table_file_repository.new_lesson_path` (Port `LessonRepository.new_lesson_path`) – für Anlegen und Einfügen.
   `unique_markdown_path` (Nummern-Suffix) dient nur noch „Einheit umbenennen“.
+- **Ordner folgt Datum:** Ob eine Einheit in `Einheiten/` oder `Alteinheiten/` liegt, entscheidet allein
+  `lesson_directory.lesson_dir_name_for_date` (Datum vor heute → Archiv, sonst `Einheiten/`). Angewendet wird die Regel
+  nur beim Programmstart von `SyncLessonFoldersByDateUseCase`, und zwar in beide Richtungen. Maßgeblich ist das späteste Datum aller Zeilen,
+  die auf die Datei zeigen. Die Datei-I/O läuft über den Port `LessonFileRepository`. Verschiebe-Operationen (Ausfall, Nachrücken,
+  Stundenplanwechsel, Undo) fassen Ordner nie an. Links bleiben gültig, weil beide Ordner Suchpfade sind.
+  `GRENZE:` Links mit Ordnerpräfix (`[[Einheiten/x]]`) werden nicht verschoben.
 - Frontmatter-Kanonisierung bleibt exakt je Stundentyp; einzige Ausnahme ist `document_type` (Blattwerk-Konsistenzmarker), der beim Speichern unverändert von der Platte durchgereicht wird.
 
 ## 33) Listenzellen-Vertrag (verbindlich)

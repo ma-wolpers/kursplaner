@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 
 LESSON_DIR_PRIMARY = "Einheiten"
@@ -39,6 +40,31 @@ def managed_lesson_dir_names() -> tuple[str, ...]:
         Tupel ``("Einheiten", "Alteinheiten")``.
     """
     return _MANAGED_DIRS
+
+
+def lesson_dir_name_for_date(lesson_date: date, today: date) -> str:
+    """Einzige Regel „Ordner folgt Datum“: In welchen Einheitenordner gehört eine Einheit?
+
+    Eine Einheit, deren (spätestes) Plandatum vor ``today`` liegt, gehört nach
+    ``Alteinheiten``; eine Einheit von heute oder aus der Zukunft nach
+    ``Einheiten``. Die Regel gilt in beide Richtungen: Rutscht eine archivierte
+    Einheit (z. B. durch einen nachträglich eingetragenen Ausfall) wieder in die
+    Zukunft, gehört sie zurück nach ``Einheiten``. Angewendet wird sie beim
+    Programmstart von `SyncLessonFoldersByDateUseCase`.
+
+    Args:
+        lesson_date: Plandatum der Einheit (bei mehreren Zeilen das späteste).
+        today: Vergleichsdatum, in der Regel ``date.today()``.
+
+    Returns:
+        `LESSON_DIR_ARCHIVE` bei ``lesson_date < today``, sonst `LESSON_DIR_PRIMARY`.
+
+    Example::
+
+        lesson_dir_name_for_date(date(2026, 12, 6), date(2026, 12, 7))  # -> "Alteinheiten"
+        lesson_dir_name_for_date(date(2026, 12, 7), date(2026, 12, 7))  # -> "Einheiten"
+    """
+    return LESSON_DIR_ARCHIVE if lesson_date < today else LESSON_DIR_PRIMARY
 
 
 def is_valid_unterricht_link(link: Path | None) -> bool:

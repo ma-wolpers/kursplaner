@@ -392,20 +392,25 @@ def main():
         except Exception as exc:
             print(f"Startup relation registry rebuild failed: {exc}")
 
-    def _run_startup_archive_past_lessons() -> None:
-        """Verschiebt vergangene Einheitsdateien einmalig beim Start in Alteinheiten/."""
+    def _run_startup_lesson_folder_sync() -> None:
+        """Gleicht beim Start die Einheitenordner aller Kurse mit dem Plandatum ab.
+
+        Vergangene Einheiten wandern nach ``Alteinheiten/``, wieder in die Zukunft
+        gerutschte zurück nach ``Einheiten/`` (`SyncLessonFoldersByDateUseCase`).
+        Fehler werden nur protokolliert, damit der Start nicht scheitert.
+        """
         try:
             managed_paths = dependencies.path_settings_usecase.to_managed_paths(
                 dependencies.path_settings_usecase.load_values()
             )
             tables = dependencies.plan_repo.load_plan_tables(managed_paths.unterricht_dir)
-            archiver = dependencies.archive_past_lesson_files_usecase
+            folder_sync = dependencies.sync_lesson_folders_by_date_usecase
             for table in tables:
-                archiver.execute(table)
+                folder_sync.execute(table)
         except Exception as exc:
-            print(f"Startup lesson archival failed: {exc}")
+            print(f"Startup lesson folder sync failed: {exc}")
 
-    _run_startup_archive_past_lessons()
+    _run_startup_lesson_folder_sync()
     _run_startup_relation_registry_rebuild()
 
     app = KursplanerApp(dependencies=dependencies)

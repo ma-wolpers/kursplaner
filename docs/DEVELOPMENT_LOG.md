@@ -7,6 +7,13 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Einheiten-Ordner folgt dem Datum in beide Richtungen (2026-12-07, Fehlermeldung der Nutzerin: archivierte Einheit blieb nach nachgetragenem Ausfall im Archiv).
+  - Ursache: `ArchivePastLessonFilesUseCase` war die einzige Stelle, die Einheitenordner wechselt (nur beim Start, nur `Einheiten → Alteinheiten`); eine Gegenrichtung gab es nicht. Ausfall/Nachrücken/Stundenplanwechsel/Undo ändern nur Plandaten, der Undo-Verlauf lebt nur im Speicher. Deshalb gehört die Regel in den Start-Abgleich und nicht in die Verschiebe-Operationen.
+  - Umbau: Der Use Case heißt jetzt `SyncLessonFoldersByDateUseCase` (`core/usecases/sync_lesson_folders_by_date_usecase.py`, Wiring-Feld `sync_lesson_folders_by_date_usecase`). Er gleicht in beide Richtungen ab. Die Regel steht nur in `lesson_directory.lesson_dir_name_for_date`. Pro Datei zählt das späteste Datum aller Zeilen, damit das Ergebnis nicht von der Zeilenreihenfolge abhängt.
+  - SSOT: Die private Kopie `_parse_plan_date` ist entfernt, stattdessen gilt `plan_table.parse_plan_row_date`. Direktes `mkdir`/`rename`/`exists` ist durch den Port `LessonFileRepository` (`move_file`, `is_existing_markdown`) ersetzt.
+  - `GRENZE:` Links mit Ordnerpräfix werden übersprungen (`_has_folder_prefix`), weil `_resolve_hours_link` bei verwaltetem Präfix keinen anderen Ordner probiert.
+  - Befund `eyxfde 2` (Kurs der Nutzerin): Das ist keine Kollision mit dem Archiv, sondern eine Altlast aus dem Einfügen vor `c51d1ee` (Quellname plus Ziffer, nur `Einheiten/` geprüft). Das Suffix entsteht nur, wenn das Original damals noch in `Einheiten/` lag.
+  - Tests: `tests/test_sync_lesson_folders_by_date_usecase.py` (umbenannt) prüft Rückweg, Rundlauf Archiv → Ausfall → Rückweg, heute, `.ebw`, belegtes Ziel, spätestes Datum in beiden Reihenfolgen, Präfix-Link und die Domänenregel.
 - Textfeld-Schrift einstellbar (2026-12-07, Nutzerregel: mit bw-guis Schriftänderung muss die Einstellung in jedem Repo kommen).
   - Anlass: bw-gui `47f63f3` gibt allen `Text`-Feldern ohne eigene Schrift den Named Font `BwTextFont` (Consolas 10) statt Courier New; Kursplaner hatte dazu keine Einstellung. bw-gui `8b717bd` liefert die Felder fertig (`bw_gui.dialogs.text_font_settings`).
   - Speicher: `ui_preferences_store.TextFontSettings` (Rohwerte, `None` = nicht gesetzt, nur Typprüfung, keine Standardliterale im Kern), `load_/save_text_font_settings`, JSON-Schlüssel `text_font`.

@@ -26,7 +26,6 @@ from kursplaner.core.usecases.apply_school_wide_cancellations_to_new_rows_usecas
 )
 from kursplaner.core.usecases.apply_timetable_change_usecase import ApplyTimetableChangeUseCase
 from kursplaner.core.usecases.archive_former_courses_usecase import ArchiveFormerCoursesUseCase
-from kursplaner.core.usecases.archive_past_lesson_files_usecase import ArchivePastLessonFilesUseCase
 from kursplaner.core.usecases.assign_ablage_rung_usecase import AssignAblageRungUseCase
 from kursplaner.core.usecases.bulk_cancellation_coordinator import BulkCancellationCoordinator
 from kursplaner.core.usecases.cleanup_lzk_expected_horizon_links_usecase import CleanupLzkExpectedHorizonLinksUseCase
@@ -99,6 +98,7 @@ from kursplaner.core.usecases.school_wide_cancellation_preview_usecase import Sc
 from kursplaner.core.usecases.school_wide_cancellation_revert_usecase import SchoolWideCancellationRevertUseCase
 from kursplaner.core.usecases.sequence_ladder_source import SequenceLadderSource
 from kursplaner.core.usecases.subject_sources_usecase import SubjectSourcesUseCase
+from kursplaner.core.usecases.sync_lesson_folders_by_date_usecase import SyncLessonFoldersByDateUseCase
 from kursplaner.core.usecases.sync_sequence_export_table_usecase import SyncSequenceExportTableUseCase
 from kursplaner.core.usecases.sync_topic_sequence_plans_usecase import SyncTopicSequencePlansUseCase
 from kursplaner.core.usecases.sync_ub_development_focus_usecase import SyncUbDevelopmentFocusUseCase
@@ -247,7 +247,7 @@ class GuiDependencies:
     query_ub_achievements_usecase: QueryUbAchievementsUseCase
     query_ub_plan_usecase: QueryUbPlanUseCase
     load_last_ub_insights_usecase: LoadLastUbInsightsUseCase
-    archive_past_lesson_files_usecase: ArchivePastLessonFilesUseCase
+    sync_lesson_folders_by_date_usecase: SyncLessonFoldersByDateUseCase
     archive_former_courses_usecase: ArchiveFormerCoursesUseCase
     load_kompetenz_graph_usecase: LoadKompetenzGraphUseCase | None
     rebuild_kompetenz_graph_usecase: RebuildKompetenzGraphUseCase | None
@@ -570,7 +570,9 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         ub_repo=ub_repo,
         past_cutoff_time_provider=load_ub_past_cutoff_time,
     )
-    archive_past_lesson_files_usecase = ArchivePastLessonFilesUseCase(lesson_repo=lesson_repo)
+    sync_lesson_folders_by_date_usecase = SyncLessonFoldersByDateUseCase(
+        lesson_repo=lesson_repo, lesson_file_repo=lesson_file_repo
+    )
     archive_former_courses_usecase = ArchiveFormerCoursesUseCase(
         plan_repo=plan_repo,
         lesson_file_repo=lesson_file_repo,
@@ -659,7 +661,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         query_ub_achievements_usecase=query_ub_achievements_usecase,
         query_ub_plan_usecase=query_ub_plan_usecase,
         load_last_ub_insights_usecase=load_last_ub_insights_usecase,
-        archive_past_lesson_files_usecase=archive_past_lesson_files_usecase,
+        sync_lesson_folders_by_date_usecase=sync_lesson_folders_by_date_usecase,
         archive_former_courses_usecase=archive_former_courses_usecase,
         load_kompetenz_graph_usecase=load_kompetenz_graph_usecase,
         rebuild_kompetenz_graph_usecase=rebuild_kompetenz_graph_usecase,

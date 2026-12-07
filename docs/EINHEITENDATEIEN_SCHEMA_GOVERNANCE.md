@@ -33,7 +33,9 @@ Pfadvergabe fuer neue Einheiten (Anlegen **und** Einfuegen) nur ueber
 `kursplaner/core/domain/lesson_files.py`
 
 3a. Archivordner für vergangene Einheiten: `Alteinheiten/` (zweiter Suchpfad):
-`kursplaner/core/domain/lesson_directory.py` → `LESSON_DIR_ARCHIVE`, `managed_lesson_dir_names()`
+`kursplaner/core/domain/lesson_directory.py` → `LESSON_DIR_ARCHIVE`, `managed_lesson_dir_names()`,
+Regel „Ordner folgt Datum“ `lesson_dir_name_for_date()` (Abgleich in beide Richtungen beim Start:
+`core/usecases/sync_lesson_folders_by_date_usecase.py`)
 
 4. Persistenz/Kanonisierung beim Lesen/Schreiben:
 `kursplaner/infrastructure/repositories/plan_table_file_repository.py`
