@@ -60,8 +60,14 @@ class FileSystemLessonFileRepository:
         stem_base: str,
         current_path: Path | None = None,
         suffix: str = DEFAULT_LESSON_SUFFIX,
+        reserved_stems: frozenset[str] = frozenset(),
     ) -> Path:
         """Ermittelt einen kollisionsfreien Stunden-Pfad mit numerischem Suffix.
+
+        Ein Kandidat ist belegt, wenn die Datei existiert (und nicht
+        ``current_path`` ist) oder sein Stem in ``reserved_stems`` steht. So
+        verhindert „Einheit umbenennen“ auch Kollisionen mit dem anderen
+        Einheitenordner und mit der anderen Endung (gleicher Stem = gleicher Link).
 
         Args:
             target_dir: Zielverzeichnis.
@@ -69,10 +75,21 @@ class FileSystemLessonFileRepository:
             current_path: Bestehender Pfad, der nicht als Kollision zählt.
             suffix: Dateiendung des Ergebnisses (``.md`` oder ``.ebw``), damit
                 Umbenennen/Einfügen die Endung der Quelle erhält.
+            reserved_stems: Zusätzlich belegte Stems in ``str.casefold``-Form;
+                der Aufrufer nimmt den eigenen Stem selbst heraus.
+
+        Returns:
+            Erster freier Pfad: ``<stem_base><suffix>``, sonst ``<stem_base> 2<suffix>`` usw.
         """
+
+        def _taken(candidate: Path) -> bool:
+            if candidate.stem.casefold() in reserved_stems:
+                return True
+            return candidate.exists() and (current_path is None or candidate.resolve() != current_path.resolve())
+
         candidate = target_dir / f"{stem_base}{suffix}"
         number = 2
-        while candidate.exists() and (current_path is None or candidate.resolve() != current_path.resolve()):
+        while _taken(candidate):
             candidate = target_dir / f"{stem_base} {number}{suffix}"
             number += 1
         return candidate

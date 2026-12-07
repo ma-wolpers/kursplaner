@@ -24,7 +24,7 @@ class _StubLessonTransfer:
         return self.lesson_path
 
     @staticmethod
-    def compute_rename_target(link: Path, desired_stem: str) -> Path:
+    def compute_rename_target(_table: PlanTableData, link: Path, desired_stem: str) -> Path:
         return link.with_name(f"{desired_stem}.md")
 
     @staticmethod
@@ -163,3 +163,93 @@ def test_rename_without_plan_save_succeeds_for_intermediate_flow(tmp_path):
     assert result.target_path.exists()
     assert table.rows[0][1] == "[[gruen-6 02-06 Supertrumpf Kodierung]]"
     assert plan_repo.save_calls == 0
+
+
+def _collision_setup(tmp_path: Path) -> tuple[PlanTableData, Path, RenameLinkedFileForRowUseCase]:
+    """Kurs mit Einheit ``Einheiten/aa0001.md`` und echtem Transfer-Use-Case (Kollisionsprüfung)."""
+    from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
+    from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
+
+    plan_dir = tmp_path / "Inf gr9 26-2"
+    lesson_path = plan_dir / "Einheiten" / "aa0001.md"
+    _write_lesson(lesson_path, "")
+    table = PlanTableData(
+        markdown_path=plan_dir / "Inf gr9 26-2.md",
+        headers=["Datum", "Inhalt", "Thema/Ausfall"],
+        rows=[["08-12-26", "[[aa0001]]", ""]],
+        start_line=0,
+        end_line=0,
+        source_lines=[],
+        had_trailing_newline=False,
+        metadata={"Lerngruppe": "[[gr9]]"},
+    )
+    lesson_repo = FileSystemLessonRepository()
+    transfer = LessonTransferUseCase(lesson_repo, FileSystemLessonFileRepository())
+    usecase = RenameLinkedFileForRowUseCase(
+        plan_repo=cast(Any, _StubPlanRepository()),
+        lesson_transfer=transfer,
+        lesson_repo=lesson_repo,
+    )
+    return table, lesson_path, usecase
+
+
+def test_rename_avoids_stem_taken_in_alteinheiten(tmp_path):
+    """Ein Stem aus ``Alteinheiten/`` ist belegt: Umbenennen hängt ein Ziffern-Suffix an statt den Link zu teilen."""
+    table, lesson_path, usecase = _collision_setup(tmp_path)
+    _write_lesson(lesson_path.parent.parent / "Alteinheiten" / "Kodierung.md", "")
+
+    result = usecase.execute(
+        table=table, row_index=0, desired_stem="Kodierung", allow_rename=True, allow_plan_save=False
+    )
+
+    assert result.target_path == lesson_path.parent / "Kodierung 2.md"
+    assert "[[Kodierung 2]]" in table.rows[0][1]
+
+
+def test_rename_avoids_stem_taken_with_other_suffix(tmp_path):
+    """``Kodierung.ebw`` belegt den Link ``[[Kodierung]]`` auch für eine ``.md``-Einheit."""
+    table, lesson_path, usecase = _collision_setup(tmp_path)
+    (lesson_path.parent / "Kodierung.ebw").write_text("", encoding="utf-8")
+
+    result = usecase.execute(
+        table=table, row_index=0, desired_stem="Kodierung", allow_rename=True, allow_plan_save=False
+    )
+
+    assert result.target_path == lesson_path.parent / "Kodierung 2.md"
+
+
+def test_rename_without_suffix_rejects_stem_taken_in_alteinheiten(tmp_path):
+    """Ohne Suffix-Erlaubnis bricht das Umbenennen bei einer Kollision im anderen Ordner ab."""
+    table, lesson_path, usecase = _collision_setup(tmp_path)
+    _write_lesson(lesson_path.parent.parent / "Alteinheiten" / "Kodierung.md", "")
+
+    result = usecase.execute(
+        table=table,
+        row_index=0,
+        desired_stem="Kodierung",
+        allow_rename=True,
+        allow_plan_save=False,
+        allow_conflict_suffix=False,
+    )
+
+    assert result.proceed is False
+    assert result.error_message is not None and "Kodierung.md" in result.error_message
+    assert lesson_path.exists()
+    assert table.rows[0][1] == "[[aa0001]]"
+
+
+def test_rename_to_own_stem_is_no_conflict(tmp_path):
+    """Der eigene Stem zählt nicht als belegt (auch nicht in anderer Groß-/Kleinschreibung)."""
+    table, lesson_path, usecase = _collision_setup(tmp_path)
+
+    result = usecase.execute(
+        table=table,
+        row_index=0,
+        desired_stem="aa0001",
+        allow_rename=True,
+        allow_plan_save=False,
+        allow_conflict_suffix=False,
+    )
+
+    assert result.proceed is True
+    assert result.target_path == lesson_path

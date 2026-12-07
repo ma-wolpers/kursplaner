@@ -160,15 +160,51 @@ class LessonTransferUseCase:
         """Löst den aktuell verlinkten Stundenpfad einer Tabellenzeile auf."""
         return self.lesson_repo.resolve_row_link_path(table, row_index)
 
-    def compute_rename_target(self, link: Path, desired_stem: str) -> Path:
-        """Berechnet ein kollisionsfreies Rename-Ziel für eine bestehende Stunden-Datei."""
+    def stems_reserved_for_rename(self, table: PlanTableData, link: Path) -> frozenset[str]:
+        """Stems, die beim Umbenennen von *link* nicht vergeben werden dürfen.
+
+        Das sind alle vergebenen Stems beider Einheitenordner der Planung
+        (`LessonRepository.taken_lesson_stems`, gleicher Stem = gleicher Link)
+        ohne den eigenen Stem, damit Umbenennen auf den aktuellen Namen kein
+        Konflikt ist. Vergleich ohne Groß/Klein (``str.casefold``), weil
+        Windows-Dateisysteme und Obsidian-Links Groß/Klein nicht unterscheiden.
+
+        Args:
+            table: Planung, zu der die Einheit gehört.
+            link: Aktueller Pfad der umzubenennenden Stundendatei.
+
+        Returns:
+            Belegte Stems in ``casefold``-Form.
+        """
+        own = link.stem.casefold()
+        return frozenset(stem.casefold() for stem in self.lesson_repo.taken_lesson_stems(table)) - {own}
+
+    def compute_rename_target(self, table: PlanTableData, link: Path, desired_stem: str) -> Path:
+        """Berechnet ein kollisionsfreies Rename-Ziel für eine bestehende Stunden-Datei.
+
+        Belegt ist ein Stem, wenn er in einem der beiden Einheitenordner mit
+        beliebiger Endung vorkommt (`stems_reserved_for_rename`); dann hängt
+        `unique_markdown_path` ein Ziffern-Suffix an. Die Datei bleibt in ihrem
+        Ordner und behält ihre Endung.
+
+        Args:
+            table: Planung, zu der die Einheit gehört.
+            link: Aktueller Pfad der Stundendatei.
+            desired_stem: Gewünschter neuer Stem (wird bereinigt).
+
+        Returns:
+            Zielpfad; ``link`` selbst, wenn der bereinigte Wunsch leer ist.
+        """
         target_stem = sanitize_hour_title(desired_stem)
         if not target_stem:
             return link
 
-        stunden_dir = link.parent
         return self.lesson_file_repo.unique_markdown_path(
-            stunden_dir, target_stem, current_path=link, suffix=link.suffix or ".md"
+            link.parent,
+            target_stem,
+            current_path=link,
+            suffix=link.suffix or ".md",
+            reserved_stems=self.stems_reserved_for_rename(table, link),
         )
 
     def rename_lesson_file(self, link: Path, target: Path) -> Path:

@@ -108,7 +108,7 @@ def test_rename_and_paste_path_keep_ebw_suffix(tmp_path):
     transfer = LessonTransferUseCase(FileSystemLessonRepository(), FileSystemLessonFileRepository())
     table = _table(tmp_path / "Kurs", "")
 
-    assert transfer.compute_rename_target(link, "Brüche").name == "Brüche 2.ebw"
+    assert transfer.compute_rename_target(table, link, "Brüche").name == "Brüche 2.ebw"
     assert transfer.new_pasted_lesson_path(table, ".ebw").suffix == ".ebw"
     assert transfer.new_pasted_lesson_path(table).suffix == ".md"
     transfer.validate_lesson_markdown(link)

@@ -79,14 +79,16 @@ class RenameLinkedFileForRowUseCase:
             return RenameLinkedFileResult(proceed=True, target_path=None)
 
         if allow_conflict_suffix:
-            target = self.lesson_transfer.compute_rename_target(link, desired_stem)
+            target = self.lesson_transfer.compute_rename_target(table, link, desired_stem)
         else:
             normalized_stem = sanitize_hour_title(desired_stem)
             if not normalized_stem:
                 target = link
             else:
                 target = link.with_name(f"{normalized_stem}{link.suffix or '.md'}")
-                if target.exists() and target.resolve() != link.resolve():
+                reserved = self.lesson_transfer.stems_reserved_for_rename(table, link)
+                taken_elsewhere = normalized_stem.casefold() in reserved
+                if taken_elsewhere or (target.exists() and target.resolve() != link.resolve()):
                     return RenameLinkedFileResult(
                         proceed=False,
                         error_message=(f"Verschieben abgebrochen: Zielname existiert bereits:\n{target.name}"),

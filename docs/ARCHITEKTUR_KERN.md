@@ -1115,6 +1115,11 @@ zuerst, sonst teilende Sequenz).
 - Pfade neuer Einheiten (Zufallscode, eindeutig über `.md`/`.ebw` und `Einheiten`/`Alteinheiten`) vergibt nur
   `plan_table_file_repository.new_lesson_path` (Port `LessonRepository.new_lesson_path`) – für Anlegen und Einfügen.
   `unique_markdown_path` (Nummern-Suffix) dient nur noch „Einheit umbenennen“.
+- **Belegte Stems, eine Quelle:** `plan_table_file_repository.managed_lesson_stems(plan_dir)` (Port
+  `LessonRepository.taken_lesson_stems`) liefert die Stems beider Einheitenordner über beide Endungen. Es gilt: gleicher Stem = gleicher Link.
+  Diese Menge nutzen `new_lesson_path` und das Umbenennen (`LessonTransferUseCase.stems_reserved_for_rename` →
+  `unique_markdown_path(reserved_stems=…)` bzw. Abbruch in `RenameLinkedFileForRowUseCase` ohne Suffix-Erlaubnis).
+  Verglichen wird ohne Groß/Klein (`casefold`).
 - **Ordner folgt Datum:** Ob eine Einheit in `Einheiten/` oder `Alteinheiten/` liegt, entscheidet allein
   `lesson_directory.lesson_dir_name_for_date` (Datum vor heute → Archiv, sonst `Einheiten/`). Angewendet wird die Regel
   nur beim Programmstart von `SyncLessonFoldersByDateUseCase`, und zwar in beide Richtungen. Maßgeblich ist das späteste Datum aller Zeilen,

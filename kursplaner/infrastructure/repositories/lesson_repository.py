@@ -17,6 +17,7 @@ from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     load_linked_lesson,
     load_partial_lesson_frontmatter,
     load_raw_linked_lesson_frontmatter,
+    managed_lesson_stems,
     new_lesson_path,
     save_linked_lesson_yaml,
 )
@@ -194,6 +195,10 @@ class FileSystemLessonRepository:
     def new_lesson_path(self, plan_table: PlanTableData, suffix: str = ".md") -> Path:
         """Kollisionsfreier Zufallspfad für eine neue Einheit (`plan_table_file_repository.new_lesson_path`)."""
         return new_lesson_path(plan_table.markdown_path.parent, suffix)
+
+    def taken_lesson_stems(self, plan_table: PlanTableData) -> set[str]:
+        """Vergebene Stems beider Einheitenordner (`plan_table_file_repository.managed_lesson_stems`)."""
+        return managed_lesson_stems(plan_table.markdown_path.parent)
 
     def read_lesson_section(self, lesson_path: Path, heading: str) -> tuple[str, ...]:
         """Zeilen eines ``##``-Abschnitts im Body (immer frisch von der Platte; `markdown_section_files`)."""

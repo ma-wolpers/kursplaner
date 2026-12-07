@@ -417,6 +417,21 @@ class LessonRepository(Protocol):
         """
         ...
 
+    def taken_lesson_stems(self, plan_table: PlanTableData) -> set[str]:
+        """Alle vergebenen Einheiten-Stems einer Planung (beide Einheitenordner, beide Endungen).
+
+        Gleicher Stem heißt gleicher Wiki-Link. Wer einen Stem vergibt oder
+        ändert (Anlegen, Umbenennen), muss deshalb gegen diese Menge prüfen,
+        nicht nur gegen den eigenen Ordner.
+
+        Args:
+            plan_table: Planung, deren Einheitenordner geprüft werden.
+
+        Returns:
+            Stems ohne Endung aus ``Einheiten/`` und ``Alteinheiten/``.
+        """
+        ...
+
     def read_lesson_section(self, lesson_path: Path, heading: str) -> tuple[str, ...]:
         """Liest die Zeilen eines ``##``-Abschnitts im Body einer Stunden-Datei.
 
@@ -638,6 +653,7 @@ class LessonFileRepository(Protocol):
         stem_base: str,
         current_path: Path | None = None,
         suffix: str = ".md",
+        reserved_stems: frozenset[str] = frozenset(),
     ) -> Path:
         """Ermittelt einen kollisionsfreien Stunden-Dateipfad.
 
@@ -646,6 +662,10 @@ class LessonFileRepository(Protocol):
             stem_base: Gewünschter Basis-Stem.
             current_path: Optionaler bestehender Pfad, der als gleichwertig gilt.
             suffix: Endung des Ergebnisses (``.md`` oder ``.ebw``).
+            reserved_stems: Zusätzlich belegte Stems, in Kleinschreibung
+                (``str.casefold``), z. B. aus dem anderen Einheitenordner oder
+                mit anderer Endung. Ein Kandidat kollidiert, wenn die Datei
+                existiert oder sein Stem hier steht.
 
         Returns:
             Kollisionsfreier Dateipfad mit der gewünschten Endung.

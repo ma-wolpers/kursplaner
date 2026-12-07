@@ -5,7 +5,6 @@ from pathlib import Path
 from bw_libs.app_paths import atomic_write_text
 from bw_libs.safe_read import read_or_default
 from kursplaner.core.domain.lesson_directory import (
-    LESSON_DIR_ARCHIVE,
     managed_lesson_dir_names,
     resolve_lesson_dir,
 )
@@ -56,6 +55,7 @@ __all__ = [
     "load_raw_linked_lesson_frontmatter",
     "create_linked_lesson_file",
     "new_lesson_path",
+    "managed_lesson_stems",
     "sync_thema_ausfall_to_plan_row",
     "get_row_link_path",
     "validate_managed_markdown_yaml",
@@ -234,6 +234,29 @@ def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = 
     atomic_write_text(lesson.lesson_path, frontmatter + body, encoding="utf-8")
 
 
+def managed_lesson_stems(plan_dir: Path) -> set[str]:
+    """Alle vergebenen Einheiten-Stems einer Planung – einzige Quelle für Namenskollisionen.
+
+    Ein Wiki-Link ``[[stem]]`` wird über beide Einheitenordner
+    (`managed_lesson_dir_names`: ``Einheiten/`` vor ``Alteinheiten/``) und beide
+    Endungen (``.md`` vor ``.ebw``) aufgelöst. Zwei Dateien mit gleichem Stem
+    teilen sich also einen Link, egal in welchem Ordner und mit welcher Endung
+    sie liegen. Diese Menge nutzen `new_lesson_path` (neue Einheiten) und das
+    Umbenennen (Port `LessonRepository.taken_lesson_stems`).
+
+    Args:
+        plan_dir: Ordner der Plan-Datei.
+
+    Returns:
+        Stems (ohne Endung) aller Stundendateien in beiden Einheitenordnern;
+        fehlende Ordner tragen nichts bei.
+    """
+    stems: set[str] = set()
+    for dir_name in managed_lesson_dir_names():
+        stems |= lesson_stems(plan_dir / dir_name)
+    return stems
+
+
 def new_lesson_path(plan_dir: Path, suffix: str = ".md") -> Path:
     """Pfad für eine neue Einheit – **einzige** Stelle, die neue Einheiten-Dateinamen vergibt.
 
@@ -252,8 +275,7 @@ def new_lesson_path(plan_dir: Path, suffix: str = ".md") -> Path:
         Kollisionsfreier Pfad im Einheitenverzeichnis.
     """
     stunden_dir = resolve_lesson_dir(plan_dir, create_if_missing=True)
-    existing_stems = lesson_stems(stunden_dir) | lesson_stems(plan_dir / LESSON_DIR_ARCHIVE)
-    return stunden_dir / f"{generate_random_lesson_stem(existing_stems)}{suffix}"
+    return stunden_dir / f"{generate_random_lesson_stem(managed_lesson_stems(plan_dir))}{suffix}"
 
 
 def create_linked_lesson_file(
