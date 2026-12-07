@@ -202,7 +202,47 @@ def step_restore_pull() -> None:
     check("Rücknahme: Link ohne Datei rückt nicht nach", "fehlt00" not in after[4][1], after[4])
 
 
-STEPS = [step_open, step_repair, step_warnings, step_delete_pull, step_ausfall_lzk, step_ausfall_ub, step_restore_pull]
+def _too_wide_cells() -> list[str]:
+    """Zellen, die mehr Breite anfordern als ihre Spalte (dann liefe das Grid gegen die Kopfzeile)."""
+    app.update_idletasks()
+    width = app.day_column_width
+    return [
+        f"{key}: {cell.winfo_reqwidth()}px" for key, cell in app.cell_widgets.items() if cell.winfo_reqwidth() > width
+    ]
+
+
+def step_text_font() -> None:
+    """Einstellung „Schrift der Textfelder“: Zellen folgen ihr und passen bei jeder Schrift in ihre Spalte."""
+    from bw_gui.dialogs import TEXT_FONT_FAMILY_KEY, TEXT_FONT_SIZE_KEY
+    from bw_gui.theming import TEXT_FONT_ITALIC_NAME, TEXT_FONT_NAME
+
+    from kursplaner.core.config.ui_preferences_store import TextFontSettings, load_text_font_settings
+
+    fonts = {str(cell.cget("font")) for cell in app.cell_widgets.values()}
+    check("Zellen nutzen die Textfeld-Schrift", fonts <= {TEXT_FONT_NAME, TEXT_FONT_ITALIC_NAME}, fonts)
+    check("Standardschrift: Zellen passen in die Spalte", not _too_wide_cells(), _too_wide_cells()[:3])
+    controller = app.path_settings_controller
+    for family, size in (("Segoe UI", 20), ("Consolas", 20), ("Consolas", 10)):
+        values = {TEXT_FONT_FAMILY_KEY: family, TEXT_FONT_SIZE_KEY: size}
+        controller.on_text_font_live(values)
+        controller.on_text_font_commit(values)
+        too_wide = _too_wide_cells()
+        check(f"{family} {size} pt: Zellen passen in die Spalte", not too_wide, too_wide[:3])
+    check(
+        "Schrift gespeichert", load_text_font_settings() == TextFontSettings("Consolas", 10), load_text_font_settings()
+    )
+
+
+STEPS = [
+    step_open,
+    step_repair,
+    step_warnings,
+    step_delete_pull,
+    step_ausfall_lzk,
+    step_ausfall_ub,
+    step_restore_pull,
+    step_text_font,
+]
 
 
 def run_step(index: int = 0) -> None:
