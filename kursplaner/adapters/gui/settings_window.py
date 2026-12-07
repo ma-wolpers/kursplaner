@@ -1,15 +1,23 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from datetime import time
 
-from bw_gui.dialogs import (
-    SettingsDialogSpec,
-    SettingsFieldSpec,
-    SettingsSectionSpec,
-    open_tabbed_settings_dialog,
-)
+from bw_gui.dialogs import open_tabbed_settings_dialog
 
 from kursplaner.adapters.gui.dialog_services import filedialog, messagebox
+from kursplaner.adapters.gui.settings_spec import (
+    COURSE_OVERVIEW_HIGHLIGHT_DAYS_KEY,
+    NEXT_UNIT_CUTOFF_HOUR_KEY,
+    NEXT_UNIT_CUTOFF_MINUTE_KEY,
+    NEXT_UNIT_MODE_KEY,
+    SCHOOL_WIDE_CANCELLATIONS_PATH_KEY,
+    SHOW_KOMPETENZEN_KEY,
+    SHOW_STUNDENZIEL_KEY,
+    UB_CUTOFF_HOUR_KEY,
+    UB_CUTOFF_MINUTE_KEY,
+    build_settings_spec,
+)
 from kursplaner.core.config.ui_preferences_store import (
     NEXT_UNIT_MODE_FEST,
     NEXT_UNIT_MODE_STARTZEIT,
@@ -22,170 +30,6 @@ from kursplaner.core.domain.course_kc_context import (
     course_kc_context,
 )
 from kursplaner.core.usecases.path_settings_usecase import PathSettingsUseCase
-
-_UB_CUTOFF_HOUR_KEY = "ub_past_cutoff_hour"
-_UB_CUTOFF_MINUTE_KEY = "ub_past_cutoff_minute"
-_COURSE_OVERVIEW_HIGHLIGHT_DAYS_KEY = "course_overview_highlight_days"
-_SHOW_KOMPETENZEN_KEY = "lesson_builder_show_kompetenzen"
-_SHOW_STUNDENZIEL_KEY = "lesson_builder_show_stundenziel"
-_SCHOOL_WIDE_CANCELLATIONS_PATH_KEY = "school_wide_cancellations_path"
-_NEXT_UNIT_MODE_KEY = "next_unit_mode"
-_NEXT_UNIT_CUTOFF_HOUR_KEY = "next_unit_cutoff_hour"
-_NEXT_UNIT_CUTOFF_MINUTE_KEY = "next_unit_cutoff_minute"
-
-
-def _build_settings_spec(path_settings_usecase: PathSettingsUseCase) -> SettingsDialogSpec:
-    """Create the shared tabbed settings spec for Kursplaner settings."""
-
-    path_fields = tuple(
-        SettingsFieldSpec(
-            key=field.key,
-            label=field.label,
-            field_type="string",
-            hint=field.help_text,
-        )
-        for field in path_settings_usecase.path_field_definitions()
-    )
-
-    return SettingsDialogSpec(
-        sections=(
-            SettingsSectionSpec(
-                key="paths",
-                label="Pfad-Einstellungen",
-                fields=path_fields,
-            ),
-            SettingsSectionSpec(
-                key="ub_past_cutoff",
-                label="UB-Vergangenheitsregel",
-                fields=(
-                    SettingsFieldSpec(
-                        key=_UB_CUTOFF_HOUR_KEY,
-                        label="UB-Cutoff Stunde",
-                        field_type="int",
-                        default=15,
-                        min_value=0,
-                        max_value=23,
-                        hint="UBs am aktuellen Datum gelten ab dieser Uhrzeit als Vergangenheit.",
-                    ),
-                    SettingsFieldSpec(
-                        key=_UB_CUTOFF_MINUTE_KEY,
-                        label="UB-Cutoff Minute",
-                        field_type="int",
-                        default=0,
-                        min_value=0,
-                        max_value=59,
-                        hint="24h-Format.",
-                    ),
-                ),
-            ),
-            SettingsSectionSpec(
-                key="lesson_builder_fields",
-                label="Einheit planen: optionale Felder",
-                fields=(
-                    SettingsFieldSpec(
-                        key=_SHOW_KOMPETENZEN_KEY,
-                        label="Kompetenzen anzeigen",
-                        field_type="bool",
-                        default=True,
-                    ),
-                    SettingsFieldSpec(
-                        key=_SHOW_STUNDENZIEL_KEY,
-                        label="Stundenziel anzeigen",
-                        field_type="bool",
-                        default=True,
-                    ),
-                ),
-            ),
-            SettingsSectionSpec(
-                key="next_unit",
-                label="Nächste Einheit",
-                fields=(
-                    SettingsFieldSpec(
-                        key=_NEXT_UNIT_MODE_KEY,
-                        label="Nächste Einheit bestimmen anhand",
-                        field_type="enum",
-                        enum_values=(NEXT_UNIT_MODE_STARTZEIT, NEXT_UNIT_MODE_FEST),
-                        default=NEXT_UNIT_MODE_STARTZEIT,
-                        hint=(
-                            f"'{NEXT_UNIT_MODE_STARTZEIT}' = tatsächliche Startzeit der jeweiligen Einheit "
-                            f"(Standard); '{NEXT_UNIT_MODE_FEST}' = einzelner globaler Cutoff-Zeitpunkt."
-                        ),
-                    ),
-                    SettingsFieldSpec(
-                        key=_NEXT_UNIT_CUTOFF_HOUR_KEY,
-                        label="Cutoff Stunde",
-                        field_type="int",
-                        default=15,
-                        min_value=0,
-                        max_value=23,
-                        visible_when=(_NEXT_UNIT_MODE_KEY, NEXT_UNIT_MODE_FEST),
-                    ),
-                    SettingsFieldSpec(
-                        key=_NEXT_UNIT_CUTOFF_MINUTE_KEY,
-                        label="Cutoff Minute",
-                        field_type="int",
-                        default=0,
-                        min_value=0,
-                        max_value=59,
-                        hint="24h-Format.",
-                        visible_when=(_NEXT_UNIT_MODE_KEY, NEXT_UNIT_MODE_FEST),
-                    ),
-                ),
-            ),
-            SettingsSectionSpec(
-                key="course_overview",
-                label="Kursübersicht",
-                fields=(
-                    SettingsFieldSpec(
-                        key=_COURSE_OVERVIEW_HIGHLIGHT_DAYS_KEY,
-                        label="Fett-Hervorhebung nächste Einheit (Tage)",
-                        field_type="int",
-                        default=5,
-                        min_value=0,
-                        max_value=60,
-                        hint="Einträge im Zeitraum 0..N Tage werden fett dargestellt.",
-                    ),
-                ),
-            ),
-            SettingsSectionSpec(
-                key="new_courses",
-                label="Neue Kurse",
-                fields=(
-                    SettingsFieldSpec(
-                        key=BUNDESLAND_KEY,
-                        label="Standard-Bundesland",
-                        field_type="string",
-                        hint="Vorbelegung im Dialog „Neuer Kurs“, z. B. Niedersachsen.",
-                    ),
-                    SettingsFieldSpec(
-                        key=SCHULFORM_KEY,
-                        label="Standard-Schulform",
-                        field_type="string",
-                        hint=(
-                            "Vorbelegung im Dialog „Neuer Kurs“, z. B. IGS. Bundesland und Schulform "
-                            "bestimmen, welche Kerncurriculum-Einträge des Kompetenznetzes für den Kurs gelten."
-                        ),
-                    ),
-                ),
-            ),
-            SettingsSectionSpec(
-                key="school_wide_cancellations",
-                label="Schulweite Ausfälle",
-                fields=(
-                    SettingsFieldSpec(
-                        key=_SCHOOL_WIDE_CANCELLATIONS_PATH_KEY,
-                        label="Speicherort (Pfad zur JSON-Datei)",
-                        field_type="string",
-                        hint=(
-                            "Leer = Standardablage außerhalb des Projekt-Repos unter ~/.kursplaner/.\n"
-                            "Sonst ein frei wählbarer absoluter Pfad, z. B. in einem synchronisierten Ordner. "
-                            "Bestehende Einträge werden beim Wechsel automatisch mitgenommen."
-                        ),
-                    ),
-                ),
-            ),
-        )
-    )
 
 
 def _initial_values(
@@ -200,15 +44,15 @@ def _initial_values(
     course_kc_defaults: CourseKcContext,
 ) -> dict[str, object]:
     values: dict[str, object] = {key: value for key, value in path_values.items()}
-    values[_UB_CUTOFF_HOUR_KEY] = int(ub_past_cutoff_time.hour)
-    values[_UB_CUTOFF_MINUTE_KEY] = int(ub_past_cutoff_time.minute)
-    values[_SHOW_KOMPETENZEN_KEY] = bool(lesson_builder_field_settings.show_kompetenzen)
-    values[_SHOW_STUNDENZIEL_KEY] = bool(lesson_builder_field_settings.show_stundenziel)
-    values[_COURSE_OVERVIEW_HIGHLIGHT_DAYS_KEY] = max(0, min(60, int(course_overview_highlight_days)))
-    values[_SCHOOL_WIDE_CANCELLATIONS_PATH_KEY] = str(school_wide_cancellations_path or "")
-    values[_NEXT_UNIT_MODE_KEY] = next_unit_mode
-    values[_NEXT_UNIT_CUTOFF_HOUR_KEY] = int(next_unit_cutoff_time.hour)
-    values[_NEXT_UNIT_CUTOFF_MINUTE_KEY] = int(next_unit_cutoff_time.minute)
+    values[UB_CUTOFF_HOUR_KEY] = int(ub_past_cutoff_time.hour)
+    values[UB_CUTOFF_MINUTE_KEY] = int(ub_past_cutoff_time.minute)
+    values[SHOW_KOMPETENZEN_KEY] = bool(lesson_builder_field_settings.show_kompetenzen)
+    values[SHOW_STUNDENZIEL_KEY] = bool(lesson_builder_field_settings.show_stundenziel)
+    values[COURSE_OVERVIEW_HIGHLIGHT_DAYS_KEY] = max(0, min(60, int(course_overview_highlight_days)))
+    values[SCHOOL_WIDE_CANCELLATIONS_PATH_KEY] = str(school_wide_cancellations_path or "")
+    values[NEXT_UNIT_MODE_KEY] = next_unit_mode
+    values[NEXT_UNIT_CUTOFF_HOUR_KEY] = int(next_unit_cutoff_time.hour)
+    values[NEXT_UNIT_CUTOFF_MINUTE_KEY] = int(next_unit_cutoff_time.minute)
     values[BUNDESLAND_KEY] = course_kc_defaults.bundesland or ""
     values[SCHULFORM_KEY] = course_kc_defaults.schulform or ""
     return values
@@ -223,21 +67,21 @@ def _extract_path_values(payload: dict[str, object], path_settings_usecase: Path
 
 
 def _extract_cutoff_time(payload: dict[str, object]) -> time:
-    hour = int(payload.get(_UB_CUTOFF_HOUR_KEY, 15))
-    minute = int(payload.get(_UB_CUTOFF_MINUTE_KEY, 0))
+    hour = int(payload.get(UB_CUTOFF_HOUR_KEY, 15))
+    minute = int(payload.get(UB_CUTOFF_MINUTE_KEY, 0))
     hour = max(0, min(23, hour))
     minute = max(0, min(59, minute))
     return time(hour=hour, minute=minute)
 
 
 def _extract_next_unit_mode(payload: dict[str, object]) -> str:
-    raw = payload.get(_NEXT_UNIT_MODE_KEY, NEXT_UNIT_MODE_STARTZEIT)
+    raw = payload.get(NEXT_UNIT_MODE_KEY, NEXT_UNIT_MODE_STARTZEIT)
     return raw if raw in (NEXT_UNIT_MODE_STARTZEIT, NEXT_UNIT_MODE_FEST) else NEXT_UNIT_MODE_STARTZEIT
 
 
 def _extract_next_unit_cutoff_time(payload: dict[str, object]) -> time:
-    hour = int(payload.get(_NEXT_UNIT_CUTOFF_HOUR_KEY, 15))
-    minute = int(payload.get(_NEXT_UNIT_CUTOFF_MINUTE_KEY, 0))
+    hour = int(payload.get(NEXT_UNIT_CUTOFF_HOUR_KEY, 15))
+    minute = int(payload.get(NEXT_UNIT_CUTOFF_MINUTE_KEY, 0))
     hour = max(0, min(23, hour))
     minute = max(0, min(59, minute))
     return time(hour=hour, minute=minute)
@@ -245,18 +89,18 @@ def _extract_next_unit_cutoff_time(payload: dict[str, object]) -> time:
 
 def _extract_lesson_builder_settings(payload: dict[str, object]) -> LessonBuilderFieldSettings:
     return LessonBuilderFieldSettings(
-        show_kompetenzen=bool(payload.get(_SHOW_KOMPETENZEN_KEY, True)),
-        show_stundenziel=bool(payload.get(_SHOW_STUNDENZIEL_KEY, True)),
+        show_kompetenzen=bool(payload.get(SHOW_KOMPETENZEN_KEY, True)),
+        show_stundenziel=bool(payload.get(SHOW_STUNDENZIEL_KEY, True)),
     )
 
 
 def _extract_school_wide_cancellations_path(payload: dict[str, object]) -> str:
-    raw = payload.get(_SCHOOL_WIDE_CANCELLATIONS_PATH_KEY, "")
+    raw = payload.get(SCHOOL_WIDE_CANCELLATIONS_PATH_KEY, "")
     return str(raw).strip()
 
 
 def _extract_course_overview_highlight_days(payload: dict[str, object]) -> int:
-    raw = payload.get(_COURSE_OVERVIEW_HIGHLIGHT_DAYS_KEY, 5)
+    raw = payload.get(COURSE_OVERVIEW_HIGHLIGHT_DAYS_KEY, 5)
     if isinstance(raw, bool):
         return 5
     if isinstance(raw, int):
@@ -324,6 +168,9 @@ def open_settings_dialog(
     on_next_unit_cutoff_time_saved=None,
     course_kc_defaults: CourseKcContext | None = None,
     on_course_kc_defaults_saved=None,
+    text_font_values: Callable[[], Mapping[str, object]] | None = None,
+    on_text_font_live: Callable[[dict[str, object]], None] | None = None,
+    on_text_font_commit: Callable[[dict[str, object]], None] | None = None,
     theme_key: str | None = None,
     path_settings_usecase: PathSettingsUseCase | None = None,
 ) -> None:
@@ -332,12 +179,20 @@ def open_settings_dialog(
     `on_school_wide_cancellations_path_saved` darf `RuntimeError` werfen (z. B.
     Zielort nicht beschreibbar) - der Dialog bleibt dann geöffnet, zeigt den
     Fehler und übernimmt keinen der anderen Settings-Werte in diesem Durchlauf.
+
+    Die Textfeld-Schrift (Sektion „Anzeige“, Felder aus bw-gui) läuft nicht über
+    den Ergebnis-Pfad, sondern über die bw-gui-Callbacks: ``on_text_font_live``
+    wendet sie beim Auswählen an (``on_live_apply``), ``on_text_font_commit``
+    speichert sie bei Übernehmen/Speichern und bei Abbrechen nach einer
+    Live-Änderung (``on_commit``, bw-gui ``TOGGLE_CONTRACT.md``). Beide bekommen
+    alle Dialogwerte und lesen nur die Schriftschlüssel. ``text_font_values``
+    liefert vor jedem (Wieder-)Öffnen die frisch gespeicherte Wahl.
     """
 
     if path_settings_usecase is None:
         raise RuntimeError("PathSettingsUseCase fehlt in SettingsWindow-Verdrahtung.")
 
-    spec = _build_settings_spec(path_settings_usecase)
+    spec = build_settings_spec(path_settings_usecase)
     active_path_values = dict(path_values)
     active_cutoff = ub_past_cutoff_time or time(hour=15, minute=0)
     active_lesson_builder_settings = lesson_builder_field_settings or LessonBuilderFieldSettings()
@@ -364,6 +219,8 @@ def open_settings_dialog(
             next_unit_cutoff_time=active_next_unit_cutoff_time,
             course_kc_defaults=active_course_kc_defaults,
         )
+        if text_font_values is not None:
+            payload.update(text_font_values())
         result = open_tabbed_settings_dialog(
             master,
             title="Einstellungen",
@@ -371,6 +228,8 @@ def open_settings_dialog(
             spec=spec,
             initial_values=payload,
             initial_section=active_section,
+            on_live_apply=on_text_font_live,
+            on_commit=on_text_font_commit,
         )
         if result is None:
             return

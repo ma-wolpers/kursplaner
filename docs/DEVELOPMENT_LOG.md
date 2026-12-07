@@ -7,6 +7,13 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Textfeld-Schrift einstellbar (2026-12-07, Nutzerregel: mit bw-guis Schriftänderung muss die Einstellung in jedem Repo kommen).
+  - Anlass: bw-gui `47f63f3` gibt allen `Text`-Feldern ohne eigene Schrift den Named Font `BwTextFont` (Consolas 10) statt Courier New; Kursplaner hatte dazu keine Einstellung. bw-gui `8b717bd` liefert die Felder fertig (`bw_gui.dialogs.text_font_settings`).
+  - Speicher: `ui_preferences_store.TextFontSettings` (Rohwerte, `None` = nicht gesetzt, nur Typprüfung, keine Standardliterale im Kern), `load_/save_text_font_settings`, JSON-Schlüssel `text_font`.
+  - GUI: `adapters/gui/text_font_preferences.py` übersetzt Rohwerte ↔ bw-gui-Werte (`stored_text_font_values`, `save_text_font_from_values`, `apply_stored_text_font`). Dialog: Sektion `display` „Anzeige“ aus `text_font_settings_fields()`. Die Schrift läuft nur über bw-guis `on_live_apply`/`on_commit` (`MainWindowPathSettingsController.on_text_font_live`/`on_text_font_commit`), nicht über den Ergebnis-Pfad; Abbrechen nach Live-Änderung speichert sie (bw-gui `TOGGLE_CONTRACT.md`). Jedes (Wieder-)Öffnen liest sie frisch (`text_font_values`).
+  - Grid folgt (Nutzerentscheid): `_cell_font` liefert `TEXT_FONT_NAME`/`TEXT_FONT_ITALIC_NAME` statt `("Consolas", preview_font_size)`; `preview_font`/`preview_font_size` entfallen. Zellbreite `(day_column_width − _CELL_CHROME_PX) // text_font_char_width` statt `// 9`, damit die Zelle bei jeder Schrift in die Spalte passt (Tk misst Zeichen × Breite von „0“ plus Polster/Rahmen). Live-Änderung baut das Grid nur bei echter Änderung neu (`_applied_text_font`), Start wendet die Schrift vor `build_ui` an.
+  - Zeilenlimit: Spec-Aufbau und Feldschlüssel aus `settings_window.py` nach `adapters/gui/settings_spec.py` (`build_settings_spec`, Schlüssel jetzt öffentlich); `settings_window.py` 388 → 229 Code-Zeilen. `grid_renderer.py` 692 (Ausnahmetabelle §28 nachgeführt).
+  - Tests: `tests/test_text_font_preferences.py` (Speicher-Roundtrip/Fallback, Normalisierung, Commit nur Schrift, Sektion, Zell-Fonts, Grid-Neuaufbau nur bei Änderung); tote `preview_font`-Attribute aus zwei Grid-Test-Fakes entfernt.
 - Sequenzleiter: Datei-Code unter dem Datum (2026-12-07, Wunsch der Nutzerin).
   - `RungInfo.lesson_code` (aus `DayColumn.link` über `load_sequence_ladder_usecase.lesson_code`) ist die eine Quelle; die Formatregel bleibt allein `lesson_naming.is_random_lesson_stem`. `board_mapping._row_label` hängt den Code als dritte Zeile an (bw-gui zeigt Folgezeilen gedämpft, keine bw-gui-Änderung).
   - `GRENZE:` Einheiten mit Altnamen zeigen keinen Code (lange Namen würden die Beschriftungsspalte sprengen).

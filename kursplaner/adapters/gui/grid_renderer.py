@@ -4,7 +4,10 @@ from bw_gui.contracts import EventResult, KeyModifiers
 from bw_gui.contracts.pointer import Axis, wheel_axis
 from bw_gui.runtime import on_resize, ui
 from bw_gui.theming import (
+    TEXT_FONT_ITALIC_NAME,
+    TEXT_FONT_NAME,
     canvas_fill,
+    text_font_char_width,
     theme_canvas,
     theme_label_tinted,
     theme_label_token,
@@ -30,6 +33,10 @@ from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.warning_marker import WARNING_GLYPH
 from kursplaner.core.usecases.day_label_format import short_day_label
 from kursplaner.core.usecases.sync_topic_sequence_plans_usecase import view_blocks
+
+_CELL_PADX = 6
+# Je Seite: Polster + dickster Zellrahmen (2, Auswahl/UB) + Hervorhebungsrand (2).
+_CELL_CHROME_PX = 2 * (_CELL_PADX + 2 + 2)
 
 
 class GridRenderer:
@@ -570,9 +577,13 @@ class GridRenderer:
         widget.configure(font=self._cell_font(visual))
         apply_cell_visual(widget, visual)
 
-    def _cell_font(self, visual: CellVisual):
-        """Schrift einer Zelle (kursiv laut `CellVisual.italic`)."""
-        return ("Consolas", self.app.preview_font_size, "italic") if visual.italic else self.app.preview_font
+    def _cell_font(self, visual: CellVisual) -> str:
+        """Schrift einer Zelle: bw-guis Textfeld-Schrift, kursiv laut `CellVisual.italic`.
+
+        Named Fonts statt Tupel, damit die Zellen der Einstellung „Schrift der
+        Textfelder“ live folgen (bw-gui hält die kursive Variante synchron).
+        """
+        return TEXT_FONT_ITALIC_NAME if visual.italic else TEXT_FONT_NAME
 
     def _tooltip_text(self, day_index: int, help_text: str = "") -> str:
         """Hover-Text: Fehler/Warnungen der Spalte (live aus `day_columns`), dann die Feldhilfe."""
@@ -594,7 +605,11 @@ class GridRenderer:
 
     def _create_text_cell(self, parent: ui.Widget, text: str, visual: CellVisual, height_lines: int) -> ui.Text:
         """Erzeugt ein Text-Widget für eine Grid-Zelle; Darstellung aus `cell_visual`."""
-        width_chars = max(14, self.app.day_column_width // 9)
+        # Zeichen, die in die Spalte passen, aus der echten Zeichenbreite der gewählten Schrift.
+        # Tk fordert Zeichen x Breite von "0" PLUS Polster und Rahmen an; ohne den Abzug würde
+        # die Zelle breiter als `day_column_width` und das Grid liefe gegen die Kopfzeile auseinander.
+        text_px = self.app.day_column_width - _CELL_CHROME_PX
+        width_chars = max(14, text_px // text_font_char_width(parent))
         widget = ui.Text(
             parent,
             wrap="word",
@@ -603,7 +618,7 @@ class GridRenderer:
             font=self._cell_font(visual),
             relief="solid",
             borderwidth=1,
-            padx=6,
+            padx=_CELL_PADX,
             pady=2,
             undo=True,
         )

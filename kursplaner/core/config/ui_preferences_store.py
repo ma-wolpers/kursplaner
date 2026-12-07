@@ -22,6 +22,21 @@ _ROW_FILTER_KEY = "row_filter"
 _SCHOOL_WIDE_CANCELLATIONS_PATH_KEY = "school_wide_cancellations_path"
 _COURSE_KC_DEFAULTS_KEY = "course_kc_defaults"
 _UNIT_PREVIEW_KEY = "unit_preview"
+_TEXT_FONT_KEY = "text_font"
+
+
+@dataclass(frozen=True)
+class TextFontSettings:
+    """Gewählte Schrift aller Textfelder (auch der Grid-Zellen) als Rohwerte.
+
+    ``None`` heißt „nicht gesetzt“. Auswahl, Standard und Grenzen kennt nur
+    bw-gui (``bw_gui.dialogs.text_font_settings``); der Kern speichert deshalb
+    keine eigenen Standardwerte und prüft nur den Typ. Normalisiert wird in der
+    GUI-Schicht.
+    """
+
+    family: str | None = None
+    size: int | None = None
 
 
 @dataclass(frozen=True)
@@ -273,6 +288,26 @@ def save_unit_preview_settings(settings: UnitPreviewSettings) -> None:
     """Persistiert Breite und Schriftgröße der Einheitsvorschau."""
     payload = _load_payload()
     payload[_UNIT_PREVIEW_KEY] = {"width": int(settings.width), "zoom": int(settings.zoom)}
+    _save_payload(payload)
+
+
+def load_text_font_settings() -> TextFontSettings:
+    """Lädt die gewählte Textfeld-Schrift; fehlende oder falsch typisierte Werte werden ``None``."""
+    raw = _load_payload().get(_TEXT_FONT_KEY)
+    if not isinstance(raw, dict):
+        return TextFontSettings()
+    family = raw.get("family")
+    size = raw.get("size")
+    return TextFontSettings(
+        family=family if isinstance(family, str) and family.strip() else None,
+        size=size if isinstance(size, int) and not isinstance(size, bool) else None,
+    )
+
+
+def save_text_font_settings(settings: TextFontSettings) -> None:
+    """Persistiert die gewählte Textfeld-Schrift (andere Einstellungen bleiben erhalten)."""
+    payload = _load_payload()
+    payload[_TEXT_FONT_KEY] = {"family": settings.family, "size": settings.size}
     _save_payload(payload)
 
 

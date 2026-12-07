@@ -95,8 +95,6 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         self.auto_row_mode_var = ui.BooleanVar(value=True)
         self.auto_scroll_next_unit_var = ui.BooleanVar(value=True)
 
-        self.preview_font_size = 10
-        self.preview_font = ("Consolas", self.preview_font_size)
         self.day_column_width = 260
         self.min_day_column_width = 140
         self.max_day_column_width = 1200
@@ -189,6 +187,7 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         self.sequence_ladder_host = SequenceLadderHost(self)
         self.main_view_switcher = MainViewSwitcher(self)
 
+        self.path_settings_controller.apply_stored_text_font()  # vor Grid und Textfeldern
         self.screen_builder.build_ui(frame)
         self.screen_builder._bind_shortcuts()
         self.screen_builder._apply_theme()

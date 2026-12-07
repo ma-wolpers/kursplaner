@@ -295,8 +295,6 @@ def _real_renderer_for_remount(tk_root, *, field_value: str, pending_text: str |
         _estimate_visual_lines=lambda _text: 1,
         row_expanded={},
         expand_long_rows_var=SimpleNamespace(get=lambda: False),
-        preview_font=("Segoe UI", 10),
-        preview_font_size=10,
         collapsed_row_lines=1,
         day_column_width=260,
         _handle_ui_intent=lambda *a, **kw: None,

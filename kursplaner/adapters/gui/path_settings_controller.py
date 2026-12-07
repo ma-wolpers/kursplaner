@@ -3,8 +3,15 @@ from __future__ import annotations
 import pathlib
 from datetime import time
 
+from bw_gui.dialogs import apply_text_font_settings
+
 from kursplaner.adapters.gui.dialog_services import filedialog
 from kursplaner.adapters.gui.settings_window import open_settings_dialog
+from kursplaner.adapters.gui.text_font_preferences import (
+    apply_stored_text_font,
+    save_text_font_from_values,
+    stored_text_font_values,
+)
 from kursplaner.core.config.school_wide_cancellations_store import set_store_path_override
 from kursplaner.core.config.ui_preferences_store import (
     LessonBuilderFieldSettings,
@@ -32,6 +39,30 @@ class MainWindowPathSettingsController:
         """Initialisiert den Controller mit App-Referenz und Pfad-Use-Case."""
         self.app = app
         self.path_settings_usecase = PathSettingsUseCase()
+        # Zuletzt angewendete (Familie, Größe): das Grid wird nur bei echter Änderung neu gebaut.
+        self._applied_text_font: tuple[str, int] | None = None
+
+    def apply_stored_text_font(self) -> None:
+        """Wendet beim Start die gespeicherte Textfeld-Schrift an (vor dem Bau von Grid und Feldern)."""
+        self._applied_text_font = apply_stored_text_font(self.app)
+
+    def on_text_font_live(self, values: dict[str, object]) -> None:
+        """Wendet die Schrift aus dem Einstellungsdialog sofort an (bw-gui ``on_live_apply``).
+
+        Textfelder folgen dem Named Font von selbst; das Grid wird neu aufgebaut,
+        weil Zellbreite (in Zeichen) und Zeilenhöhen von der Schrift abhängen.
+        bw-gui ruft das auch nach Übernehmen/Speichern auf; ohne Änderung bleibt
+        das Grid stehen.
+        """
+        applied = apply_text_font_settings(self.app, values)
+        if applied != self._applied_text_font:
+            self._applied_text_font = applied
+            self.app._rebuild_grid()
+
+    @staticmethod
+    def on_text_font_commit(values: dict[str, object]) -> None:
+        """Speichert die Schrift (bw-gui ``on_commit``: Übernehmen, Speichern, Abbrechen nach Live-Änderung)."""
+        save_text_font_from_values(values)
 
     def pick_base_dir(self):
         """Öffnet einen Ordnerdialog und übernimmt den neuen Unterrichtspfad."""
@@ -83,6 +114,9 @@ class MainWindowPathSettingsController:
             on_next_unit_cutoff_time_saved=self.on_next_unit_cutoff_time_saved,
             course_kc_defaults=load_course_kc_defaults(),
             on_course_kc_defaults_saved=save_course_kc_defaults,
+            text_font_values=stored_text_font_values,
+            on_text_font_live=self.on_text_font_live,
+            on_text_font_commit=self.on_text_font_commit,
             theme_key=self.app.theme_var.get(),
             path_settings_usecase=self.path_settings_usecase,
         )
