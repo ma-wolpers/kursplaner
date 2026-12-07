@@ -64,6 +64,12 @@ def test_rows_run_top_down_with_dates_kinds_and_tints():
     assert rows[0].label == "Sprosse 3\n??" and rows[0].tint is None
 
 
+def test_row_label_shows_the_lesson_file_code_below_the_date():
+    rungs = (RungInfo("Mo 02.11.", RungKind.UNTERRICHT, 4, "md38md"), RungInfo("??", RungKind.OFFEN))
+    *_, bottom = board_rows(SequenceLadderView(Path("x.md"), "Brüche", LADDER, rungs))
+    assert bottom.label == "Sprosse 1\nMo 02.11.\nmd38md"
+
+
 A = card_key(BlockRef(0, LadderSide.INHALT, "A"))
 NETZ = card_key(BlockRef(0, LadderSide.PROZESS, "Netz"))
 

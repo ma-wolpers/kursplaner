@@ -1,7 +1,8 @@
 """Sequenzleiter ↔ bw-gui-CardBoard: einzige Übersetzungsstelle.
 
 Hier – und nur hier – stehen Spaltentitel, Lane-/Zeilenschlüssel, die
-Darstellung der Sprossen-Beschriftung (Datum + Typ-Kürzel) und die Zuordnung
+Darstellung der Sprossen-Beschriftung (Datum + Typ-Kürzel, darunter der
+6-stellige Code der Einheiten-Datei) und die Zuordnung
 Termin-Art → Farbton (aus `LESSON_KIND_TINTS`). Board-Kartenschlüssel kodieren
 einen `BlockRef` (Sprosse, Spalte, Text; `card_key`/`block_ref`), weil derselbe
 Text rechts in mehreren Sprossen stehen darf (§37). Leiter-Index 0 ist die unterste Sprosse,
@@ -141,7 +142,16 @@ def term_label(info: RungInfo) -> str:
 
 
 def _row_label(index: int, view: SequenceLadderView) -> str:
-    return f"Sprosse {index + 1}\n{term_label(view.rungs[index])}"
+    """Sprossen-Beschriftung: Nummer, Termin (`term_label`) und darunter der Datei-Code der Einheit.
+
+    Der Code (`RungInfo.lesson_code`) fehlt bei „??“-Sprossen und Einheiten ohne
+    Datei oder mit Altnamen; dann bleibt es bei zwei Zeilen.
+    """
+    info = view.rungs[index]
+    lines = [f"Sprosse {index + 1}", term_label(info)]
+    if info.lesson_code:
+        lines.append(info.lesson_code)
+    return "\n".join(lines)
 
 
 def _row_action(index: int, rung: LadderRung, view: SequenceLadderView) -> str | None:

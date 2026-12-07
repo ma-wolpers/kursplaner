@@ -23,7 +23,7 @@ from kursplaner.core.domain.sequence_ladder_ops import (
 )
 from kursplaner.core.domain.topic_sequence_runs import TopicSequence, TopicSequenceRun, compute_topic_sequences
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
-from kursplaner.core.usecases.load_sequence_ladder_usecase import RungKind, sequence_term_days
+from kursplaner.core.usecases.load_sequence_ladder_usecase import RungKind, rung_info, sequence_term_days
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from kursplaner.infrastructure.repositories.plan_table_file_repository import load_linked_lesson_yaml
 
@@ -92,6 +92,14 @@ def test_term_days_cover_members_and_inner_cancellations_of_every_run():
     ]
     sequence = TopicSequence("Brüche", (TopicSequenceRun("Brüche", (0, 2)), TopicSequenceRun("Brüche", (4,))))
     assert [d.row_index for d in sequence_term_days(days, sequence)] == [0, 1, 2, 4]
+
+
+def test_rung_info_carries_the_six_character_code_of_the_lesson_file_only(tmp_path):
+    coded = make_day_column(row_index=0, datum="02-11-26", link=tmp_path / "md38md.md", inhalt="[[md38md]]")
+    legacy = make_day_column(row_index=1, datum="03-11-26", link=tmp_path / "7b 11-03 Brüche.md", inhalt="[[x]]")
+    assert rung_info(coded).lesson_code == "md38md"
+    assert rung_info(legacy).lesson_code is None  # Altname: kein Code
+    assert rung_info(make_day_column(row_index=2, datum="04-11-26")).lesson_code is None  # keine Datei
 
 
 def test_a_shared_multi_topic_lzk_is_a_term_of_every_sequence_it_names(tmp_path):

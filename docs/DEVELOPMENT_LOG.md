@@ -7,6 +7,10 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Sequenzleiter: Datei-Code unter dem Datum (2026-12-07, Wunsch der Nutzerin).
+  - `RungInfo.lesson_code` (aus `DayColumn.link` über `load_sequence_ladder_usecase.lesson_code`) ist die eine Quelle; die Formatregel bleibt allein `lesson_naming.is_random_lesson_stem`. `board_mapping._row_label` hängt den Code als dritte Zeile an (bw-gui zeigt Folgezeilen gedämpft, keine bw-gui-Änderung).
+  - `GRENZE:` Einheiten mit Altnamen zeigen keinen Code (lange Namen würden die Beschriftungsspalte sprengen).
+  - Tests: `test_sequence_ladder_board_mapping.py` (Beschriftung), `test_sequence_ladder_usecases.py` (Code, Altname, ohne Datei).
 - Sichtbarer GUI-Test im Repo (2026-12-06, Wunsch der Nutzerin: Testumgebung sichern statt jedes Mal neu bauen).
   - Entscheidung: Ins Git kommt, was die Umgebung definiert (statische Fixture `tools/gui_e2e/fixture/`, `build_env.py`, `drive_gui.py`, `run.py`), nicht die gebaute Kopie (wäre doppelter Code und sofort veraltet). `run.py` baut sie bei jedem Lauf in Sekunden aus dem aktuellen Stand.
   - `build_env`: Code und `bw-gui/src` (Pfad über `ensure_bw_gui_on_path`) kopieren, Fixture kopieren, UB-Datei und UB-Übersicht über das UB-Repository erzeugen (Format nur dort), eigene `config/paths.json`; Ziel `<Temp>/kursplaner_gui_e2e`, keine Maschinenpfade im Repo. `COURSE_PLAN` ist die einzige Pfadangabe zum Testkurs, der Treiber bekommt sie übergeben.

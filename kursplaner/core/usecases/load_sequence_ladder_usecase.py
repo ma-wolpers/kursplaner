@@ -23,6 +23,7 @@ from typing import Protocol
 
 from kursplaner.core.domain.competence_wording import CompetenceWording
 from kursplaner.core.domain.day_column import DayColumn, days_by_row
+from kursplaner.core.domain.lesson_naming import is_random_lesson_stem
 from kursplaner.core.domain.sequence_ladder import BlockRef, LadderSide, SequenceLadder
 from kursplaner.core.domain.sequence_ladder_codec import LadderFormatError
 from kursplaner.core.domain.sequence_ladder_homes import RungKind, rung_kind
@@ -40,6 +41,7 @@ __all__ = [
     "RungInfo",
     "RungKind",
     "SequenceLadderView",
+    "lesson_code",
     "rung_info",
     "rung_infos",
     "sequence_term_days",
@@ -48,15 +50,18 @@ __all__ = [
 
 @dataclass(frozen=True)
 class RungInfo:
-    """Termin einer Sprosse: Kurzdatum (oder ``??``), Terminart und Plan-Zeile.
+    """Termin einer Sprosse: Kurzdatum (oder ``??``), Terminart, Plan-Zeile und Datei-Code.
 
     ``row_index`` ist die stabile Plan-Zeile des Termins (``None`` für „??“-Sprossen) –
     einzige Verbindung Sprosse ↔ Grid-Spalte (Auswahl-Sync der Leiter-Ansicht).
+    ``lesson_code`` ist der 6-stellige Code der verlinkten Einheiten-Datei
+    (`lesson_code`), ``None`` ohne Datei oder bei Altnamen.
     """
 
     date_label: str
     kind: RungKind
     row_index: int | None = None
+    lesson_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -124,9 +129,23 @@ def sequence_term_days(day_columns: Sequence[DayColumn], sequence: TopicSequence
     return [by_row[index] for index in sorted(rows)]
 
 
+def lesson_code(link: Path | None) -> str | None:
+    """6-stelliger Code einer Einheiten-Datei (ihr Dateiname ohne Endung, z. B. ``md38md``).
+
+    Nur Namen im Format neuer Einheiten zählen (`is_random_lesson_stem`, einzige
+    Formatregel); ältere, lange Dateinamen liefern ``None``, damit die
+    Sprossen-Beschriftung schmal bleibt.
+
+    Args:
+        link: Aufgelöster Pfad der verlinkten Datei (`DayColumn.link`) oder ``None``.
+    """
+    # GRENZE: Einheiten mit Altnamen (vor den Zufallscodes) zeigen in der Leiter keinen Code.
+    return link.stem if link is not None and is_random_lesson_stem(link.stem) else None
+
+
 def rung_info(day: DayColumn) -> RungInfo:
-    """Kurzdatum und Terminart einer Tagesspalte (auch für die Zielauswahl beim Zuordnen)."""
-    return RungInfo(short_day_label(day.datum), rung_kind(day), day.row_index)
+    """Kurzdatum, Terminart, Plan-Zeile und Datei-Code einer Tagesspalte (auch für die Zielauswahl)."""
+    return RungInfo(short_day_label(day.datum), rung_kind(day), day.row_index, lesson_code(day.link))
 
 
 def rung_infos(days: Sequence[DayColumn], rung_count: int) -> tuple[RungInfo, ...]:
