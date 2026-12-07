@@ -155,6 +155,20 @@ def test_plus_in_the_ideas_lane_adds_material_above_the_ideas(ladder):
     assert card.box[3] < cell.text_box[1]
 
 
+def test_leaving_an_empty_material_draft_for_the_idea_text_drops_it(ladder):
+    """Fund der Nutzerin: leeres Material per Enter, dann ins Ideenfeld – der Fehler blieb verwaist stehen."""
+    panel, controller, _dialogs, _moved = ladder
+    controller.add(BoardCell(rung_key(0), LANE_IDEEN))
+    press_key(panel.board.editor.field.text, "Return")
+    assert "Beschreibung" in panel.board.editor.error_message
+    panel.board.edit_text(BoardCell(rung_key(0), LANE_IDEEN))
+    assert panel.board.editor.error_message == ""
+    press_key(panel.board.editor.field.text, "Escape")
+    canvas = panel.board.key_widget
+    assert panel.board.editing is None and not [i for i in canvas.find_all() if canvas.type(i) == "window"]
+    assert controller.ladder.rung(0).material == ()
+
+
 def test_plus_lines_in_the_idea_text_become_material(ladder):
     panel, controller, _dialogs, _moved = ladder
     panel.board.edit_text(BoardCell(rung_key(0), LANE_IDEEN))
