@@ -7,6 +7,8 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- Halbjahres-Token aus einer Quelle (2026-12-07, Fund beim Parser-Bündeln, von der Nutzerin freigegeben): `ExportExpectedHorizonUseCase._extract_term_token`/`_schoolyear_from_term` waren inhaltlich identische Kopien von `export_date_formatting.extract_term_token`/`schoolyear_from_term`. Sie sind entfernt, der Use Case nutzt die Domänenfunktionen. Tests: Export-Tests unverändert grün.
+- Altnamen-Einheit im Kurs der Nutzerin umbenannt (2026-12-07, Einmal-Aktion außerhalb des Repos, mit Freigabe): `eyxfde 2` → Zufallscode, über `RenameLinkedFileForRowUseCase` (Datei + Plan-Link). Vorher wurde per Dateinamensuche geprüft, dass nur die Plan-Datei darauf verweist. Kein Code-Anteil.
 - Datums-Parser gebündelt (2026-12-07, Altfund aus dem Ordner-Fix, von der Nutzerin freigegeben).
   - Neu: `core/domain/date_parsing.py` mit `DAY_DATE_FORMATS` und `parse_day_date` (aus `export_date_formatting` verschoben, dort entfernt). Die 5 Formate schließen sich aus, die frühere unterschiedliche Reihenfolge in den Kopien änderte also kein Ergebnis.
   - Ersetzte Kopien: `overview_controller._parse_day_date` (exakte Formate jetzt über `parse_day_date`, die Such-Fallbacks für Kopftexte bleiben), `export_expected_horizon_usecase._parse_day_date` (entfernt), `day_label_format._ACCEPTED_FORMATS`, `selection_controller._format_short_date` (vollständige Kopie von `short_day_label`, entfernt), `lesson_naming.parse_mmdd`, `unterrichtsbesuch_policy.parse_ub_yy_mm_dd`, `validators.normalize_optional_start_date` (wirft weiter `ValidationError`), `plan_overview_query_usecase._parse_date` (entfernt), `course_rhythm` `ab`-Datum → `parse_plan_row_date`.

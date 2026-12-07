@@ -13,6 +13,7 @@ from kursplaner.core.domain.expected_horizon_cutoff import HorizonCutoff
 from kursplaner.core.domain.expected_horizon_files import default_adhoc_horizon_filename
 from kursplaner.core.domain.expected_horizon_pdf_layout import ExpectedHorizonPdfLayout
 from kursplaner.core.domain.expected_horizon_reconciliation import ReconciledHorizon, reconcile
+from kursplaner.core.domain.export_date_formatting import extract_term_token, schoolyear_from_term
 from kursplaner.core.domain.lesson_yaml_policy import lesson_list_entries
 from kursplaner.core.domain.oberthema_values import normalize_oberthemen
 from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date
@@ -117,25 +118,6 @@ class ExportExpectedHorizonUseCase:
         if parsed is None:
             return str(raw_value or "").strip()
         return parsed.strftime("%d.%m.%y")
-
-    @staticmethod
-    def _extract_term_token(table: PlanTableData) -> str:
-        candidates = [table.markdown_path.parent.name, table.markdown_path.stem]
-        for candidate in candidates:
-            parts = str(candidate).strip().split()
-            if not parts:
-                continue
-            token = parts[-1].strip()
-            if len(token) == 4 and token[2] == "-" and token[:2].isdigit() and token[3] in {"1", "2"}:
-                return token
-        raise RuntimeError("Halbjahr konnte aus dem Kursnamen nicht bestimmt werden (erwartet z. B. '25-2').")
-
-    @staticmethod
-    def _schoolyear_from_term(term_token: str) -> str:
-        year_short = int(term_token[:2])
-        start_year = 2000 + year_short
-        end_year_short = (year_short + 1) % 100
-        return f"{start_year}/{end_year_short:02d}"
 
     @classmethod
     def _strip_competency_prefix(cls, text: str) -> str:
@@ -263,9 +245,9 @@ class ExportExpectedHorizonUseCase:
         if not sections:
             raise RuntimeError("Für die ausgewählten Oberthemen gibt es vor dem Stichtag keine Unterrichtsstunden.")
 
-        term_token = self._extract_term_token(table)
+        term_token = extract_term_token(table)
         halfyear = term_token[-1]
-        schoolyear = self._schoolyear_from_term(term_token)
+        schoolyear = schoolyear_from_term(term_token)
 
         subject = str(table.metadata.get("Kursfach", "")).strip() or "Fach"
         group = strip_wiki_link(str(table.metadata.get("Lerngruppe", ""))).strip() or "Lerngruppe"
