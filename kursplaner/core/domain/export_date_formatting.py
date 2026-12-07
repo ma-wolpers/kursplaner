@@ -1,39 +1,14 @@
-"""Reine Datums-/Halbjahres-Formatierungshelfer für Export-Use-Cases.
+"""Reine Halbjahres-Formatierungshelfer für Export-Use-Cases.
 
 Diese Funktionen enthalten keine Fachentscheidungen über *was* exportiert wird,
-sondern ausschließlich Text-/Datumsformatierung, die von mehreren Export-Use-Cases
-(z. B. `ExportTopicUnitsPdfUseCase`) benötigt wird. Die Extraktion in ein eigenes
-Modul hält die aufrufenden Use-Case-Dateien innerhalb des Zeilenbudgets und macht
-die Formatierung unabhängig testbar.
+sondern ausschließlich Textformatierung, die von mehreren Export-Use-Cases
+(z. B. `ExportTopicUnitsPdfUseCase`) benötigt wird. Das Parsen von Datumstexten
+liegt in `core.domain.date_parsing` (`parse_day_date`).
 """
 
 from __future__ import annotations
 
-from datetime import date, datetime
-
 from kursplaner.core.domain.plan_table import PlanTableData
-
-_DATE_INPUT_PATTERNS = ("%Y-%m-%d", "%d.%m.%Y", "%d.%m.%y", "%d-%m-%Y", "%d-%m-%y")
-
-
-def parse_day_date(raw_value: object) -> date | None:
-    """Parst einen Datumstext in einem der unterstützten Eingabeformate.
-
-    Args:
-        raw_value: Roher Datumswert aus einer Tages-Spalte (meist ein String).
-
-    Returns:
-        Das geparste Datum oder ``None``, wenn kein bekanntes Format passt.
-    """
-    text = str(raw_value or "").strip()
-    if not text:
-        return None
-    for pattern in _DATE_INPUT_PATTERNS:
-        try:
-            return datetime.strptime(text, pattern).date()
-        except ValueError:
-            continue
-    return None
 
 
 def extract_term_token(table: PlanTableData) -> str:

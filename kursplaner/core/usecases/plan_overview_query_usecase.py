@@ -7,6 +7,7 @@ from typing import Callable, Mapping
 from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.content_markers import normalize_marker_text
 from kursplaner.core.domain.course_rhythm import RHYTHM_YAML_KEY, hours_for_date, parse_rhythm, start_time_for_date
+from kursplaner.core.domain.date_parsing import parse_day_date
 from kursplaner.core.domain.lesson_yaml_policy import infer_stundentyp
 from kursplaner.core.domain.next_unit_policy import unit_counts_as_upcoming
 from kursplaner.core.domain.plan_table import PlanTableData
@@ -131,19 +132,6 @@ class PlanOverviewQueryUseCase:
         )
 
     @staticmethod
-    def _parse_date(value: str) -> date | None:
-        """Parst Plan-Datumswerte tolerant in bekannte Formate."""
-        text = value.strip()
-        if not text:
-            return None
-        for pattern in ("%d-%m-%y", "%Y-%m-%d"):
-            try:
-                return datetime.strptime(text, pattern).date()
-            except ValueError:
-                continue
-        return None
-
-    @staticmethod
     def _to_bool(value: object) -> bool:
         if isinstance(value, bool):
             return value
@@ -248,7 +236,7 @@ class PlanOverviewQueryUseCase:
             if idx_datum >= len(row) or idx_inhalt >= len(row):
                 continue
 
-            row_date = self._parse_date(row[idx_datum])
+            row_date = parse_day_date(row[idx_datum])
             if row_date is None:
                 continue
             has_any_dated_unit = True

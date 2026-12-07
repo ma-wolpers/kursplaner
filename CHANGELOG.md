@@ -66,6 +66,7 @@ The format is based on Keep a Changelog.
   - Betroffen: `core/domain/{grade_groups,plan_row_placement,school_wide_cancellation,row_identity}.py`, `core/config/{school_wide_cancellations_store,ui_preferences_store}.py`, `core/usecases/school_wide_cancellation_{preview,apply,revert,overlap_query,diagnostics}_usecase.py`, `core/usecases/{bulk_cancellation_coordinator,apply_school_wide_cancellations_to_new_rows_usecase}.py`, `core/flows/school_wide_cancellation_flow.py`, `adapters/gui/{grade_group_selector,school_wide_cancellation_dialog,conflict_decision_dialog,settings_window}.py`.
 
 ### Changed
+- **Für Mitentwickelnde:** Datumstexte parst nur noch `core/domain/date_parsing.parse_day_date` (tolerant: ISO, Punkt- und Bindestrichformate) bzw. `plan_table.parse_plan_row_date` (strikt `DD-MM-YY`). Die neun eigenen Formatschleifen sind entfernt. Verhalten unverändert.
 - **Fehler-Einheiten rücken nie automatisch mit.** Eine nicht ladbare Einheit und ein Link auf eine fehlende Datei bleiben beim Nachrücken und Verschieben an ihrem Termin, weil der Kursplaner nicht wissen kann, ob dahinter eine LZK oder ein Unterrichtsbesuch steckt.
 - **Für Mitentwickelnde:** Knopf-Auswahldialoge laufen nur noch über `dialog_services.choicedialog` (vorher drei eigene Instanzen). Verhalten unverändert.
 - **Unterrichtsbesuche rücken nie mehr automatisch mit.** Beim Einfügen mit Verschieben, beim Umwandeln in eine LZK und beim Zuordnen einer Leiter-Sprosse bleiben jetzt neben LZKs auch Einheiten mit Unterrichtsbesuch an ihrem Termin; die anderen Einheiten rücken an ihnen vorbei.

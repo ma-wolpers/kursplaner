@@ -14,6 +14,7 @@ from kursplaner.core.config.ui_preferences_store import (
     load_next_unit_cutoff_time,
     load_next_unit_mode,
 )
+from kursplaner.core.domain.date_parsing import parse_day_date
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.next_unit_policy import unit_counts_as_upcoming
 from kursplaner.core.domain.warning_marker import WARNING_GLYPH, warning_text
@@ -461,16 +462,20 @@ class MainWindowOverviewController:
 
     @staticmethod
     def _parse_day_date(raw_value: object) -> date | None:
-        """Parst Datumsangaben robust aus Grid-Headern verschiedener Formate."""
+        """Parst Datumsangaben robust aus Grid-Headern verschiedener Formate.
+
+        Zuerst die exakten Formate aus `date_parsing.parse_day_date` (einzige
+        Formatliste). Nur für Kopftexte mit Zusatztext (z. B. ``"Mi 18.02.26 ⚠"``)
+        folgen eigene Suchmuster: ein eingebettetes ISO-Datum, dann ``T.M.[J]``
+        bzw. ``T-M-[J]`` mit dem aktuellen Jahr als Vorgabe.
+        """
         text = str(raw_value or "").strip()
         if not text:
             return None
 
-        for pattern in ("%Y-%m-%d", "%d.%m.%Y", "%d.%m.%y", "%d-%m-%Y", "%d-%m-%y"):
-            try:
-                return datetime.strptime(text, pattern).date()
-            except ValueError:
-                continue
+        exact = parse_day_date(text)
+        if exact is not None:
+            return exact
 
         iso_match = re.search(r"(\d{4}-\d{2}-\d{2})", text)
         if iso_match:

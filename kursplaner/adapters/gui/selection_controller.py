@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from datetime import datetime
-
 from kursplaner.adapters.gui.dialog_services import messagebox
 from kursplaner.core.domain.day_column import DayColumn, day_index_for_row, single_selection, valid_selection
+from kursplaner.core.usecases.day_label_format import short_day_label
 
 
 class MainWindowSelectionController:
@@ -449,27 +448,8 @@ class MainWindowSelectionController:
         if not (0 <= idx < len(self.app.day_columns)):
             self.app.selected_column_var.set("Ausgewählte Spalte: keine")
             return
-        datum = self._format_short_date(self.app.day_columns[idx].datum.strip()) or "?"
+        datum = short_day_label(self.app.day_columns[idx].datum) or "?"
         self.app.selected_column_var.set(f"Ausgewählte Spalte: {datum}")
-
-    @staticmethod
-    def _format_short_date(raw_date: str) -> str:
-        """Formatiert Datumswerte als `Mi 18.02.` mit Fallback auf Rohtext."""
-        text = str(raw_date).strip()
-        if not text:
-            return ""
-        parsed = None
-        for fmt in ("%Y-%m-%d", "%d-%m-%Y", "%d-%m-%y", "%d.%m.%Y", "%d.%m.%y"):
-            try:
-                parsed = datetime.strptime(text, fmt)
-                break
-            except ValueError:
-                continue
-        if parsed is None:
-            return text
-        weekday_map = {0: "Mo", 1: "Di", 2: "Mi", 3: "Do", 4: "Fr", 5: "Sa", 6: "So"}
-        weekday = weekday_map.get(parsed.weekday(), "")
-        return f"{weekday} {parsed.day:02d}.{parsed.month:02d}.".strip()
 
     def refresh_header_styles(self):
         """Stylt alle Spaltenköpfe über `GridRenderer.apply_header_style`."""

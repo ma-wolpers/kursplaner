@@ -42,6 +42,8 @@ import re
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
+from kursplaner.core.domain.plan_table import parse_plan_row_date
+
 WEEKDAY_TOKENS: tuple[str, ...] = ("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
 RHYTHM_YAML_KEY = "Rhythmus"
 PARITY_TOKENS: dict[int, str] = {0: "gKW", 1: "uKW"}
@@ -185,7 +187,10 @@ def parse_rhythm_entry(text: str) -> WeekdayRhythm:
         raise ValueError(f"Stundenzahl im Rhythmus-Eintrag muss zwischen 1 und 4 liegen: '{raw}'.")
 
     valid_from_text = match.group("valid_from")
-    valid_from = datetime.strptime(valid_from_text, "%d-%m-%y").date() if valid_from_text else None
+    # Gleiches Format wie die Datum-Spalte, deshalb der strikte Plan-Parser (einzige Quelle).
+    valid_from = parse_plan_row_date(valid_from_text) if valid_from_text else None
+    if valid_from_text and valid_from is None:
+        raise ValueError(f"Ungueltiges Datum im Rhythmus-Eintrag: '{valid_from_text}'.")
 
     parity_text = match.group("parity")
     week_parity = parity_from_token(parity_text) if parity_text else None

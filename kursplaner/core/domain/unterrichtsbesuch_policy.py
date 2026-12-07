@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time
 
+from kursplaner.core.domain.date_parsing import parse_day_date
 from kursplaner.core.domain.list_cell_text import raise_on_violation
 from kursplaner.core.domain.wiki_links import strip_wiki_link
 
@@ -166,19 +167,18 @@ def parse_jahrgangsstufe(value: object) -> int | None:
 
 
 def parse_ub_yy_mm_dd(date_text: str) -> str:
-    """Konvertiert bekannte Eingabeformate in den UB-Datumstoken yy-mm-dd."""
-    raw = str(date_text or "").strip()
-    if not raw:
-        return "00-00-00"
+    """Konvertiert einen Datumstext in den UB-Datumstoken ``yy-mm-dd``.
 
-    for pattern in ("%Y-%m-%d", "%d-%m-%y", "%d-%m-%Y", "%d.%m.%y", "%d.%m.%Y"):
-        try:
-            parsed = datetime.strptime(raw, pattern)
-            return parsed.strftime("%y-%m-%d")
-        except ValueError:
-            continue
+    Akzeptierte Formate kommen allein aus `date_parsing.parse_day_date`.
 
-    return "00-00-00"
+    Args:
+        date_text: Roher Datumstext, z. B. ``"31-03-26"``.
+
+    Returns:
+        ``"26-03-31"`` für ein erkanntes Datum, sonst der Platzhalter ``"00-00-00"``.
+    """
+    parsed = parse_day_date(date_text)
+    return parsed.strftime("%y-%m-%d") if parsed is not None else "00-00-00"
 
 
 @dataclass(frozen=True)

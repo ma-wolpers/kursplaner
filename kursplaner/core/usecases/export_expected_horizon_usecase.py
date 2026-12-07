@@ -6,6 +6,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Protocol, Sequence
 
+from kursplaner.core.domain.date_parsing import parse_day_date
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.expected_horizon import ExpectedHorizonLine, ExpectedHorizonSection, GoalKind
 from kursplaner.core.domain.expected_horizon_cutoff import HorizonCutoff
@@ -107,20 +108,12 @@ class ExportExpectedHorizonUseCase:
         self._existing_reader = existing_reader
 
     @staticmethod
-    def _parse_day_date(raw_value: object) -> date | None:
-        text = str(raw_value or "").strip()
-        if not text:
-            return None
-        for pattern in ("%Y-%m-%d", "%d.%m.%Y", "%d.%m.%y", "%d-%m-%Y", "%d-%m-%y"):
-            try:
-                return datetime.strptime(text, pattern).date()
-            except ValueError:
-                continue
-        return None
+    def _format_day_date(raw_value: object) -> str:
+        """Formatiert einen Datumstext als ``TT.MM.JJ``; Unparsbares bleibt als Rohtext.
 
-    @classmethod
-    def _format_day_date(cls, raw_value: object) -> str:
-        parsed = cls._parse_day_date(raw_value)
+        Akzeptierte Eingabeformate kommen allein aus `date_parsing.parse_day_date`.
+        """
+        parsed = parse_day_date(raw_value)
         if parsed is None:
             return str(raw_value or "").strip()
         return parsed.strftime("%d.%m.%y")

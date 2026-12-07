@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import random
 import string
-from datetime import datetime
 
+from kursplaner.core.domain.date_parsing import parse_day_date
 from kursplaner.core.domain.plan_table import PlanTableData, sanitize_hour_title
 
 _RANDOM_STEM_ALPHABET = string.digits + string.ascii_lowercase
@@ -12,19 +12,18 @@ _RANDOM_STEM_MAX_ATTEMPTS = 10_000
 
 
 def parse_mmdd(date_text: str) -> str:
-    """Konvertiert bekannte Datumsformate in den Dateiname-Token `mm-dd`."""
-    raw = str(date_text or "").strip()
-    if not raw:
-        return "00-00"
+    """Konvertiert einen Datumstext in den Dateiname-Token ``mm-dd``.
 
-    for pattern in ("%Y-%m-%d", "%d-%m-%y", "%d-%m-%Y", "%d.%m.%y", "%d.%m.%Y"):
-        try:
-            parsed = datetime.strptime(raw, pattern)
-            return parsed.strftime("%m-%d")
-        except ValueError:
-            continue
+    Akzeptierte Formate kommen allein aus `date_parsing.parse_day_date`.
 
-    return "00-00"
+    Args:
+        date_text: Roher Datumstext, z. B. ``"18-02-26"``.
+
+    Returns:
+        ``"02-18"`` für ein erkanntes Datum, sonst der Platzhalter ``"00-00"``.
+    """
+    parsed = parse_day_date(date_text)
+    return parsed.strftime("%m-%d") if parsed is not None else "00-00"
 
 
 def row_mmdd(table: PlanTableData, row_index: int) -> str:

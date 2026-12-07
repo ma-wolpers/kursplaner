@@ -7,6 +7,7 @@ from kursplaner.core.config.path_store import resolve_path_value
 from kursplaner.core.config.settings import WEEKDAY_MAP
 from kursplaner.core.domain.course_rhythm import WeekdayRhythm, validate_rhythm
 from kursplaner.core.domain.course_subject import short_subject_for_course_subject
+from kursplaner.core.domain.date_parsing import parse_day_date
 
 
 class ValidationError(ValueError):
@@ -155,19 +156,26 @@ def normalize_calendar_dir(path_raw: str) -> Path:
 
 
 def normalize_optional_start_date(value: str) -> date | None:
-    """Parst ein optionales Startdatum aus erlaubten Benutzerformaten."""
+    """Parst ein optionales Startdatum aus erlaubten Benutzerformaten.
+
+    Akzeptierte Formate kommen allein aus `date_parsing.parse_day_date`.
+
+    Args:
+        value: Eingabetext des Startdatum-Felds.
+
+    Returns:
+        Das Datum oder ``None`` bei leerer Eingabe.
+
+    Raises:
+        ValidationError: Wenn ein nicht leerer Text in keinem Format passt.
+    """
     raw = value.strip()
     if not raw:
         return None
-
-    patterns = ["%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y", "%d.%m.%y", "%d-%m-%y"]
-    for pattern in patterns:
-        try:
-            return datetime.strptime(raw, pattern).date()
-        except ValueError:
-            continue
-
-    raise ValidationError("Startdatum ungültig. Erlaubt: YYYY-MM-DD, DD.MM.YYYY, DD-MM-YYYY.")
+    parsed = parse_day_date(raw)
+    if parsed is None:
+        raise ValidationError("Startdatum ungültig. Erlaubt: YYYY-MM-DD, DD.MM.YYYY, DD-MM-YYYY.")
+    return parsed
 
 
 def parse_period_input(value: str) -> tuple[str | None, date | None, bool]:
