@@ -10,6 +10,7 @@ from kursplaner.core.domain.date_parsing import parse_day_date
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.expected_horizon import ExpectedHorizonLine, ExpectedHorizonSection, GoalKind
 from kursplaner.core.domain.expected_horizon_cutoff import HorizonCutoff
+from kursplaner.core.domain.expected_horizon_export_choice import HorizonGoalSelection
 from kursplaner.core.domain.expected_horizon_files import default_adhoc_horizon_filename
 from kursplaner.core.domain.expected_horizon_pdf_layout import ExpectedHorizonPdfLayout
 from kursplaner.core.domain.expected_horizon_reconciliation import ReconciledHorizon, reconcile
@@ -129,27 +130,37 @@ class ExportExpectedHorizonUseCase:
         return cls._strip_competency_prefix(wiki_link_display_text(str(entry or "").strip()))
 
     @classmethod
-    def _goals_for_day(cls, yaml_data: dict[str, object]) -> list[tuple[str, GoalKind]]:
+    def _goals_for_day(
+        cls, yaml_data: dict[str, object], selection: HorizonGoalSelection
+    ) -> list[tuple[str, GoalKind]]:
+        """Ziele einer Stunde in Ausgabereihenfolge: Stundenziel, dann die gewählten Zielarten.
+
+        Welche Listenfelder einfließen, bestimmt allein *selection*
+        (`HorizonGoalSelection.included_fields`). Bleibt kein Ziel übrig, steht
+        eine leere „...“-Zeile da, damit die Stunde (Datum) im KH erhalten bleibt.
+
+        Args:
+            yaml_data: Kanonisiertes YAML der Stunde.
+            selection: Gewählte Zielarten (Stundenziele immer).
+        """
         goals: list[tuple[str, GoalKind]] = []
         lesson_goal = cls._goal_text(yaml_data.get("Stundenziel", ""))
         if lesson_goal:
             goals.append((lesson_goal, GoalKind.STUNDENZIEL))
-        goals.extend((cls._goal_text(item), GoalKind.TEILZIEL) for item in lesson_list_entries(yaml_data, "Teilziele"))
-        goals.extend(
-            (cls._goal_text(item), GoalKind.SONDERZIEL) for item in lesson_list_entries(yaml_data, "Sonderziele")
-        )
+        for kind, field_name in selection.included_fields():
+            goals.extend((cls._goal_text(item), kind) for item in lesson_list_entries(yaml_data, field_name))
         goals = [(text, kind) for text, kind in goals if text]
         if not goals:
             goals.append(("", GoalKind.STUNDENZIEL))
         return [(f"... {text}" if text else "...", kind) for text, kind in goals]
 
     @classmethod
-    def _lines_for_day(cls, day: DayColumn) -> list[ExpectedHorizonLine]:
+    def _lines_for_day(cls, day: DayColumn, selection: HorizonGoalSelection) -> list[ExpectedHorizonLine]:
         """Zielzeilen einer Unterrichtsstunde (Datum nur in der ersten Zeile)."""
         formatted_date = cls._format_day_date(day.datum)
         return [
             ExpectedHorizonLine(datum=formatted_date if index == 0 else "", ich_kann=goal, kind=kind)
-            for index, (goal, kind) in enumerate(cls._goals_for_day(day.yaml))
+            for index, (goal, kind) in enumerate(cls._goals_for_day(day.yaml, selection))
         ]
 
     @classmethod
@@ -171,6 +182,7 @@ class ExportExpectedHorizonUseCase:
         raw_day_columns: list[DayColumn],
         oberthemen: Sequence[str],
         cutoff: HorizonCutoff,
+        goals: HorizonGoalSelection = HorizonGoalSelection(),
     ) -> tuple[ExpectedHorizonSection, ...]:
         """Baut je gewähltem Oberthema eine Section mit den zugelassenen Stunden.
 
@@ -183,13 +195,14 @@ class ExportExpectedHorizonUseCase:
             raw_day_columns: Vollständige, unprojizierte Tagesliste.
             oberthemen: Gewählte (entschlüsselte) Themen.
             cutoff: Stichtag des KH.
+            goals: Gewählte Zielarten (Standard: alle).
         """
         wanted = set(normalize_oberthemen(oberthemen, ""))
         lines_by_topic: dict[str, list[ExpectedHorizonLine]] = {}
         for day in cls._admitted_units(raw_day_columns, cutoff):
             for topic in day.oberthemen():
                 if topic in wanted:
-                    lines_by_topic.setdefault(topic, []).extend(cls._lines_for_day(day))
+                    lines_by_topic.setdefault(topic, []).extend(cls._lines_for_day(day, goals))
         return tuple(ExpectedHorizonSection(topic, tuple(lines)) for topic, lines in lines_by_topic.items())
 
     @staticmethod
@@ -220,6 +233,7 @@ class ExportExpectedHorizonUseCase:
         export_date: date,
         merge_source: Path | None = None,
         layout: ExpectedHorizonPdfLayout | None = None,
+        goals: HorizonGoalSelection = HorizonGoalSelection(),
     ) -> ExportExpectedHorizonResult:
         """Exportiert den Kompetenzhorizont der gewählten Oberthemen bis zum Stichtag.
 
@@ -235,13 +249,16 @@ class ExportExpectedHorizonUseCase:
                 (nur mit injiziertem Leser wirksam); ``None`` = kein Merge.
             layout: PDF-Darstellungsoptionen, unverändert an den Renderer
                 durchgereicht; ``None`` = Standardlayout.
+            goals: Gewählte Zielarten; gilt für jedes Format gleich (Standard: alle).
 
         Raises:
             RuntimeError: Bei leerer Auswahl oder wenn keine Stunden einfließen.
         """
         if not normalize_oberthemen(oberthemen, ""):
             raise RuntimeError("Es ist kein Oberthema ausgewählt.")
-        sections = self.build_sections(raw_day_columns=raw_day_columns, oberthemen=oberthemen, cutoff=cutoff)
+        sections = self.build_sections(
+            raw_day_columns=raw_day_columns, oberthemen=oberthemen, cutoff=cutoff, goals=goals
+        )
         if not sections:
             raise RuntimeError("Für die ausgewählten Oberthemen gibt es vor dem Stichtag keine Unterrichtsstunden.")
 

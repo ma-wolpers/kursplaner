@@ -4,8 +4,10 @@ import pathlib
 import re
 from datetime import datetime
 
+from kursplaner.core.config.path_store import infer_obsidian_vault_root
 from kursplaner.core.domain.content_markers import normalize_marker_text
 from kursplaner.core.domain.day_column import DayColumn
+from kursplaner.core.domain.expected_horizon_files import existing_horizon_file, resolve_horizon_link
 from kursplaner.core.domain.lesson_naming import build_lesson_stem, parse_mmdd
 from kursplaner.core.domain.lesson_yaml_policy import (
     OBSERVATION_FOCUS_KEY,
@@ -95,22 +97,6 @@ class MainWindowLessonContextController:
         return ""
 
     @staticmethod
-    def _extract_wiki_stem(value: object) -> str:
-        text = str(value or "").strip()
-        if not text:
-            return ""
-        if text.startswith("[[") and text.endswith("]]"):
-            text = text[2:-2].strip()
-        if "|" in text:
-            text = text.split("|", 1)[0].strip()
-        if text.lower().endswith(".md"):
-            text = text[:-3].strip()
-        text = text.replace("\\", "/")
-        if "/" in text:
-            text = text.split("/")[-1].strip()
-        return text
-
-    @staticmethod
     def _parse_iso_datetime(value: object) -> datetime | None:
         text = str(value or "").strip()
         if not text:
@@ -127,22 +113,30 @@ class MainWindowLessonContextController:
         return value.astimezone().strftime("%d.%m.%y um %H:%M")
 
     def _expected_horizon_status_text(self, day: DayColumn, yaml_data: dict[str, object]) -> str:
-        stem = self._extract_wiki_stem(yaml_data.get("Kompetenzhorizont", ""))
-        if not stem:
-            return "leer"
+        """Status des verlinkten KH einer LZK: „erstellt am …“ oder „leer“.
 
+        Link-Auflösung (`resolve_horizon_link`, auch Vault-relative Links) und
+        Existenz (`existing_horizon_file`: ``.md`` oder ``.pdf`` desselben Stamms)
+        kommen aus `expected_horizon_files` – dieselben Regeln wie Export und
+        Aufräumen.
+        """
         lesson_path = day.link
         if not isinstance(lesson_path, pathlib.Path):
             return "leer"
 
         course_dir = lesson_path.resolve().parent.parent
-        markdown_path = (course_dir / f"{stem}.md").resolve()
-        if not markdown_path.exists() or not markdown_path.is_file():
+        linked = resolve_horizon_link(
+            yaml_data.get("Kompetenzhorizont", ""),
+            course_dir=course_dir,
+            vault_root=infer_obsidian_vault_root(course_dir),
+        )
+        existing = existing_horizon_file(linked) if linked is not None else None
+        if existing is None:
             return "leer"
 
         created_at = self._parse_iso_datetime(yaml_data.get("created_at", ""))
         if created_at is None:
-            created_at = datetime.fromtimestamp(markdown_path.stat().st_mtime).astimezone()
+            created_at = datetime.fromtimestamp(existing.stat().st_mtime).astimezone()
         return f"erstellt am {self._format_status_datetime(created_at)}"
 
     def _display_content_text(self, day: DayColumn) -> str:

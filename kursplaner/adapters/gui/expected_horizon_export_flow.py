@@ -20,6 +20,11 @@ from typing import Callable
 from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox
 from kursplaner.adapters.gui.expected_horizon_topic_dialog import ask_expected_horizon_topics
 from kursplaner.adapters.gui.export_selection_dialog import FORMAT_PDF
+from kursplaner.core.domain.expected_horizon_export_choice import (
+    HorizonExportChoice,
+    HorizonExportFormat,
+    HorizonGoalSelection,
+)
 
 _LZK_TITLE = "LZK-Kompetenzhorizont"
 _ADHOC_TITLE = "Exportieren als..."
@@ -58,10 +63,22 @@ class ExpectedHorizonExportFlow:
         self._run_tracked_write = run_tracked_write
         self._refresh_after_write = refresh_after_write
 
-    def _ask_topics(self, options, *, with_pdf_layout: bool):
-        """Öffnet den Themendialog; bei PDF-Ausgabe zusätzlich mit den PDF-Layout-Optionen."""
+    def _ask_topics(
+        self,
+        options,
+        *,
+        with_pdf_layout: bool,
+        goals: HorizonGoalSelection = HorizonGoalSelection(),
+        export_format: HorizonExportFormat | None = None,
+    ):
+        """Öffnet den Themendialog (Zielarten immer, Dateiwahl nur mit *export_format*, PDF-Layout bei PDF)."""
         return ask_expected_horizon_topics(
-            self._app, options, theme_key=self._app.theme_var.get(), with_pdf_layout=with_pdf_layout
+            self._app,
+            options,
+            theme_key=self._app.theme_var.get(),
+            with_pdf_layout=with_pdf_layout,
+            goals=goals,
+            export_format=export_format,
         )
 
     def _ask_path(self, *, title: str, default: Path, extension: str, label: str) -> Path | None:
@@ -76,7 +93,7 @@ class ExpectedHorizonExportFlow:
         return Path(selected).expanduser().resolve() if selected else None
 
     def export_lzk(self, *, anchor_row_index: int, selected_index: int) -> None:
-        """LZK-Button: Themen wählen, Speicherort wählen, Markdown+PDF schreiben, LZK aktualisieren."""
+        """LZK-Button: Themen, Zielarten und Dateien wählen, Speicherort wählen, schreiben, LZK aktualisieren."""
         if self._lzk_usecase is None:
             messagebox.showerror(_LZK_TITLE, REPORTLAB_MISSING_MESSAGE, parent=self._app)
             return
@@ -90,14 +107,24 @@ class ExpectedHorizonExportFlow:
             messagebox.showerror(_LZK_TITLE, str(exc), parent=self._app)
             return
 
-        choice = self._ask_topics(proposal.options, with_pdf_layout=True)
+        stored = proposal.stored_choice
+        choice = self._ask_topics(
+            proposal.options, with_pdf_layout=True, goals=stored.goals, export_format=stored.export_format
+        )
         if choice is None or not choice.topics:
             return
         selection = choice.topics
-        default = proposal.default_markdown_path(selection, now=datetime.now())
-        markdown_path = self._ask_path(title=_LZK_TITLE, default=default, extension=".md", label="Markdown")
-        if markdown_path is None:
+        export_choice = HorizonExportChoice(choice.goals, choice.export_format or HorizonExportFormat.BOTH)
+        fmt = export_choice.export_format
+        default = proposal.default_output_path(selection, fmt, now=datetime.now())
+        extension = fmt.primary_extension
+        output_path = self._ask_path(
+            title=_LZK_TITLE, default=default, extension=extension, label="Markdown" if fmt.writes_markdown else "PDF"
+        )
+        if output_path is None:
             return
+        # History capture is text-based; tracking binary PDFs would crash UTF-8 decoding.
+        tracked = [output_path.with_suffix(".md")] if fmt.writes_markdown else []
 
         try:
             result = self._run_tracked_write(
@@ -107,28 +134,32 @@ class ExpectedHorizonExportFlow:
                     raw_day_columns=raw_days,
                     proposal=proposal,
                     selection=selection,
-                    markdown_path=markdown_path,
+                    output_path=output_path,
                     export_date=date.today(),
                     pdf_layout=choice.pdf_layout,
+                    choice=export_choice,
                 ),
-                # History capture is text-based; tracking binary PDFs would crash UTF-8 decoding.
-                extra_before=[markdown_path],
-                extra_after=[markdown_path],
+                extra_before=tracked,
+                extra_after=tracked,
             )
         except Exception as exc:
             messagebox.showerror(_LZK_TITLE, str(exc), parent=self._app)
             return
 
         self._refresh_after_write(selected_index=selected_index)
-        self._show_lzk_result(result)
+        self._show_lzk_result(result, export_choice.goals)
 
-    def _show_lzk_result(self, result) -> None:
+    def _show_lzk_result(self, result, goals: HorizonGoalSelection) -> None:
+        """Erfolgsmeldung: nur die tatsächlich geschriebenen Dateien, Themen, Zielarten, Zeilen."""
+        files = [
+            f"{label}: {path}" for label, path in (("Markdown", result.markdown_path), ("PDF", result.pdf_path)) if path
+        ]
         lines = [
             "Kompetenzhorizont erfolgreich exportiert:",
-            f"Markdown: {result.markdown_path}",
-            f"PDF: {result.pdf_path}",
+            *files,
             "",
             f"Oberthemen: {', '.join(result.oberthemen)}",
+            f"Inhalt: {goals_text(goals)}",
             f"Zeilen: {result.row_count}",
         ]
         notes: list[str] = []
@@ -184,6 +215,7 @@ class ExpectedHorizonExportFlow:
                 # Eine bereits existierende Zieldatei ist Merge-Quelle (der Leser liefert sonst []).
                 merge_source=output_path,
                 layout=choice.pdf_layout,
+                goals=choice.goals,
             )
         except Exception as exc:
             messagebox.showerror(_ADHOC_TITLE, str(exc), parent=self._app)
@@ -191,6 +223,12 @@ class ExpectedHorizonExportFlow:
         messagebox.showinfo(
             _ADHOC_TITLE,
             f"{'PDF' if is_pdf else 'Markdown'} erfolgreich exportiert:\n{result.output_path}\n\n"
-            f"Oberthemen: {', '.join(result.oberthemen)}\nZeilen: {result.row_count}",
+            f"Oberthemen: {', '.join(result.oberthemen)}\nInhalt: {goals_text(choice.goals)}\n"
+            f"Zeilen: {result.row_count}",
             parent=self._app,
         )
+
+
+def goals_text(goals: HorizonGoalSelection) -> str:
+    """Zielarten für Meldungen, z. B. ``"Stundenziele, Teilziele"``."""
+    return ", ".join(["Stundenziele", *(name for _kind, name in goals.included_fields())])

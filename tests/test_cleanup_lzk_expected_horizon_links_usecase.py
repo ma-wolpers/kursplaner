@@ -134,3 +134,17 @@ def test_cleanup_keeps_path_link_when_vault_root_is_unknown(tmp_path):
 
     assert result.cleared_links == 0
     assert repo._lesson_by_path[lesson].data["Kompetenzhorizont"] == "[[Archiv/KH]]"
+
+
+def test_cleanup_keeps_a_link_whose_horizon_exists_only_as_pdf(tmp_path):
+    """Reiner PDF-Export (Format „PDF“): die Instanz existiert über ihre .pdf, der Link bleibt."""
+    vault, course_dir, repo, lesson, day = _single_lzk_setup(tmp_path, "[[Archiv/KH nur PDF]]")
+    (vault / "Archiv").mkdir()
+    (vault / "Archiv" / "KH nur PDF.pdf").write_bytes(b"%PDF-1.4")
+
+    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo).execute(
+        table=_table(course_dir / "kurs.md"), day_columns=[day]
+    )
+
+    assert result.cleared_links == 0
+    assert repo._lesson_by_path[lesson].data["Kompetenzhorizont"] == "[[Archiv/KH nur PDF]]"

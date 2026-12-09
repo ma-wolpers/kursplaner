@@ -68,7 +68,7 @@ MAIN_WINDOW_HELP: dict[str, str] = {
     "as_ausfall": "Markiert die ausgewählte Spalte als Ausfall.",
     "as_hospitation": "Markiert die ausgewählte Spalte als Hospitation.",
     "as_lzk": "Markiert die ausgewählte Spalte als LZK.",
-    "lzk_expected_horizon": "Exportiert den LZK-Kompetenzhorizont als Markdown und PDF: fragt die Oberthemen (nur Stunden vor der LZK), das PDF-Layout (leere Aufgaben-Spalte, Schriftgroesse) und den Speicherort ab. Bei gleicher Themenwahl wird der bisherige Kompetenzhorizont vorgeschlagen und aktualisiert (AFB/Aufg/Pkte bleiben erhalten, entfernte bewertete Ziele werden markiert). Undo/Redo stellt die PDF nicht vollstaendig wieder her.",
+    "lzk_expected_horizon": "Exportiert den LZK-Kompetenzhorizont: fragt die Oberthemen (nur Stunden vor der LZK), den Inhalt (Teil- und Sonderziele mit oder ohne; Stundenziele immer), die Dateien (Markdown und PDF, nur Markdown oder nur PDF), das PDF-Layout (leere Aufgaben-Spalte, Schriftgroesse) und den Speicherort ab. Inhalt und Dateien merkt sich die LZK fuer den naechsten Export. Bei gleicher Themenwahl wird der bisherige Kompetenzhorizont vorgeschlagen und aktualisiert (AFB/Aufg/Pkte bleiben erhalten, entfernte bewertete Ziele werden markiert). Undo/Redo stellt die PDF nicht vollstaendig wieder her.",
     "copy": "Kopiert Inhalte: bei Spaltenauswahl die ganze Einheit, bei Zellauswahl die ganze Zelle (nicht im Textfeld).",
     "paste": "Fügt Inhalte ein: bei Spaltenauswahl die ganze Einheit, bei Zellauswahl ersetzt es die ganze Zelle (im Zellmodus nur bei nicht-leerer Zwischenablage; nicht im Textfeld).",
     "find_markdown": "Verknüpft eine vorhandene Markdown-Datei.",

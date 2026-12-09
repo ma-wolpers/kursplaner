@@ -6,7 +6,7 @@ from pathlib import Path
 
 from kursplaner.core.config.path_store import infer_obsidian_vault_root
 from kursplaner.core.domain.day_column import DayColumn
-from kursplaner.core.domain.expected_horizon_files import resolve_horizon_link
+from kursplaner.core.domain.expected_horizon_files import existing_horizon_file, resolve_horizon_link
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.ports.repositories import LessonRepository
 
@@ -70,17 +70,18 @@ class CleanupLzkExpectedHorizonLinksUseCase:
             if raw_link and markdown_path is None:
                 # Pfad-Link ohne bekannte Vault-Wurzel: nicht prüfbar, also nicht löschen.
                 continue
-            has_valid_markdown = isinstance(markdown_path, Path) and markdown_path.is_file()
+            # KH-Instanz existiert, wenn ihre .md oder .pdf daliegt (reiner PDF-Export möglich).
+            existing = existing_horizon_file(markdown_path) if isinstance(markdown_path, Path) else None
 
-            if raw_link and not has_valid_markdown:
+            if raw_link and existing is None:
                 yaml_data["Kompetenzhorizont"] = ""
                 yaml_data["created_at"] = ""
                 cleared_links += 1
                 changed = True
-            elif has_valid_markdown:
+            elif existing is not None:
                 created_at = yaml_data.get("created_at", "")
                 if self._parse_created_at(created_at) is None:
-                    yaml_data["created_at"] = self._iso_from_mtime(markdown_path)
+                    yaml_data["created_at"] = self._iso_from_mtime(existing)
                     repaired_timestamps += 1
                     changed = True
 

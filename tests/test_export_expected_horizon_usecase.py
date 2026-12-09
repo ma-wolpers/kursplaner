@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from kursplaner.core.domain.expected_horizon_cutoff import HorizonCutoff
+from kursplaner.core.domain.expected_horizon_export_choice import HorizonGoalSelection
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.export_expected_horizon_usecase import (
     ExpectedHorizonDocument,
@@ -304,6 +305,26 @@ def test_expected_horizon_shows_title_of_net_linked_goals(tmp_path):
 def test_pipe_inside_a_goal_stays_one_goal():
     """Listenfelder kommen kanonisch als Liste; ein „|“ im Ziel wird nicht mehr aufgetrennt."""
     goals = ExportExpectedHorizonUseCase._goals_for_day(
-        {"Stundenziel": "Ziel", "Teilziele": ["Terme a | b vergleichen"], "Sonderziele": []}
+        {"Stundenziel": "Ziel", "Teilziele": ["Terme a | b vergleichen"], "Sonderziele": []}, HorizonGoalSelection()
     )
     assert [text for text, _kind in goals] == ["... Ziel", "... Terme a | b vergleichen"]
+
+
+@pytest.mark.parametrize(
+    ("excluded", "expected"),
+    [
+        (frozenset(), ["... Ziel", "... Teil", "... Sonder"]),
+        (frozenset({GoalKind.TEILZIEL}), ["... Ziel", "... Sonder"]),
+        (frozenset({GoalKind.TEILZIEL, GoalKind.SONDERZIEL}), ["... Ziel"]),
+    ],
+)
+def test_goal_selection_decides_which_goal_kinds_appear(excluded, expected):
+    data = {"Stundenziel": "Ziel", "Teilziele": ["Teil"], "Sonderziele": ["Sonder"]}
+    goals = ExportExpectedHorizonUseCase._goals_for_day(data, HorizonGoalSelection(excluded))
+    assert [text for text, _kind in goals] == expected
+
+
+def test_a_lesson_without_selected_goals_keeps_one_placeholder_line():
+    data = {"Stundenziel": "", "Teilziele": ["Teil"], "Sonderziele": []}
+    goals = ExportExpectedHorizonUseCase._goals_for_day(data, HorizonGoalSelection(frozenset({GoalKind.TEILZIEL})))
+    assert goals == [("...", GoalKind.STUNDENZIEL)]  # Stunde (Datum) bleibt im KH

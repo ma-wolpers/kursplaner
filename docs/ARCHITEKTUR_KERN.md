@@ -1106,6 +1106,20 @@ zuerst, sonst teilende Sequenz).
   Ordner mit `.obsidian` (`path_store.infer_obsidian_vault_root`).
 - **GUI-Schnitt:** `adapters/gui/expected_horizon_export_flow.py` orchestriert nur (Dialoge + Use-Case-Aufrufe);
   Stichtag, Reihenfolge, Identität, Default-Pfad, Link-Form und Merge-Quelle entscheiden die Use Cases.
+- **Exportauswahl (Stand 2026-12-09, Wunsch der Nutzerin):** `core/domain/expected_horizon_export_choice.py` ist die
+  einzige Stelle für **Zielarten** (`HorizonGoalSelection`: Stundenziele immer, Teil-/Sonderziele abwählbar; Feld je
+  Zielart nur in `OPTIONAL_GOAL_FIELDS`, gelesen von `ExportExpectedHorizonUseCase._goals_for_day`) und **Dateien**
+  eines LZK-KH (`HorizonExportFormat`: Markdown und PDF / nur Markdown / nur PDF). Die Zielarten gelten für jede
+  geschriebene Datei gleich – auch fürs Markdown: bereits bewertete, jetzt abgewählte Ziele bleiben dort nach der
+  Reconciliation-Regel durchgestrichen stehen. Der LZK-Export merkt sich die Auswahl in zwei LZK-Feldern
+  (`Kompetenzhorizont ohne`: Liste abgewählter Zielarten, `Kompetenzhorizont als`: Format), die nur bei Abweichung vom
+  Standard geschrieben werden (`with_choice_fields`); `choice_from_lzk_yaml` liest sie tolerant (Unbekanntes wird
+  ignoriert). Ad-hoc-Export: Zielarten ja, Format steht über „Exportieren als…“ fest, kein Merken.
+- **KH-Instanz = Dateistamm:** Weil auch nur ein PDF entstehen kann, existiert eine verlinkte Instanz, sobald
+  `<stamm>.md` oder `<stamm>.pdf` daliegt – einzige Regel `expected_horizon_files.existing_horizon_file` (Markdown
+  bevorzugt), genutzt von Export-Vorschlag (`LzkHorizonProposal.current_path`), Aufräumen
+  (`CleanupLzkExpectedHorizonLinksUseCase`) und Statusanzeige (`LessonContextController`, vorher eigene Kopie der
+  Link-Auflösung nur für Kursordner-Links). Der Link zeigt immer auf den Stamm; gemergt wird nur, wenn Markdown entsteht.
 
 ## 32) Stundendatei-Endungen (verbindlich)
 

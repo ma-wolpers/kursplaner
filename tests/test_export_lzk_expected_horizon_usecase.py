@@ -11,6 +11,12 @@ from pathlib import Path
 
 import pytest
 
+from kursplaner.core.domain.expected_horizon import GoalKind
+from kursplaner.core.domain.expected_horizon_export_choice import (
+    HorizonExportChoice,
+    HorizonExportFormat,
+    HorizonGoalSelection,
+)
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.yaml_registry import RawYamlBlock
 from kursplaner.core.usecases.export_expected_horizon_usecase import (
@@ -105,18 +111,25 @@ def _usecase(pdf: _PdfExportStub | None = None) -> ExportLzkExpectedHorizonUseCa
     )
 
 
-def _export(course: _Course, selection: list[str], markdown_path: Path | None = None, pdf=None):
+def _export(
+    course: _Course,
+    selection: list[str],
+    markdown_path: Path | None = None,
+    pdf=None,
+    choice: HorizonExportChoice = HorizonExportChoice(),
+):
     usecase = _usecase(pdf)
     proposal = usecase.build_proposal(table=course.table, raw_day_columns=course.days, anchor_row_index=course.lzk_row)
-    target = markdown_path or proposal.default_markdown_path(selection, now=NOW)
+    target = markdown_path or proposal.default_output_path(selection, choice.export_format, now=NOW)
     result = usecase.execute(
         table=course.table,
         raw_day_columns=course.days,
         proposal=proposal,
         selection=selection,
-        markdown_path=target,
+        output_path=target,
         export_date=date(2026, 9, 29),
         created_at=NOW,
+        choice=choice,
     )
     course.reload_lzk()
     return proposal, result
@@ -167,7 +180,7 @@ def test_same_topics_same_path_updates_existing_horizon_and_keeps_scores(tmp_pat
 
     proposal, second = _export(course, ["A", "B"])
 
-    assert proposal.default_markdown_path(["B", "A"], now=NOW) == first.markdown_path
+    assert proposal.default_output_path(["B", "A"], HorizonExportFormat.BOTH, now=NOW) == first.markdown_path
     assert second.same_identity and second.markdown_path == first.markdown_path
     assert "| **... Potenzen erkennen** | II | 1a | 2 |" in second.markdown_path.read_text(encoding="utf-8")
 
@@ -196,7 +209,7 @@ def test_other_topic_selection_is_a_new_horizon(tmp_path):
     proposal, second = _export(course, ["A"])
 
     assert not second.same_identity
-    assert proposal.default_markdown_path(["A"], now=NOW) != first.markdown_path
+    assert proposal.default_output_path(["A"], HorizonExportFormat.BOTH, now=NOW) != first.markdown_path
     assert second.markdown_path != first.markdown_path
     assert first.markdown_path.read_text(encoding="utf-8") == before
     assert "| II | 1a | 2 |" not in second.markdown_path.read_text(encoding="utf-8")
@@ -240,3 +253,51 @@ def test_empty_selection_is_rejected(tmp_path):
 
     with pytest.raises(RuntimeError, match="kein Oberthema"):
         _export(course, [])
+
+
+def _with_partial_goals(course: _Course) -> None:
+    """Gibt der ersten Stunde ein Teil- und ein Sonderziel (Felder wie in einer echten Einheit)."""
+    course.days[0].yaml["Teilziele"] = ["Basis üben"]
+    course.days[0].yaml["Sonderziele"] = ["Knobelaufgabe"]
+
+
+def test_pdf_only_writes_no_markdown_links_the_stem_and_is_remembered(tmp_path):
+    course = _Course(tmp_path)
+    pdf = _PdfExportStub()
+    choice = HorizonExportChoice(HorizonGoalSelection(frozenset({GoalKind.SONDERZIEL})), HorizonExportFormat.PDF)
+
+    _proposal, result = _export(course, ["A"], pdf=pdf, choice=choice)
+
+    assert result.markdown_path is None and result.pdf_path is not None
+    assert pdf.calls == [result.pdf_path] and not result.pdf_path.with_suffix(".md").exists()
+    raw = _raw_lzk(course)
+    assert raw["Kompetenzhorizont"] == f"[[{result.pdf_path.stem}]]"
+    assert raw["Kompetenzhorizont ohne"] == ["Sonderziele"] and raw["Kompetenzhorizont als"] == "PDF"
+
+    again = _usecase(pdf).build_proposal(
+        table=course.table, raw_day_columns=course.days, anchor_row_index=course.lzk_row
+    )
+    assert again.stored_choice == choice  # beim nächsten Export vorbelegt
+    assert again.current_path is not None  # reiner PDF-KH zählt als vorhanden
+    assert again.default_output_path(["A"], HorizonExportFormat.PDF, now=NOW) == result.pdf_path
+
+
+def test_markdown_only_skips_the_pdf_and_goal_kinds_filter_the_file(tmp_path):
+    course = _Course(tmp_path)
+    _with_partial_goals(course)
+    pdf = _PdfExportStub()
+    choice = HorizonExportChoice(HorizonGoalSelection(frozenset({GoalKind.TEILZIEL})), HorizonExportFormat.MARKDOWN)
+
+    _proposal, result = _export(course, ["A"], pdf=pdf, choice=choice)
+
+    assert pdf.calls == [] and result.pdf_path is None
+    text = result.markdown_path.read_text(encoding="utf-8")
+    assert "Knobelaufgabe" in text and "Basis üben" not in text
+    assert "Kompetenzhorizont als" in _raw_lzk(course) and _raw_lzk(course)["Kompetenzhorizont als"] == "Markdown"
+
+
+def test_default_choice_keeps_the_lzk_free_of_choice_fields(tmp_path):
+    course = _Course(tmp_path)
+    _export(course, ["A"])
+    raw = _raw_lzk(course)
+    assert "Kompetenzhorizont ohne" not in raw and "Kompetenzhorizont als" not in raw

@@ -88,6 +88,23 @@ def build_horizon_link(markdown_path: Path, *, course_dir: Path, vault_root: Pat
     return build_wiki_link(PurePosixPath(*relative.parts).as_posix())
 
 
+def existing_horizon_file(markdown_path: Path) -> Path | None:
+    """Vorhandene Datei einer KH-Instanz – einzige Regel, ob ein verlinkter KH existiert.
+
+    Eine KH-Instanz ist ein Dateistamm; je nach gewähltem Format liegen dort
+    ``<stamm>.md`` und/oder ``<stamm>.pdf`` (`HorizonExportFormat`). Bevorzugt
+    wird die Markdown-Datei (sie trägt die Bewertungsspalten).
+
+    Args:
+        markdown_path: Pfad aus `resolve_horizon_link` (``<stamm>.md``).
+
+    Returns:
+        Die Markdown-Datei, sonst die PDF-Datei desselben Stamms, sonst ``None``.
+    """
+    pdf_path = markdown_path.with_name(f"{markdown_path.stem}.pdf")
+    return next((path for path in (markdown_path, pdf_path) if path.is_file()), None)
+
+
 def resolve_horizon_link(raw_link: object, *, course_dir: Path, vault_root: Path | None) -> Path | None:
     """Zielpfad eines gespeicherten ``Kompetenzhorizont``-Links (ohne Existenzprüfung).
 

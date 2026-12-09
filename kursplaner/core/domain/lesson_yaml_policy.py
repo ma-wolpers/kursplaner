@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Literal
 
+from kursplaner.core.domain.expected_horizon_export_choice import KH_EXCLUDED_GOALS_KEY, KH_FORMAT_KEY
 from kursplaner.core.domain.list_cell_text import raise_on_violation
 from kursplaner.core.domain.oberthema_values import (
     OBERTHEMA_KEY,
@@ -47,6 +48,7 @@ LIST_FIELDS = {
     "Sonderziele",
     "Material",
     "Vertretungsmaterial",
+    KH_EXCLUDED_GOALS_KEY,
     UNIT_WARNING_KEY,
 }
 
@@ -90,6 +92,8 @@ _TYPE_SPECIFIC_KEYS: dict[LessonType, tuple[str, ...]] = {
         "Stundenthema",
         "Oberthema",
         "Kompetenzhorizont",
+        KH_EXCLUDED_GOALS_KEY,
+        KH_FORMAT_KEY,
         "created_at",
         "Inhaltsübersicht",
     ),

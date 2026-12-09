@@ -9,7 +9,9 @@ from kursplaner.adapters.gui.expected_horizon_topic_dialog import (
     ExpectedHorizonTopicDialog,
     _option_label,
 )
+from kursplaner.core.domain.expected_horizon import GoalKind
 from kursplaner.core.domain.expected_horizon_cutoff import HorizonCutoff
+from kursplaner.core.domain.expected_horizon_export_choice import HorizonExportFormat, HorizonGoalSelection
 from kursplaner.core.domain.expected_horizon_pdf_layout import DEFAULT_FONT_SIZE, ExpectedHorizonPdfLayout
 from kursplaner.core.usecases.expected_horizon_topic_query_usecase import (
     ExpectedHorizonTopicOption,
@@ -75,6 +77,41 @@ def test_pdf_layout_defaults_to_current_size_and_validates_font_size(tk_root):
         assert str(dialog._accept_button.cget("state")) == "normal"
         dialog._accept()
         assert dialog.result == ExpectedHorizonDialogResult(["B"], ExpectedHorizonPdfLayout(True, 11.5))
+    finally:
+        if dialog.winfo_exists():
+            dialog.destroy()
+
+
+def test_goal_kinds_and_format_are_preselected_and_returned(tk_root):
+    goals = HorizonGoalSelection(frozenset({GoalKind.SONDERZIEL}))
+    dialog = ExpectedHorizonTopicDialog(
+        tk_root, options=_options(), with_pdf_layout=True, goals=goals, export_format=HorizonExportFormat.MARKDOWN
+    )
+    try:
+        assert dialog._goals() == goals
+        assert dialog._export_format() is HorizonExportFormat.MARKDOWN
+        dialog._font_size_var.set("abc")  # nur Markdown: Schriftgröße zählt nicht
+        assert str(dialog._accept_button.cget("state")) == "normal"
+        dialog._goal_vars[GoalKind.TEILZIEL].set(False)
+        dialog._format_var.set(HorizonExportFormat.PDF.value)
+        assert str(dialog._accept_button.cget("state")) == "disabled"  # PDF: ungültige Schriftgröße sperrt
+        dialog._font_size_var.set("10")
+        dialog._accept()
+        expected_goals = HorizonGoalSelection(frozenset({GoalKind.TEILZIEL, GoalKind.SONDERZIEL}))
+        assert dialog.result == ExpectedHorizonDialogResult(
+            ["B"], ExpectedHorizonPdfLayout(False, 10), expected_goals, HorizonExportFormat.PDF
+        )
+    finally:
+        if dialog.winfo_exists():
+            dialog.destroy()
+
+
+def test_adhoc_dialog_asks_no_format_and_includes_all_goal_kinds_by_default(tk_root):
+    dialog = ExpectedHorizonTopicDialog(tk_root, options=_options())
+    try:
+        dialog._accept()
+        assert dialog.result.export_format is None
+        assert dialog.result.goals == HorizonGoalSelection()
     finally:
         if dialog.winfo_exists():
             dialog.destroy()

@@ -68,3 +68,14 @@ def test_resolve_is_inverse_of_build_and_keeps_dots_in_names(tmp_path: Path):
     assert resolve_horizon_link("[[KH]]", course_dir=course, vault_root=None) == course / "KH.md"
     assert resolve_horizon_link("[[Archiv/KH]]", course_dir=course, vault_root=None) is None
     assert resolve_horizon_link("", course_dir=course, vault_root=vault) is None
+
+
+def test_existing_horizon_file_prefers_markdown_then_pdf(tmp_path):
+    from kursplaner.core.domain.expected_horizon_files import existing_horizon_file
+
+    md = tmp_path / "KH Kap. 3.md"
+    assert existing_horizon_file(md) is None
+    (tmp_path / "KH Kap. 3.pdf").write_bytes(b"%PDF")
+    assert existing_horizon_file(md) == tmp_path / "KH Kap. 3.pdf"  # Punkt im Namen bleibt Teil des Stamms
+    md.write_text("x", encoding="utf-8")
+    assert existing_horizon_file(md) == md

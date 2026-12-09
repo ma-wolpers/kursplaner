@@ -3,10 +3,13 @@
 Zeigt die Kandidaten aus `ExpectedHorizonTopicQueryUseCase` (chronologisch,
 mit Zeitraum und Stundenzahl) als Checkbox-Liste, vorbelegt mit der
 gespeicherten bzw. naheliegenden Auswahl. Warnt vor gespeicherten, aber nicht
-mehr verfügbaren Themen und vor Stunden mit ungültigem Oberthema. Entsteht ein
-PDF, fragt der Dialog zusätzlich die Layout-Optionen ab (leere „Aufgaben“-Spalte,
-Schriftgröße per Zahlbox). Enthält keine fachlichen Regeln — Kandidaten,
-Reihenfolge und Vorbelegung kommen fertig aus dem Use Case.
+mehr verfügbaren Themen und vor Stunden mit ungültigem Oberthema. Darunter wählt
+die Nutzerin die Zielarten (Teil-/Sonderziele, `HorizonGoalSelection`) und – nur
+beim LZK-Export – die Dateien (`HorizonExportFormat`); beides gilt für jede
+geschriebene Datei. Entsteht ein PDF, fragt der Dialog zusätzlich die
+Layout-Optionen ab (leere „Aufgaben“-Spalte, Schriftgröße per Zahlbox). Enthält
+keine fachlichen Regeln — Kandidaten, Reihenfolge und Vorbelegung kommen fertig
+aus den Use Cases.
 """
 
 from __future__ import annotations
@@ -15,11 +18,16 @@ from dataclasses import dataclass
 
 from bw_gui.contracts import EventResult
 from bw_gui.runtime import WidgetShortcutBinder, ui, widgets
-from bw_gui.widgets import Checkbox
+from bw_gui.widgets import Checkbox, RadioGroup
 
 from kursplaner.adapters.gui.local_keys import DOWN, SPACE, UP, bind_keys
 from kursplaner.adapters.gui.popup_window import ScrollablePopupWindow
 from kursplaner.adapters.gui.warning_banner import WarningBanner
+from kursplaner.core.domain.expected_horizon_export_choice import (
+    OPTIONAL_GOAL_FIELDS,
+    HorizonExportFormat,
+    HorizonGoalSelection,
+)
 from kursplaner.core.domain.expected_horizon_pdf_layout import (
     DEFAULT_FONT_SIZE,
     FONT_SIZE_STEP,
@@ -35,10 +43,19 @@ from kursplaner.core.usecases.expected_horizon_topic_query_usecase import (
 
 @dataclass(frozen=True)
 class ExpectedHorizonDialogResult:
-    """Ergebnis des Dialogs: gewählte Themen und (nur bei PDF-Ausgabe) das PDF-Layout."""
+    """Ergebnis des Dialogs.
+
+    Attributes:
+        topics: Gewählte Themen.
+        pdf_layout: PDF-Layout, nur wenn ein PDF entsteht.
+        goals: Gewählte Zielarten (Stundenziele immer).
+        export_format: Gewählte Dateien; ``None``, wenn der Dialog nicht danach fragt (Ad-hoc-Export).
+    """
 
     topics: list[str]
     pdf_layout: ExpectedHorizonPdfLayout | None = None
+    goals: HorizonGoalSelection = HorizonGoalSelection()
+    export_format: HorizonExportFormat | None = None
 
 
 def _parse_font_size(text: str) -> float | None:
@@ -75,6 +92,8 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
         options: ExpectedHorizonTopicOptions,
         theme_key: str | None = None,
         with_pdf_layout: bool = False,
+        goals: HorizonGoalSelection = HorizonGoalSelection(),
+        export_format: HorizonExportFormat | None = None,
     ) -> None:
         """Baut den Dialog auf.
 
@@ -83,12 +102,15 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
             options: Ergebnis der Kandidatenabfrage (Optionen, Vorbelegung, Warnungen).
             theme_key: Optionaler Theme-Name; ``None`` übernimmt das Parent-Theme.
             with_pdf_layout: Zeigt die PDF-Optionen (Aufgaben-Spalte, Schriftgröße);
-                nur sinnvoll, wenn der Export ein PDF erzeugt.
+                nur sinnvoll, wenn der Export ein PDF erzeugen kann.
+            goals: Vorbelegung der Zielarten (z. B. die in der LZK gemerkte Auswahl).
+            export_format: Vorbelegung der Dateiwahl; ``None`` blendet sie aus
+                (Ad-hoc-Export, dessen Format schon feststeht).
         """
         super().__init__(
             master,
             title="Kompetenzhorizont – Oberthemen",
-            geometry="560x520" if with_pdf_layout else "560x420",
+            geometry=f"560x{420 + (130 if with_pdf_layout else 0) + (110 if export_format else 0) + 70}",
             minsize=(480, 320),
             theme_key=theme_key,
         )
@@ -97,6 +119,9 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
         self._with_pdf_layout = with_pdf_layout
         self._task_column_var = ui.BooleanVar(value=False)
         self._font_size_var = ui.StringVar(value=f"{DEFAULT_FONT_SIZE:g}")
+        self._goal_vars = {kind: ui.BooleanVar(value=goals.includes(kind)) for kind in OPTIONAL_GOAL_FIELDS}
+        self._asks_format = export_format is not None
+        self._format_var = ui.StringVar(value=(export_format or HorizonExportFormat.BOTH).value)
         preselected = set(options.preselected)
         self._vars = [ui.BooleanVar(value=option.oberthema in preselected) for option in options.options]
         self._toggles: list[Checkbox] = []
@@ -139,6 +164,9 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
         widgets.Button(quick_row, text="Alle", command=lambda: self._set_all(True)).pack(side="left")
         widgets.Button(quick_row, text="Keine", command=lambda: self._set_all(False)).pack(side="left", padx=(8, 0))
 
+        self._build_goal_kinds(frame)
+        if self._asks_format:
+            self._build_format(frame)
         if self._with_pdf_layout:
             self._build_pdf_layout(frame)
 
@@ -148,6 +176,39 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
         self._accept_button = widgets.Button(button_row, text="Übernehmen", command=self._accept)
         self._accept_button.pack(side="right")
         widgets.Button(button_row, text="Abbrechen", command=self.destroy).pack(side="right", padx=(0, 8))
+
+    def _build_goal_kinds(self, frame) -> None:
+        """Zielarten: Stundenziele sind immer dabei, Teil- und Sonderziele per Checkbox."""
+        widgets.Separator(frame, orient="horizontal").pack(fill="x", pady=(12, 8))
+        widgets.Label(frame, text="Inhalt (Stundenziele immer)", font=("Segoe UI", 9, "bold")).pack(anchor="w")
+        row = widgets.Frame(frame)
+        row.pack(anchor="w", pady=(4, 0))
+        for kind, name in OPTIONAL_GOAL_FIELDS.items():
+            Checkbox(row, text=name, variable=self._goal_vars[kind]).pack(side="left", padx=(0, 16))
+
+    def _build_format(self, frame) -> None:
+        """Dateiwahl (nur LZK): Markdown und PDF, nur Markdown oder nur PDF."""
+        widgets.Separator(frame, orient="horizontal").pack(fill="x", pady=(12, 8))
+        RadioGroup(
+            frame,
+            title="Dateien",
+            variable=self._format_var,
+            options=[(item.value, item.value) for item in HorizonExportFormat],
+        ).pack(anchor="w")
+        self._format_var.trace_add("write", lambda *_args: self._update_accept_state())
+
+    def _export_format(self) -> HorizonExportFormat | None:
+        """Gewählte Dateien; ``None``, wenn der Dialog nicht danach fragt."""
+        return HorizonExportFormat(self._format_var.get()) if self._asks_format else None
+
+    def _writes_pdf(self) -> bool:
+        """Ob der Export ein PDF erzeugt (nur dann zählen die PDF-Layout-Optionen)."""
+        fmt = self._export_format()
+        return self._with_pdf_layout and (fmt is None or fmt.writes_pdf)
+
+    def _goals(self) -> HorizonGoalSelection:
+        """Gewählte Zielarten aus den Checkboxen."""
+        return HorizonGoalSelection.including(kind for kind, var in self._goal_vars.items() if var.get())
 
     def _build_pdf_layout(self, frame) -> None:
         """PDF-Optionen: Checkbox für die leere „Aufgaben“-Spalte und Zahlbox für die Schriftgröße."""
@@ -172,8 +233,8 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
         self._font_size_var.trace_add("write", lambda *_args: self._update_accept_state())
 
     def _pdf_layout(self) -> ExpectedHorizonPdfLayout | None:
-        """Aktuelles PDF-Layout; ``None`` ohne PDF-Optionen oder bei ungültiger Schriftgröße."""
-        if not self._with_pdf_layout:
+        """Aktuelles PDF-Layout; ``None`` ohne PDF-Ausgabe oder bei ungültiger Schriftgröße."""
+        if not self._writes_pdf():
             return None
         font_size = _parse_font_size(self._font_size_var.get())
         if font_size is None:
@@ -181,8 +242,8 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
         return ExpectedHorizonPdfLayout(with_task_column=bool(self._task_column_var.get()), font_size=font_size)
 
     def _is_valid(self) -> bool:
-        """Mindestens ein Thema gewählt und (bei PDF) eine gültige Schriftgröße eingetragen."""
-        return bool(self._selected()) and (not self._with_pdf_layout or self._pdf_layout() is not None)
+        """Mindestens ein Thema gewählt und (wenn ein PDF entsteht) eine gültige Schriftgröße eingetragen."""
+        return bool(self._selected()) and (not self._writes_pdf() or self._pdf_layout() is not None)
 
     def _warnings(self) -> list[str]:
         """Warntexte für nicht verfügbare gespeicherte Themen und ungültige Oberthemen."""
@@ -238,7 +299,12 @@ class ExpectedHorizonTopicDialog(ScrollablePopupWindow):
         """Übernimmt Themen und ggf. PDF-Layout als Ergebnis und schließt den Dialog."""
         if not self._is_valid():
             return
-        self.result = ExpectedHorizonDialogResult(topics=self._selected(), pdf_layout=self._pdf_layout())
+        self.result = ExpectedHorizonDialogResult(
+            topics=self._selected(),
+            pdf_layout=self._pdf_layout(),
+            goals=self._goals(),
+            export_format=self._export_format(),
+        )
         self.destroy()
 
 
@@ -248,6 +314,8 @@ def ask_expected_horizon_topics(
     *,
     theme_key: str | None = None,
     with_pdf_layout: bool = False,
+    goals: HorizonGoalSelection = HorizonGoalSelection(),
+    export_format: HorizonExportFormat | None = None,
 ) -> ExpectedHorizonDialogResult | None:
     """Öffnet den Themendialog modal.
 
@@ -256,10 +324,19 @@ def ask_expected_horizon_topics(
         options: Kandidaten, Vorbelegung und Warnungen.
         theme_key: Optionaler Theme-Name.
         with_pdf_layout: Zusätzlich die PDF-Optionen abfragen.
+        goals: Vorbelegung der Zielarten.
+        export_format: Vorbelegung der Dateiwahl; ``None`` = nicht fragen.
 
     Returns:
-        Gewählte Themen (chronologisch) und ggf. PDF-Layout, oder ``None`` bei Abbruch.
+        Themen, Zielarten, ggf. Dateiwahl und PDF-Layout, oder ``None`` bei Abbruch.
     """
-    dialog = ExpectedHorizonTopicDialog(master, options=options, theme_key=theme_key, with_pdf_layout=with_pdf_layout)
+    dialog = ExpectedHorizonTopicDialog(
+        master,
+        options=options,
+        theme_key=theme_key,
+        with_pdf_layout=with_pdf_layout,
+        goals=goals,
+        export_format=export_format,
+    )
     dialog.wait_window()
     return dialog.result
