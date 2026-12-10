@@ -67,7 +67,6 @@ def main() -> int:
     _read(".github/pull_request_template.md")
     _read("tools/repo_ci/check_no_absolute_paths.py")
     _read("bw_libs/ui_contract/keybinding.py")
-    _read("bw_libs/ui_contract/popup.py")
     _read("bw_libs/ui_contract/hsm.py")
     _read("bw_libs/ui_contract/laufkern.py")
     _read("bw_libs/app_paths.py")

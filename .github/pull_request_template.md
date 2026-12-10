@@ -10,7 +10,7 @@ Describe what changed and why.
 - [ ] `docs/ARCHITEKTUR_UMSETZUNGSPLAN.md` updated (if open architecture work changed)
 - [ ] `CHANGELOG.md` updated (if user-facing behavior changed)
 - [ ] New shortcuts are registered centrally in `bw_libs/ui_contract/keybinding.py`
-- [ ] New popups follow central policy in `bw_libs/ui_contract/popup.py`
+- [ ] New popups register with the bw-gui overlay stack
 - [ ] Feature work is grouped in dedicated commit(s)
 - [ ] No auto-push required; push stays manual
 - [ ] Guardrail checks/tests run and documented
