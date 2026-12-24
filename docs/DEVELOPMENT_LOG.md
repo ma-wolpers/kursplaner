@@ -7,6 +7,13 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Etappe B, Infrastruktur: Abfragen über die Fassade (2026-12-25, bw-gui-Plan 4.3).**
+  - `storage.py` reicht `list_entries`, `find_files`, `real_path` (übersetzt) und `path_exists`/`is_file`/`is_dir` (werfen nie) weiter; braucht bw-gui `93ee6c0` (leerer Text ist kein Pfad, `real_path`) und `57a8884` (`Entry.ctime_ns`).
+  - Alle Repositories ohne rohe `exists`/`is_*`/`stat`/`iterdir`/`glob`/`rglob`/`resolve`; Guard `query` in `infrastructure/` von 136 auf 3 Fehlalarme (`workspace.resolve(raw)`, Kernteil).
+  - SSOT: `file_signature.py` bekommt `file_mtime_ns` und `file_change_signature`; vier `_mtime_ns`-Kopien, `_file_signature` im Stundenindex und `_dir`-Stat-Blöcke im Kompetenzgraph entfallen (dort jetzt `except StorageError` statt `OSError`, BAUSTELLE-Kommentare weg). Stundenindex-Schlüssel an einer Stelle (`_cache_keys`, Ordner und Datei getrennt aufgelöst wie vorher). Plan-Tabellen-Cache vergleicht `mtime_ns` statt `st_mtime` (float).
+  - `rglob("*")`-Ordnerliste der Fachquellen als `_sub_folders` über `list_entries` (Links zählen, werden aber nicht betreten, wie bei `rglob`); `rglob("*.md")` → `find_files(recursive=True)`. Lesen-wenn-vorhanden → `read_text_or_default(..., tolerate=("missing",))`.
+  - Fund (CHANGELOG Fixed): Fachquellen nutzten `Path()` als „nicht eingestellt“ und scannten den aktuellen Ordner samt Manifest-Schreiben; jetzt `None`. Test mit `monkeypatch.chdir`, schlägt mit altem Code fehl.
+  - Offen: 175 Funde außerhalb der Infrastruktur, GUI-Adapter und Kern (Abfrage-Port + `WorkspacePaths`).
 - [intern] **`pyproject.toml` mit `[project]`, Kursplaner bearbeitbar installiert (2026-12-25, Schulpilot-Plan Stufe 0.4).**
   - Laufzeit-Abhängigkeiten (unverändert gepinnt: `reportlab==4.4.2`, `PyYAML==6.0.3`, `markdown==3.10.2`) samt Begründungen von `requirements.txt` nach `pyproject.toml` (einzige Quelle, Muster Mappenblick/Korrektor/Kartograph); `requirements.txt` = `-e ../bw-gui` + `-e .`. Paket nur `kursplaner*`, package-data `resources/*/*`; Version per `attr` aus der neuen Modulkonstante `app_info.VERSION` (APP_INFO übernimmt sie). GRENZE: `assets/` liegt neben dem Paket (AssetRoot relativ zu `__file__`), funktioniert nur bearbeitbar installiert.
   - GUI-Testkopie geprüft: Sowohl `app.py` in der Kopie als auch `drive_gui.py` (Kopie vorne in `sys.path`) laden den Code der Kopie, nicht das installierte Arbeits-Repo (der Editable-Finder hängt hinten an `sys.meta_path`). `drive_gui.py` bricht jetzt ab, wenn `kursplaner` nicht aus der Kopie kommt.

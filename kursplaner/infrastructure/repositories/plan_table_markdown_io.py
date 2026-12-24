@@ -22,7 +22,7 @@ from kursplaner.core.domain.markdown_tables import (
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, COLUMN_INHALT, COLUMN_THEMA_AUSFALL, PlanTableData
 from kursplaner.core.domain.yaml_registry import PLAN_METADATA_SCHEMA, parse_yaml_frontmatter
 from kursplaner.infrastructure.repositories.file_signature import file_signature as _file_signature
-from kursplaner.infrastructure.storage import atomic_write_text, read_text
+from kursplaner.infrastructure.storage import atomic_write_text, path_exists, read_text
 
 PLAN_DATE_RE = re.compile(r"\d{2}-\d{2}-\d{2}")
 _EXPECTED_HEADERS = [COLUMN_DATUM.lower(), COLUMN_INHALT.lower(), COLUMN_THEMA_AUSFALL.lower()]
@@ -165,7 +165,7 @@ def save_plan_table(table: PlanTableData):
     """
     _validate_plan_rows(table.rows, str(table.markdown_path))
 
-    if table.markdown_path.exists():
+    if path_exists(table.markdown_path):
         current_mtime_ns, current_size = _file_signature(table.markdown_path)
         if (current_mtime_ns, current_size) != (table.source_mtime_ns, table.source_size):
             fresh_text = read_text(table.markdown_path)

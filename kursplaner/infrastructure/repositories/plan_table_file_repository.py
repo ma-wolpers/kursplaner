@@ -42,7 +42,16 @@ from kursplaner.infrastructure.repositories.plan_table_markdown_io import (
     load_last_plan_table,
     save_plan_table,
 )
-from kursplaner.infrastructure.storage import atomic_write_text, ensure_dir, read_text
+from kursplaner.infrastructure.storage import (
+    atomic_write_text,
+    ensure_dir,
+    is_dir,
+    is_file,
+    list_entries,
+    path_exists,
+    read_text,
+    real_path,
+)
 
 __all__ = [
     "PLAN_DATE_RE",
@@ -90,15 +99,16 @@ def _parse_yaml_frontmatter(path: Path) -> tuple[dict[str, object], str]:
 
 
 def validate_managed_markdown_yaml(base_dir: Path):
-    if not base_dir.exists() or not base_dir.is_dir():
+    if not is_dir(base_dir):
         raise RuntimeError(f"Unterrichtsordner fehlt oder ist ungültig: {base_dir}")
 
-    for child in sorted(base_dir.iterdir(), key=lambda item: item.name.lower()):
-        if not child.is_dir():
+    children = (entry.path for entry in list_entries(base_dir))
+    for child in sorted(children, key=lambda item: item.name.lower()):
+        if not is_dir(child):
             continue
 
         plan_md = child / f"{child.name}.md"
-        if not plan_md.exists() or not plan_md.is_file():
+        if not is_file(plan_md):
             raise RuntimeError(f"Fehlende Plan-Datei im Unterrichtsordner: {child}\nErwartet: {plan_md.name}")
 
         _parse_plan_metadata(plan_md)
@@ -117,7 +127,7 @@ def validate_managed_markdown_yaml(base_dir: Path):
             link_path = _resolve_hours_link(plan_md, content)
             if not isinstance(link_path, Path):
                 continue
-            resolved = link_path.resolve()
+            resolved = real_path(link_path)
             if resolved in checked_links:
                 continue
             checked_links.add(resolved)
@@ -230,7 +240,7 @@ def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = 
     """
     body = ""
     on_disk_data: dict[str, object] = {}
-    if lesson.lesson_path.exists():
+    if path_exists(lesson.lesson_path):
         raw = read_text(lesson.lesson_path)
         body = body_after_frontmatter(raw)
         try:

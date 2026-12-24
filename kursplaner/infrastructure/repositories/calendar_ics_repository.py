@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from kursplaner.core.ports.storage_errors import StorageMissingError
-from kursplaner.infrastructure.storage import read_text
+from kursplaner.infrastructure.storage import is_dir, list_entries, read_text
 
 
 def _classify_calendar_file(path: Path) -> tuple[str | None, int | None]:
@@ -25,13 +25,13 @@ def _classify_calendar_file(path: Path) -> tuple[str | None, int | None]:
 
 def find_ics_files_for_years(calendar_dir: Path, years: set[int]) -> tuple[list[Path], list[str]]:
     """Lädt passende ICS-Dateien für gegebene Jahre und liefert Coverage-Warnungen."""
-    if not calendar_dir.exists() or not calendar_dir.is_dir():
+    if not is_dir(calendar_dir):
         raise StorageMissingError(f"Kalenderordner fehlt oder ist ungültig: {calendar_dir}")
 
     files: list[Path] = []
     coverage = {(kind, year): False for kind in ("ferien", "feiertag") for year in years}
 
-    for path in calendar_dir.iterdir():
+    for path in (entry.path for entry in list_entries(calendar_dir)):
         if path.suffix.lower() != ".ics":
             continue
 

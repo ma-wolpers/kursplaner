@@ -23,7 +23,15 @@ from kursplaner.core.domain.yaml_scalars import yaml_double_quote
 from kursplaner.core.ports.sequence_export import ExportTableRow
 from kursplaner.infrastructure.export.markdown_text import markdown_table_lines
 from kursplaner.infrastructure.repositories.markdown_section_files import read_body_section, write_body_section
-from kursplaner.infrastructure.storage import atomic_write_text, delete_file, ensure_dir, read_text
+from kursplaner.infrastructure.storage import (
+    atomic_write_text,
+    delete_file,
+    ensure_dir,
+    is_file,
+    path_exists,
+    read_text,
+    real_path,
+)
 
 _GOAL_KEY = "Sequenzziel"
 _FOCUS_COMPETENCIES_KEY = SEQUENCE_YAML_FOCUS_COMPETENCIES_KEY
@@ -73,9 +81,9 @@ class FileSystemSequencePlanRepository:
 
     def ensure_sequence_document(self, *, table: PlanTableData, sequence_name: str) -> Path:
         """Create a sequence file if missing and return its path."""
-        target_path = self.resolve_sequence_path(table=table, sequence_name=sequence_name).expanduser().resolve()
+        target_path = real_path(self.resolve_sequence_path(table=table, sequence_name=sequence_name).expanduser())
         ensure_dir(target_path.parent)
-        if target_path.exists() and target_path.is_file():
+        if is_file(target_path):
             return target_path
 
         group_name = str(table.metadata.get("Lerngruppe", "")).strip()
@@ -116,14 +124,16 @@ class FileSystemSequencePlanRepository:
         `Sequenzen/`-Ordner enthält per Konstruktion ausschließlich über
         `ensure_sequence_document()` erzeugte, schema-konforme Dateien.
         """
-        path = sequence_path.expanduser().resolve()
+        path = real_path(sequence_path.expanduser())
         text = read_text(path)
         data, _ = parse_yaml_frontmatter(text, SEQUENCE_PLAN_SCHEMA, source_label=str(path))
         return self._coerce_frontmatter_text(data.get("Sequenzname", ""))
 
     def read_brainstorming(self, sequence_path: Path) -> str:
         """Read the editable brainstorming section (indentation kept, outer blank lines dropped)."""
-        lines = read_body_section(sequence_path.expanduser().resolve(), self._section_name(self._BRAINSTORMING_HEADING))
+        lines = read_body_section(
+            real_path(sequence_path.expanduser()), self._section_name(self._BRAINSTORMING_HEADING)
+        )
         return "\n".join(lines) if lines else ""
 
     def write_brainstorming(self, *, sequence_path: Path, brainstorming_text: str) -> None:
@@ -134,7 +144,7 @@ class FileSystemSequencePlanRepository:
         """
         normalized = str(brainstorming_text or "").replace("\r\n", "\n").replace("\r", "\n")
         write_body_section(
-            sequence_path.expanduser().resolve(),
+            real_path(sequence_path.expanduser()),
             self._section_name(self._BRAINSTORMING_HEADING),
             normalized.split("\n") if normalized else [],
             insert_before=self._section_name(self._EXPORT_HEADING),
@@ -155,7 +165,7 @@ class FileSystemSequencePlanRepository:
         if not table_lines:
             return
 
-        path = sequence_path.expanduser().resolve()
+        path = real_path(sequence_path.expanduser())
         original_text = read_text(path)
         lines = original_text.splitlines()
         blocks = self._table_blocks(lines)
@@ -229,7 +239,7 @@ class FileSystemSequencePlanRepository:
             RuntimeError: Bei fehlendem/kaputtem Frontmatter oder fehlenden Pflichtfeldern.
             ListFieldViolationError: Bei einem ungültigen ``Leitkompetenzen``-Wert.
         """
-        path = sequence_path.expanduser().resolve()
+        path = real_path(sequence_path.expanduser())
         text = read_text(path)
         data, _ = parse_yaml_frontmatter(text, SEQUENCE_PLAN_SCHEMA, source_label=str(path))
         sequenzziel = self._coerce_frontmatter_text(data.get(_GOAL_KEY, ""))
@@ -285,7 +295,7 @@ class FileSystemSequencePlanRepository:
             RuntimeError: Wenn die Datei kein (geschlossenes) YAML-Frontmatter besitzt.
             ListFieldViolationError: Wenn ein Eintrag die Listen-Invariante verletzt.
         """
-        path = sequence_path.expanduser().resolve()
+        path = real_path(sequence_path.expanduser())
         entries = raise_on_violation(_FOCUS_COMPETENCIES_KEY, list(leitkompetenzen), source_label=str(path))
         lines = read_text(path).splitlines()
         if not lines or lines[0].strip() != "---":
@@ -309,7 +319,7 @@ class FileSystemSequencePlanRepository:
         Raises:
             LadderFormatError: Der Abschnitt weicht vom Format ab (§37); nichts wird umgedeutet.
         """
-        section = read_body_section(sequence_path.expanduser().resolve(), LADDER_HEADING)
+        section = read_body_section(real_path(sequence_path.expanduser()), LADDER_HEADING)
         return parse_ablage_section("\n".join(section)) if section else SequenceLadder()
 
     def write_ladder_ablage(self, *, sequence_path: Path, ablage: SequenceLadder) -> None:
@@ -320,7 +330,7 @@ class FileSystemSequencePlanRepository:
         wird nicht geschrieben.
         """
         write_body_section(
-            sequence_path.expanduser().resolve(),
+            real_path(sequence_path.expanduser()),
             LADDER_HEADING,
             format_ablage_section(ablage),
             insert_before=self._section_name(self._EXPORT_HEADING),
@@ -343,8 +353,8 @@ class FileSystemSequencePlanRepository:
             True, wenn die Datei existiert und keinen der obigen Inhalte trägt;
             False bei nicht-existenter Datei oder vorhandenem Inhalt.
         """
-        path = sequence_path.expanduser().resolve()
-        if not path.exists():
+        path = real_path(sequence_path.expanduser())
+        if not path_exists(path):
             return False
         if self.read_brainstorming(path).strip():
             return False
@@ -372,5 +382,5 @@ class FileSystemSequencePlanRepository:
         """
         if not self.is_trivial(sequence_path):
             return False
-        delete_file(sequence_path.expanduser().resolve(), missing_ok=True)
+        delete_file(real_path(sequence_path.expanduser()), missing_ok=True)
         return True

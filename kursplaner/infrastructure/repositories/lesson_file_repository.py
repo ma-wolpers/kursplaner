@@ -4,7 +4,15 @@ from pathlib import Path
 
 from kursplaner.core.domain.lesson_files import DEFAULT_LESSON_SUFFIX, is_lesson_file
 from kursplaner.core.ports.storage_errors import StorageExistsError
-from kursplaner.infrastructure.storage import atomic_write_text, delete_file, ensure_dir, move, read_text
+from kursplaner.infrastructure.storage import (
+    atomic_write_text,
+    delete_file,
+    ensure_dir,
+    move,
+    path_exists,
+    read_text,
+    real_path,
+)
 
 
 class FileSystemLessonFileRepository:
@@ -32,15 +40,15 @@ class FileSystemLessonFileRepository:
             StorageError: Verschieben ist gescheitert.
         """
         self.ensure_directory(target.parent)
-        if source.resolve() != target.resolve():
+        if real_path(source) != real_path(target):
             move(source, target)
         return target
 
     def move_directory(self, source: Path, target: Path) -> Path:
         """Verschiebt ein komplettes Verzeichnis; verweigert das Zusammenführen zweier Ordner."""
-        if source.resolve() == target.resolve():
+        if real_path(source) == real_path(target):
             return target
-        if target.exists():
+        if path_exists(target):
             raise StorageExistsError(f"Zielordner existiert bereits: {target}")
         self.ensure_directory(target.parent)
         move(source, target)
@@ -61,7 +69,7 @@ class FileSystemLessonFileRepository:
         Raises:
             StorageExistsError: Am Ziel liegt schon eine Datei (wie ``Path.rename`` unter Windows).
         """
-        if source.resolve() != target.resolve():
+        if real_path(source) != real_path(target):
             move(source, target)
         return target
 
@@ -100,7 +108,7 @@ class FileSystemLessonFileRepository:
         def _taken(candidate: Path) -> bool:
             if candidate.stem.casefold() in reserved_stems:
                 return True
-            return candidate.exists() and (current_path is None or candidate.resolve() != current_path.resolve())
+            return path_exists(candidate) and (current_path is None or real_path(candidate) != real_path(current_path))
 
         candidate = target_dir / f"{stem_base}{suffix}"
         number = 2

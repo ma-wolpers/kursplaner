@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from kursplaner.infrastructure.storage import atomic_write_text, delete_file, read_text
+from kursplaner.infrastructure.storage import atomic_write_text, delete_file, is_file, read_text
 
 
 class FileSystemCommandRepository:
@@ -10,7 +10,7 @@ class FileSystemCommandRepository:
 
     def read_file_content(self, path: Path) -> str | None:
         """Liest Dateiinhalte für Undo/Redo-Snapshots oder `None` bei fehlender Datei."""
-        if path.exists() and path.is_file():
+        if is_file(path):
             return read_text(path)
         return None
 
@@ -21,7 +21,7 @@ class FileSystemCommandRepository:
             StorageError: Schreiben oder Löschen ist gescheitert.
         """
         if content is None:
-            if path.exists() and path.is_file():
+            if is_file(path):
                 delete_file(path, missing_ok=True)
             return
 

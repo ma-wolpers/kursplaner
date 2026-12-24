@@ -14,12 +14,13 @@ from kursplaner.core.domain.kompetenzgraph_snapshot_builder import build_kompete
 from kursplaner.core.domain.kompetenzgraph_types import SourceRef
 from kursplaner.core.domain.yaml_registry import body_after_frontmatter, frontmatter_text
 from kursplaner.core.ports.storage_errors import StorageError
+from kursplaner.infrastructure.repositories.file_signature import file_signature
 from kursplaner.infrastructure.repositories.kompetenzgraph_repository_cache import (
     CachedFileEntry,
     load_cache_from_disk,
     save_cache_to_disk,
 )
-from kursplaner.infrastructure.storage import read_text
+from kursplaner.infrastructure.storage import is_dir, is_file, list_entries, read_text, real_path
 
 try:
     import yaml  # type: ignore[import-untyped]
@@ -52,12 +53,12 @@ def _scan_node_files(subject_dir: Path) -> list[Path]:
     implizit nie betreten/gematcht. `.sync-conflict-*`-Duplikate eines
     externen Sync-Programms werden ausgeschlossen.
     """
-    if not subject_dir.is_dir():
+    if not is_dir(subject_dir):
         return []
     return sorted(
         child
-        for child in subject_dir.iterdir()
-        if child.is_file()
+        for child in _children(subject_dir)
+        if is_file(child)
         and child.suffix.lower() == ".md"
         and _SYNC_CONFLICT_MARKER not in child.name
         and _NODE_ID_PATTERN.match(child.stem)
@@ -67,13 +68,18 @@ def _scan_node_files(subject_dir: Path) -> list[Path]:
 def _scan_bereich_files(subject_dir: Path) -> list[Path]:
     """Scannt Bereichs-Hub-Dateien flach im `Bereiche/`-Unterordner von `subject_dir`."""
     bereiche_dir = subject_dir / _BEREICHE_SUBFOLDER_NAME
-    if not bereiche_dir.is_dir():
+    if not is_dir(bereiche_dir):
         return []
     return sorted(
         child
-        for child in bereiche_dir.iterdir()
-        if child.is_file() and child.suffix.lower() == ".md" and _SYNC_CONFLICT_MARKER not in child.name
+        for child in _children(bereiche_dir)
+        if is_file(child) and child.suffix.lower() == ".md" and _SYNC_CONFLICT_MARKER not in child.name
     )
+
+
+def _children(folder: Path) -> list[Path]:
+    """Pfade aller Einträge von *folder* (wie ``iterdir``; Typfragen stellen die Aufrufer mit Link-Verfolgung)."""
+    return [entry.path for entry in list_entries(folder)]
 
 
 def _unreadable_diagnostic(path: Path, node_id: str, error: Exception) -> KompetenzFileDiagnostic:
@@ -121,10 +127,6 @@ class FileSystemKompetenzGraphRepository:
     def _persist_cache(self) -> None:
         save_cache_to_disk(self.cache_path, self._cache())
 
-    @staticmethod
-    def _mtime_ns(stat_result) -> int:
-        return getattr(stat_result, "st_mtime_ns", int(stat_result.st_mtime * 1_000_000_000))
-
     def discover_structured_subjects(self, unterricht_dir: Path) -> tuple[str, ...]:
         """Siehe `KompetenzGraphRepository.discover_structured_subjects`."""
         fachinhalte_root = self._fachinhalte_root()
@@ -132,10 +134,10 @@ class FileSystemKompetenzGraphRepository:
             return ()
 
         subjects: list[str] = []
-        for child in fachinhalte_root.iterdir():
-            if not child.is_dir():
+        for child in _children(fachinhalte_root):
+            if not is_dir(child):
                 continue
-            if not (child / _BEREICHE_SUBFOLDER_NAME).is_dir():
+            if not is_dir(child / _BEREICHE_SUBFOLDER_NAME):
                 continue
             if _scan_node_files(child):
                 subjects.append(child.name)
@@ -147,13 +149,12 @@ class FileSystemKompetenzGraphRepository:
         """Verarbeitet eine Kompetenz-Datei über den Cache -- Kern der Cache-Hit-/-Miss-Logik."""
         node_id = path.stem
         key = str(path)
-        try:  # BAUSTELLE: rohe Abfrage, in 4.3 über `files.query` (dann Port-Fehler statt `OSError`)
-            stat_result = path.stat()
-        except OSError as error:
+        try:
+            mtime_ns, size = file_signature(path)
+        except StorageError as error:
             cache.pop(key, None)
             return None, _unreadable_diagnostic(path, node_id, error)
 
-        mtime_ns, size = self._mtime_ns(stat_result), stat_result.st_size
         cached = cache.get(key)
         if cached is not None and cached.kind == "node" and cached.mtime_ns == mtime_ns and cached.size == size:
             source = SourceRef(path=path, mtime_ns=mtime_ns, size=size, subject=subject)
@@ -210,13 +211,12 @@ class FileSystemKompetenzGraphRepository:
         """Verarbeitet eine Bereichs-Hub-Datei über den Cache (Body bleibt eager gecacht, siehe `CachedFileEntry`)."""
         node_id = path.stem
         key = str(path)
-        try:  # BAUSTELLE: rohe Abfrage, in 4.3 über `files.query` (dann Port-Fehler statt `OSError`)
-            stat_result = path.stat()
-        except OSError as error:
+        try:
+            mtime_ns, size = file_signature(path)
+        except StorageError as error:
             cache.pop(key, None)
             return None, _unreadable_diagnostic(path, node_id, error)
 
-        mtime_ns, size = self._mtime_ns(stat_result), stat_result.st_size
         cached = cache.get(key)
         if cached is not None and cached.kind == "bereich" and cached.mtime_ns == mtime_ns and cached.size == size:
             source = SourceRef(path=path, mtime_ns=mtime_ns, size=size, subject=subject)
@@ -303,7 +303,7 @@ class FileSystemKompetenzGraphRepository:
             self._persist_cache()
             return
 
-        subject_prefix = str((fachinhalte_root / subject_folder).resolve())
+        subject_prefix = str(real_path(fachinhalte_root / subject_folder))
         self._cache_state = {
             path_str: entry for path_str, entry in self._cache().items() if not path_str.startswith(subject_prefix)
         }

@@ -7,7 +7,7 @@ from kursplaner.core.domain.file_relation_registry import (
     FileRelationRegistrySnapshot,
     empty_relation_registry,
 )
-from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
+from kursplaner.infrastructure.storage import atomic_write_json, is_file, read_json_or_default, real_path
 
 
 class FileSystemFileRelationRegistryRepository:
@@ -24,12 +24,12 @@ class FileSystemFileRelationRegistryRepository:
 
     def registry_path(self) -> Path:
         """Return the absolute registry file path."""
-        return self._registry_path.expanduser().resolve()
+        return real_path(self._registry_path.expanduser())
 
     def load_snapshot(self) -> FileRelationRegistrySnapshot:
         """Load and deserialize the relation snapshot from disk."""
         path = self.registry_path()
-        if not path.exists() or not path.is_file():
+        if not is_file(path):
             return empty_relation_registry()
 
         payload = read_json_or_default(path, None, tolerate=("missing", "unreadable", "invalid"))
@@ -56,7 +56,7 @@ class FileSystemFileRelationRegistryRepository:
             lesson_paths = tuple(
                 sorted(
                     {
-                        Path(str(path_text)).expanduser().resolve()
+                        real_path(Path(str(path_text)).expanduser())
                         for path_text in lesson_paths_raw
                         if str(path_text).strip()
                     },
@@ -66,7 +66,7 @@ class FileSystemFileRelationRegistryRepository:
             ub_paths = tuple(
                 sorted(
                     {
-                        Path(str(path_text)).expanduser().resolve()
+                        real_path(Path(str(path_text)).expanduser())
                         for path_text in ub_paths_raw
                         if str(path_text).strip()
                     },
@@ -76,7 +76,7 @@ class FileSystemFileRelationRegistryRepository:
             sequence_paths = tuple(
                 sorted(
                     {
-                        Path(str(path_text)).expanduser().resolve()
+                        real_path(Path(str(path_text)).expanduser())
                         for path_text in sequence_paths_raw
                         if str(path_text).strip()
                     },
@@ -86,7 +86,7 @@ class FileSystemFileRelationRegistryRepository:
 
             courses.append(
                 CourseFileRelations(
-                    course_plan_path=Path(plan_text).expanduser().resolve(),
+                    course_plan_path=real_path(Path(plan_text).expanduser()),
                     lesson_paths=lesson_paths,
                     ub_paths=ub_paths,
                     sequence_paths=sequence_paths,
@@ -106,10 +106,10 @@ class FileSystemFileRelationRegistryRepository:
             "generated_at": str(snapshot.generated_at),
             "courses": [
                 {
-                    "course_plan_path": str(entry.course_plan_path.expanduser().resolve()),
-                    "lesson_paths": [str(path.expanduser().resolve()) for path in entry.lesson_paths],
-                    "ub_paths": [str(path.expanduser().resolve()) for path in entry.ub_paths],
-                    "sequence_paths": [str(path.expanduser().resolve()) for path in entry.sequence_paths],
+                    "course_plan_path": str(real_path(entry.course_plan_path.expanduser())),
+                    "lesson_paths": [str(real_path(path.expanduser())) for path in entry.lesson_paths],
+                    "ub_paths": [str(real_path(path.expanduser())) for path in entry.ub_paths],
+                    "sequence_paths": [str(real_path(path.expanduser())) for path in entry.sequence_paths],
                 }
                 for entry in snapshot.courses
             ],

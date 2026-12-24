@@ -16,7 +16,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.expected_horizon_reconciliation import ExistingHorizonRow
 from kursplaner.core.domain.markdown_tables import is_separator_cells, split_table_row
-from kursplaner.infrastructure.storage import read_text_or_default
+from kursplaner.infrastructure.storage import is_file, read_text_or_default
 
 SECTION_HEADING_PREFIX = "### "
 """Präfix der Section-Überschriften (vom Markdown-Renderer geschrieben)."""
@@ -38,7 +38,7 @@ class ExpectedHorizonMarkdownReader:
         Returns:
             Zeilen in Dateireihenfolge; ``[]`` bei fehlender/unlesbarer Datei.
         """
-        if not path.exists() or not path.is_file():
+        if not is_file(path):
             return []
         text = read_text_or_default(path, None, tolerate=("missing", "unreadable", "invalid"))
         if text is None:

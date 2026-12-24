@@ -12,8 +12,19 @@ from kursplaner.core.domain.lesson_directory import managed_lesson_dir_names
 from kursplaner.core.domain.lesson_files import is_lesson_suffix
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.yaml_registry import LESSON_SCHEMA, parse_yaml_frontmatter
+from kursplaner.infrastructure.repositories.file_signature import file_change_signature, file_mtime_ns
 from kursplaner.infrastructure.repositories.plan_table_file_repository import get_row_link_path
-from kursplaner.infrastructure.storage import read_text_or_default
+from kursplaner.infrastructure.storage import is_dir, list_entries, read_text_or_default, real_path
+
+
+def _cache_keys(lesson_path: Path) -> tuple[str, str]:
+    """Cache-Schlüssel ``(Ordner, Datei)`` einer Stunden-Datei: aufgelöst, klein geschrieben.
+
+    Eine Stelle für beide Schlüssel, die vorher an drei Orten gleich gebildet wurden.
+    Ordner und Datei werden getrennt aufgelöst wie früher: Ist die Datei ein Link,
+    zeigt der Ordner-Schlüssel weiter auf ihren Ordner, nicht auf den des Link-Ziels.
+    """
+    return str(real_path(lesson_path.parent)).lower(), str(real_path(lesson_path)).lower()
 
 
 @dataclass
@@ -46,24 +57,6 @@ class FileSystemLessonIndexRepository:
         self._lock = threading.RLock()
         self._logger = logging.getLogger(__name__)
 
-    @staticmethod
-    def _mtime_ns(path: Path) -> int | None:
-        """Liest die Nanosekunden-Modification-Time einer Datei robust aus."""
-        if not path.exists():
-            return None
-        stat = path.stat()
-        return getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1_000_000_000))
-
-    @staticmethod
-    def _file_signature(path: Path) -> tuple[int, int, int] | None:
-        """Liefert eine robuste Dateisignatur aus mtime/size/ctime in ns."""
-        if not path.exists():
-            return None
-        stat = path.stat()
-        mtime_ns = getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1_000_000_000))
-        ctime_ns = getattr(stat, "st_ctime_ns", int(stat.st_ctime * 1_000_000_000))
-        return (mtime_ns, int(stat.st_size), ctime_ns)
-
     def _read_metadata_from_file(self, path: Path) -> dict:
         """Liest und validiert YAML-Metadaten aus einer Stunden-Datei.
 
@@ -81,9 +74,8 @@ class FileSystemLessonIndexRepository:
 
     def _ensure_index_for_path(self, lesson_path: Path) -> None:
         """Aktualisiert den Cache-Eintrag einer Datei bei fehlendem/veraltetem Zustand."""
-        folder = str(lesson_path.parent.resolve()).lower()
-        key = str(lesson_path.resolve()).lower()
-        signature = self._file_signature(lesson_path) or (0, 0, 0)
+        folder, key = _cache_keys(lesson_path)
+        signature = file_change_signature(lesson_path) or (0, 0, 0)
         mtime, size, ctime_ns = signature
         with self._lock:
             table = self._cache.setdefault(folder, {})
@@ -106,8 +98,7 @@ class FileSystemLessonIndexRepository:
             if not link:
                 continue
             self._ensure_index_for_path(link)
-            folder = str(link.parent.resolve()).lower()
-            key = str(link.resolve()).lower()
+            folder, key = _cache_keys(link)
             with self._lock:
                 entry = self._cache.get(folder, {}).get(key)
             if entry:
@@ -142,7 +133,7 @@ class FileSystemLessonIndexRepository:
                 removed_entries = sum(len(entries) for entries in self._cache.values())
                 self._cache.clear()
             elif unterricht_dir is not None:
-                key = str(unterricht_dir.resolve()).lower()
+                key = str(real_path(unterricht_dir)).lower()
                 to_delete = [k for k in self._cache.keys() if k.startswith(key)]
                 removed_folders = len(to_delete)
                 removed_entries = sum(len(self._cache.get(k, {})) for k in to_delete)
@@ -173,21 +164,20 @@ class FileSystemLessonIndexRepository:
         updated_entries = 0
         errors = 0
 
-        for child in unterricht_dir.iterdir():
-            if not child.is_dir():
+        for child in (entry.path for entry in list_entries(unterricht_dir)):
+            if not is_dir(child):
                 continue
             for dir_name in managed_lesson_dir_names():
                 stunden_dir = child / dir_name
-                if not stunden_dir.exists() or not stunden_dir.is_dir():
+                if not is_dir(stunden_dir):
                     continue
-                for path in stunden_dir.iterdir():
+                for path in (entry.path for entry in list_entries(stunden_dir)):
                     if not is_lesson_suffix(path.suffix):
                         continue
                     scanned_files += 1
                     try:
-                        before_mtime = self._mtime_ns(path) or 0
-                        folder = str(path.parent.resolve()).lower()
-                        key = str(path.resolve()).lower()
+                        before_mtime = file_mtime_ns(path) or 0
+                        folder, key = _cache_keys(path)
                         with self._lock:
                             existing = self._cache.get(folder, {}).get(key)
                         existing_mtime = existing.mtime_ns if existing is not None else None

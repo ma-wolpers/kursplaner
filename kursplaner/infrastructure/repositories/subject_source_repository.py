@@ -8,7 +8,16 @@ from kursplaner.core.config.path_store import (
     PathValuesStore,
     resolve_fachinhalte_root,
 )
-from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
+from kursplaner.infrastructure.repositories.file_signature import file_mtime_ns
+from kursplaner.infrastructure.storage import (
+    atomic_write_json,
+    find_files,
+    is_dir,
+    is_file,
+    list_entries,
+    read_json_or_default,
+    real_path,
+)
 
 
 @dataclass(frozen=True)
@@ -19,6 +28,23 @@ class _SubjectSourceCacheEntry:
     methodik_dir_key: str
     inhalte_dir_mtime_ns: int | None
     methodik_dir_mtime_ns: int | None
+
+
+def _sub_folders(folder: Path) -> list[Path]:
+    """Alle Unterordner von *folder*, rekursiv (wie früher ``rglob("*")`` + ``is_dir()``).
+
+    Ein verlinkter Ordner zählt mit (``is_dir`` folgt dem Link), wird aber nicht betreten:
+    ``list_entries`` meldet Links nicht als Ordner, so wie ``rglob`` ihnen nicht folgt.
+    """
+    found: list[Path] = []
+    pending = [folder]
+    while pending:
+        for entry in list_entries(pending.pop()):
+            if entry.is_dir:
+                pending.append(entry.path)
+            if is_dir(entry.path):
+                found.append(entry.path)
+    return found
 
 
 class FileSystemSubjectSourceRepository:
@@ -34,17 +60,9 @@ class FileSystemSubjectSourceRepository:
         self._cache: dict[tuple[str, str], _SubjectSourceCacheEntry] = {}
 
     @staticmethod
-    def _mtime_ns(path: Path) -> int | None:
-        """Liest `mtime` in Nanosekunden oder `None`, falls der Pfad fehlt."""
-        if not path.exists():
-            return None
-        stat = path.stat()
-        return getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1_000_000_000))
-
-    @staticmethod
     def _dir_key(path: Path) -> str:
         """Erzeugt einen stabilen, case-insensitiven Schlüssel für Verzeichnisse."""
-        return str(path.resolve()).lower()
+        return str(real_path(path)).lower()
 
     def _manifest_path(self, folder: Path) -> Path:
         """Liefert den Pfad zur Index-Manifestdatei eines Quellenordners."""
@@ -53,7 +71,7 @@ class FileSystemSubjectSourceRepository:
     def _load_manifest(self, folder: Path) -> dict[str, object] | None:
         """Lädt ein gültiges Manifest (Version 1) oder `None` bei Ungültigkeit."""
         manifest_path = self._manifest_path(folder)
-        if not manifest_path.exists() or not manifest_path.is_file():
+        if not is_file(manifest_path):
             return None
 
         raw = read_json_or_default(manifest_path, None, tolerate=("missing", "unreadable", "invalid"))
@@ -65,28 +83,26 @@ class FileSystemSubjectSourceRepository:
 
     def _collect_dir_mtimes(self, folder: Path) -> dict[str, int]:
         """Erfasst `mtime`-Signaturen aller Unterordner relativ zum Root."""
-        if not folder.exists() or not folder.is_dir():
+        if not is_dir(folder):
             return {}
 
-        mtimes: dict[str, int] = {".": self._mtime_ns(folder) or 0}
-        for path in folder.rglob("*"):
-            if not path.is_dir():
-                continue
+        mtimes: dict[str, int] = {".": file_mtime_ns(folder) or 0}
+        for path in _sub_folders(folder):
             rel = path.relative_to(folder).as_posix()
-            mtimes[rel] = self._mtime_ns(path) or 0
+            mtimes[rel] = file_mtime_ns(path) or 0
         return mtimes
 
     def _scan_markdown_files(self, folder: Path) -> dict[str, int]:
         """Scannt Markdown-Dateien rekursiv und liefert relative Pfade mit `mtime`."""
-        if not folder.exists() or not folder.is_dir():
+        if not is_dir(folder):
             return {}
 
         collected: dict[str, int] = {}
-        for path in folder.rglob("*.md"):
-            if not path.is_file() or path.name == self._MANIFEST_NAME:
+        for path in find_files(folder, "*.md", recursive=True):
+            if path.name == self._MANIFEST_NAME:
                 continue
             rel = path.relative_to(folder).as_posix()
-            mtime = self._mtime_ns(path)
+            mtime = file_mtime_ns(path)
             if mtime is not None:
                 collected[rel] = mtime
         return collected
@@ -100,19 +116,24 @@ class FileSystemSubjectSourceRepository:
         """Schreibt Manifestdaten atomar; I/O-Fehler propagieren."""
         payload = {
             "version": 1,
-            "root_mtime_ns": self._mtime_ns(folder),
+            "root_mtime_ns": file_mtime_ns(folder),
             "dirs": dirs,
             "files": files,
             "stems": self._stems_from_files(files),
         }
         atomic_write_json(self._manifest_path(folder), payload)
 
-    def _load_stems_incremental(self, folder: Path) -> tuple[list[str], int | None]:
-        """Lädt Themenstämme inkrementell über Manifest + Verzeichnisänderungen."""
-        if not folder.exists() or not folder.is_dir():
+    def _load_stems_incremental(self, folder: Path | None) -> tuple[list[str], int | None]:
+        """Lädt Themenstämme inkrementell über Manifest + Verzeichnisänderungen.
+
+        Args:
+            folder: Quellenordner eines Fachs; ``None`` = Wurzel nicht eingestellt (früher
+                ``Path()``, das ist aber der aktuelle Ordner und wurde dann gescannt).
+        """
+        if folder is None or not is_dir(folder):
             return [], None
 
-        current_root_mtime = self._mtime_ns(folder)
+        current_root_mtime = file_mtime_ns(folder)
         manifest = self._load_manifest(folder)
         if manifest is not None:
             manifest_root_mtime = manifest.get("root_mtime_ns")
@@ -137,7 +158,7 @@ class FileSystemSubjectSourceRepository:
         updated_files: dict[str, int] = {}
         for rel in list(known_files.keys()):
             path = folder / rel
-            mtime = self._mtime_ns(path) if path.exists() and path.is_file() else None
+            mtime = file_mtime_ns(path) if is_file(path) else None
             if mtime is not None:
                 updated_files[rel] = mtime
 
@@ -163,13 +184,13 @@ class FileSystemSubjectSourceRepository:
 
             for rel_dir in changed_dirs:
                 target_dir = folder if rel_dir in {"", "."} else (folder / rel_dir)
-                if not target_dir.exists() or not target_dir.is_dir():
+                if not is_dir(target_dir):
                     continue
-                for path in target_dir.rglob("*.md"):
-                    if not path.is_file() or path.name == self._MANIFEST_NAME:
+                for path in find_files(target_dir, "*.md", recursive=True):
+                    if path.name == self._MANIFEST_NAME:
                         continue
                     rel = path.relative_to(folder).as_posix()
-                    mtime = self._mtime_ns(path)
+                    mtime = file_mtime_ns(path)
                     if mtime is not None:
                         updated_files[rel] = mtime
 
@@ -190,7 +211,7 @@ class FileSystemSubjectSourceRepository:
         fachdidaktik_raw = values.get(FACHDIDAKTIK_DIR_KEY, "").strip()
         fachdidaktik_candidate = workspace.resolve(fachdidaktik_raw) if fachdidaktik_raw else None
         fachdidaktik_root = (
-            fachdidaktik_candidate if fachdidaktik_candidate and fachdidaktik_candidate.is_dir() else None
+            fachdidaktik_candidate if fachdidaktik_candidate and is_dir(fachdidaktik_candidate) else None
         )
         return fachinhalte_root, fachdidaktik_root
 
@@ -198,17 +219,17 @@ class FileSystemSubjectSourceRepository:
         """Vereinigt verfügbare Fachordner aus beiden Quellenwurzeln."""
         subjects: set[str] = set()
         for root in (fachinhalte_root, fachdidaktik_root):
-            if root is None or not root.exists() or not root.is_dir():
+            if root is None or not is_dir(root):
                 continue
-            for child in root.iterdir():
-                if child.is_dir() and child.name.strip():
+            for child in (entry.path for entry in list_entries(root)):
+                if is_dir(child) and child.name.strip():
                     subjects.add(child.name.strip())
         return sorted(subjects, key=lambda text: text.lower())
 
     def rebuild_index(self, unterricht_dir: Path, subject_folder: str | None = None) -> int:
         """Baut Manifest-Indizes vollständig neu auf, optional nur für ein Fach."""
-        resolved_dir = unterricht_dir.expanduser().resolve()
-        if not resolved_dir.exists() or not resolved_dir.is_dir():
+        resolved_dir = real_path(unterricht_dir.expanduser())
+        if not is_dir(resolved_dir):
             return 0
 
         fachinhalte_root, fachdidaktik_root = self._subject_roots()
@@ -219,11 +240,11 @@ class FileSystemSubjectSourceRepository:
 
         rebuilt = 0
         for subject in targets:
-            inhalte_dir = (fachinhalte_root / subject) if fachinhalte_root is not None else Path()
-            methodik_dir = (fachdidaktik_root / subject) if fachdidaktik_root is not None else Path()
+            inhalte_dir = (fachinhalte_root / subject) if fachinhalte_root is not None else None
+            methodik_dir = (fachdidaktik_root / subject) if fachdidaktik_root is not None else None
 
             for folder in (inhalte_dir, methodik_dir):
-                if not folder.exists() or not folder.is_dir():
+                if folder is None or not is_dir(folder):
                     continue
                 files = self._scan_markdown_files(folder)
                 dirs = self._collect_dir_mtimes(folder)
@@ -235,17 +256,18 @@ class FileSystemSubjectSourceRepository:
 
     def resolve_subject_sources(self, unterricht_dir: Path, subject_folder: str) -> tuple[list[str], list[str]]:
         """Liefert Fachquellen (Inhalte/Methodik) für ein Fach mit Cache-Validierung."""
-        key = (str(unterricht_dir.expanduser().resolve()).lower(), subject_folder.strip().lower())
+        key = (str(real_path(unterricht_dir.expanduser())).lower(), subject_folder.strip().lower())
 
         fachinhalte_root, fachdidaktik_root = self._subject_roots()
 
-        inhalte_dir = (fachinhalte_root / subject_folder) if fachinhalte_root else Path()
-        methodik_dir = (fachdidaktik_root / subject_folder) if fachdidaktik_root else Path()
+        # None = Wurzel nicht eingestellt; nie Path(), das wäre der aktuelle Ordner.
+        inhalte_dir = (fachinhalte_root / subject_folder) if fachinhalte_root else None
+        methodik_dir = (fachdidaktik_root / subject_folder) if fachdidaktik_root else None
 
-        inhalte_dir_key = self._dir_key(inhalte_dir) if inhalte_dir.exists() and inhalte_dir.is_dir() else ""
-        methodik_dir_key = self._dir_key(methodik_dir) if methodik_dir.exists() and methodik_dir.is_dir() else ""
-        inhalte_mtime = self._mtime_ns(inhalte_dir) if inhalte_dir_key else None
-        methodik_mtime = self._mtime_ns(methodik_dir) if methodik_dir_key else None
+        inhalte_dir_key = self._dir_key(inhalte_dir) if inhalte_dir is not None and is_dir(inhalte_dir) else ""
+        methodik_dir_key = self._dir_key(methodik_dir) if methodik_dir is not None and is_dir(methodik_dir) else ""
+        inhalte_mtime = file_mtime_ns(inhalte_dir) if inhalte_dir_key else None
+        methodik_mtime = file_mtime_ns(methodik_dir) if methodik_dir_key else None
 
         cached = self._cache.get(key)
         if (
@@ -277,7 +299,7 @@ class FileSystemSubjectSourceRepository:
             self._cache.clear()
             return
 
-        normalized_dir = str(unterricht_dir.expanduser().resolve()).lower() if unterricht_dir is not None else None
+        normalized_dir = str(real_path(unterricht_dir.expanduser())).lower() if unterricht_dir is not None else None
         normalized_subject = subject_folder.strip().lower() if subject_folder is not None else None
 
         to_remove: list[tuple[str, str]] = []

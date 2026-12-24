@@ -8,6 +8,12 @@ Jede Funktion hier delegiert an die gleichnamige Funktion von ``bw_gui.files`` u
 die Übersetzung vergessen kann. Signaturen und Verhalten sind die von ``bw_gui.files``
 (Contract: bw-gui ``docs/FILE_SERVICE_CONTRACT.md``).
 
+Abfragen (Etappe B von Prinzip F): ``file_entry``, ``list_entries``, ``find_files`` und
+``real_path`` übersetzen wie oben. Die Ja/Nein-Fragen ``path_exists`` (= ``files.query.exists``,
+umbenannt, damit es nicht mit lokalen ``exists``-Variablen kollidiert), ``is_file`` und
+``is_dir`` werfen nie und werden unverändert weitergereicht. ``list_entries`` folgt Links
+nicht (``Entry.is_dir``); wer einem verlinkten Ordner folgen will, fragt ``is_dir(entry.path)``.
+
 Einzige Stelle der Infrastruktur, die ``bw_gui.files`` importiert: Auch der
 Export-Publisher bekommt ``ExportService``/``bytes_writer`` von hier, und die gebündelten
 Programmdateien unter ``kursplaner/resources`` (Schriften, Kompetenzkataloge,
@@ -48,7 +54,12 @@ __all__ = [
     "delete_tree",
     "ensure_dir",
     "file_entry",
+    "find_files",
+    "is_dir",
+    "is_file",
+    "list_entries",
     "move",
+    "path_exists",
     "port_errors",
     "read_bytes",
     "read_json_or_default",
@@ -56,6 +67,7 @@ __all__ = [
     "read_resource_text",
     "read_text",
     "read_text_or_default",
+    "real_path",
     "resource_path",
 ]
 
@@ -119,6 +131,14 @@ delete_file = _translated(files.delete_file)
 delete_tree = _translated(files.delete_tree)
 copy_file = _translated(files.copy_file)
 file_entry = _translated(files.file_entry)
+list_entries = _translated(files.list_entries)
+find_files = _translated(files.find_files)
+real_path = _translated(files.query.real_path)
+
+# Ja/Nein-Fragen werfen nie (``Path``-Semantik, Links werden verfolgt); ``""`` ist kein Pfad.
+path_exists = files.query.exists
+is_file = files.query.is_file
+is_dir = files.query.is_dir
 
 
 _RESOURCES = AssetRoot(__file__, "../resources")

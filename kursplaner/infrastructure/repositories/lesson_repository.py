@@ -21,7 +21,7 @@ from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     new_lesson_path,
     save_linked_lesson_yaml,
 )
-from kursplaner.infrastructure.storage import atomic_write_text, read_text
+from kursplaner.infrastructure.storage import atomic_write_text, is_file, read_text, real_path
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -86,7 +86,7 @@ class FileSystemLessonRepository:
         Returns:
             Daten und ``True`` bei veraltetem ``fehler``-Key (`load_linked_lesson`).
         """
-        resolved = path.resolve()
+        resolved = real_path(path)
         try:
             signature = file_signature(resolved)
         except StorageError:
@@ -124,7 +124,7 @@ class FileSystemLessonRepository:
         except (StorageError, ValueError) as exc:
             _LOGGER.warning("unit_error.sync failed", extra={"path": str(path), "error": str(exc)})
             return False
-        self._lesson_yaml_cache.pop(path.resolve(), None)
+        self._lesson_yaml_cache.pop(real_path(path), None)
         _LOGGER.info("unit_error.sync written", extra={"path": str(path), "cleared": message is None})
         return True
 
@@ -144,10 +144,10 @@ class FileSystemLessonRepository:
 
         for row_index in row_indices:
             link_path = get_row_link_path(table, row_index)
-            if not (isinstance(link_path, Path) and link_path.exists() and link_path.is_file()):
+            if not (isinstance(link_path, Path) and is_file(link_path)):
                 continue
 
-            resolved = link_path.resolve()
+            resolved = real_path(link_path)
             if resolved not in loaded_by_path:
                 loaded_by_path[resolved] = self.load_lesson_outcome(resolved).lesson
             lesson = loaded_by_path[resolved]
@@ -176,7 +176,7 @@ class FileSystemLessonRepository:
         bzw. ``repair_head`` nur bei ausdrücklicher Korrektur).
         """
         save_linked_lesson_yaml(lesson, repair_oberthema=repair_oberthema, repair_head=repair_head)
-        self._lesson_yaml_cache.pop(lesson.lesson_path.resolve(), None)
+        self._lesson_yaml_cache.pop(real_path(lesson.lesson_path), None)
 
     def create_linked_lesson_file(
         self,
@@ -210,5 +210,5 @@ class FileSystemLessonRepository:
     def write_lesson_section(self, lesson_path: Path, heading: str, lines: Sequence[str]) -> bool:
         """Schreibt einen ``##``-Abschnitt im Body, Frontmatter byte-genau; verwirft den Cache-Eintrag."""
         changed = write_body_section(lesson_path, heading, lines)
-        self._lesson_yaml_cache.pop(lesson_path.resolve(), None)
+        self._lesson_yaml_cache.pop(real_path(lesson_path), None)
         return changed

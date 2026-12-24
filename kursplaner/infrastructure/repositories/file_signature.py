@@ -1,11 +1,13 @@
-"""Billige Datei-Änderungssignatur, geteilt zwischen mehreren Repositories.
+"""Billige Datei-Änderungssignaturen, geteilt zwischen allen Repositories (eine Quelle).
 
 Extrahiert aus `plan_table_markdown_io.py`, wo dasselbe `(mtime_ns, size)`-Muster
 bereits für externe-Änderungs-Erkennung an Plan-Dateien verwendet wird
 (`PlanTableData.source_mtime_ns`/`source_size`, `save_plan_table()`). Der
 Lesson-YAML-Cache in `plan_table_file_repository.py::FileSystemLessonRepository`
 nutzt dieselbe Signatur für denselben Zweck an verlinkten Stunden-Dateien,
-statt eine zweite, potenziell abweichende Variante zu erfinden.
+statt eine zweite, potenziell abweichende Variante zu erfinden. Ebenso nutzen der
+Kompetenzgraph-Scan :func:`file_signature` und die Ordner-Caches (Planliste,
+Stundenindex, Fachquellen) :func:`file_mtime_ns` statt eigener ``stat``-Kopien.
 """
 
 from __future__ import annotations
@@ -43,3 +45,30 @@ def file_signature(path: Path) -> tuple[int, int]:
     if entry is None:
         raise StorageMissingError(f"Datei fehlt: {path}")
     return entry.mtime_ns, entry.size
+
+
+def file_mtime_ns(path: Path) -> int | None:
+    """``mtime`` einer Datei oder eines Ordners in Nanosekunden, ``None`` wenn der Pfad fehlt.
+
+    Ersetzt die drei früheren Kopien „exists, dann stat“ (Planliste, Stundenindex,
+    Fachquellen): ein Aufruf, kein Zeitfenster zwischen Prüfen und Lesen.
+
+    Raises:
+        StorageError: Der Pfad existiert, ist aber nicht prüfbar.
+    """
+    entry = file_entry(path)
+    return entry.mtime_ns if entry is not None else None
+
+
+def file_change_signature(path: Path) -> tuple[int, int, int] | None:
+    """``(mtime_ns, size, ctime_ns)`` einer Datei, ``None`` wenn sie fehlt.
+
+    Strengere Variante von :func:`file_signature` für den Stundenindex: ``ctime``
+    ändert sich unter Windows auch beim Ersetzen per Umbenennen, das ``mtime`` und
+    Größe gleich lassen kann. Nur ein Änderungssignal, kein Erstellzeitpunkt.
+
+    Raises:
+        StorageError: Die Datei existiert, ist aber nicht prüfbar.
+    """
+    entry = file_entry(path)
+    return (entry.mtime_ns, entry.size, entry.ctime_ns) if entry is not None else None

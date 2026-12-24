@@ -18,7 +18,17 @@ from kursplaner.core.domain.yaml_registry import (
     render_yaml_frontmatter,
 )
 from kursplaner.core.ports.storage_errors import UbFolderMissingError
-from kursplaner.infrastructure.storage import atomic_write_text, delete_file, ensure_dir, move, read_text
+from kursplaner.infrastructure.storage import (
+    atomic_write_text,
+    delete_file,
+    ensure_dir,
+    find_files,
+    is_file,
+    move,
+    path_exists,
+    read_text,
+    real_path,
+)
 
 _UB_SCHEMA = YamlSchema(
     label="UB-Datei",
@@ -81,8 +91,8 @@ class UbFileAccess:
 
     def rename_ub_markdown(self, source: Path, target: Path) -> Path:
         """Benennt eine UB-Datei um und gibt den Zielpfad zurück."""
-        source_resolved = source.expanduser().resolve()
-        target_resolved = target.expanduser().resolve()
+        source_resolved = real_path(source.expanduser())
+        target_resolved = real_path(target.expanduser())
         ensure_dir(target_resolved.parent)
         if source_resolved == target_resolved:
             return target_resolved
@@ -91,8 +101,8 @@ class UbFileAccess:
 
     def delete_ub_markdown(self, path: Path) -> None:
         """Löscht eine UB-Datei, falls sie vorhanden ist."""
-        target = path.expanduser().resolve()
-        if target.exists() and target.is_file():
+        target = real_path(path.expanduser())
+        if is_file(target):
             delete_file(target)
 
 
@@ -145,13 +155,13 @@ class FileSystemUbRepository(UbFileAccess):
         """Ermittelt einen kollisionsfreien UB-Dateipfad mit .md-Endung."""
         cleaned = str(stem or "").strip() or "ub 00-00-00"
         base = self.ub_markdown_path(cleaned)
-        if not base.exists():
+        if not path_exists(base):
             return base
 
         suffix = 2
         while True:
             candidate = self.ub_markdown_path(f"{cleaned} {suffix}")
-            if not candidate.exists():
+            if not path_exists(candidate):
                 return candidate
             suffix += 1
 
@@ -159,7 +169,7 @@ class FileSystemUbRepository(UbFileAccess):
         """Listet UB-Markdowns sortiert nach Dateiname (leer, solange der Ordner noch nicht existiert)."""
         root = self._ub_root()
         return sorted(
-            [path for path in root.glob("*.md") if path.name != UB_OVERVIEW_FILE_NAME],
+            [path for path in find_files(root, "*.md") if path.name != UB_OVERVIEW_FILE_NAME],
             key=lambda item: item.name.lower(),
         )
 
@@ -175,6 +185,6 @@ class FileSystemUbRepository(UbFileAccess):
     def load_ub_overview(self) -> str:
         """Liest die Übersichts-Markdown oder liefert leer bei Nichtvorhandensein."""
         path = self.ub_overview_path()
-        if not path.exists() or not path.is_file():
+        if not is_file(path):
             return ""
         return read_text(path)

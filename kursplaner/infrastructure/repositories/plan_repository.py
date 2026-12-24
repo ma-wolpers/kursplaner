@@ -12,12 +12,21 @@ from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.wiki_links import build_wiki_link
 from kursplaner.core.domain.yaml_registry import PLAN_METADATA_SCHEMA, body_after_frontmatter, parse_yaml_frontmatter
 from kursplaner.core.domain.yaml_scalars import yaml_double_quote
+from kursplaner.infrastructure.repositories.file_signature import file_mtime_ns, file_signature
 from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     load_last_plan_table,
     save_plan_table,
     sync_thema_ausfall_to_plan_row,
 )
-from kursplaner.infrastructure.storage import atomic_write_text, read_text
+from kursplaner.infrastructure.storage import (
+    atomic_write_text,
+    is_dir,
+    is_file,
+    list_entries,
+    read_text,
+    read_text_or_default,
+    real_path,
+)
 
 
 @dataclass(frozen=True)
@@ -34,12 +43,12 @@ class FileSystemPlanRepository:
         """Initialisiert Caches für Planlisten und geladene Tabellen."""
         self._plan_list_cache: dict[str, _PlanListCacheEntry] = {}
         self._dirty_cache_keys: set[str] = set()
-        self._table_cache: dict[Path, tuple[float, int, PlanTableData]] = {}
+        self._table_cache: dict[Path, tuple[int, int, PlanTableData]] = {}
 
     @staticmethod
     def _cache_key(base_dir: Path) -> str:
         """Bildet einen stabilen, case-insensitiven Cache-Key für ein Basisverzeichnis."""
-        return str(base_dir.expanduser().resolve()).lower()
+        return str(real_path(base_dir.expanduser())).lower()
 
     def invalidate_plan_list_cache(self, base_dir: Path | None = None) -> None:
         """Markiert Planlisten-Cache global oder für ein Basisverzeichnis als dirty."""
@@ -66,8 +75,7 @@ class FileSystemPlanRepository:
         """Lädt alle Plan-Tabellen eines Basisordners mit Dateisignatur-Cache."""
         tables: list[PlanTableData] = []
         for markdown_path in self.list_plan_markdown_files(base_dir):
-            stat = markdown_path.stat()
-            signature = (stat.st_mtime, stat.st_size)
+            signature = file_signature(markdown_path)
             cached = self._table_cache.get(markdown_path)
             if cached is not None and cached[0] == signature[0] and cached[1] == signature[1]:
                 table = cached[2]
@@ -99,7 +107,7 @@ class FileSystemPlanRepository:
         umfasst also sowohl aktive als auch archivierte Kurse. Aufrufer, die
         beide unterscheiden müssen, nutzen `course_lifecycle.is_archived_course_path`.
         """
-        if not base_dir.exists() or not base_dir.is_dir():
+        if not is_dir(base_dir):
             return []
 
         key = self._cache_key(base_dir)
@@ -109,16 +117,16 @@ class FileSystemPlanRepository:
 
         roots = [base_dir]
         archive_root = course_archive_root(base_dir)
-        if archive_root.exists() and archive_root.is_dir():
+        if is_dir(archive_root):
             roots.append(archive_root)
 
         paths: list[Path] = []
         child_mtimes: dict[str, int] = {}
         root_mtimes: dict[str, int] = {}
         for root in roots:
-            root_mtime = self._mtime_ns(root)
+            root_mtime = file_mtime_ns(root)
             if root_mtime is not None:
-                root_mtimes[str(root.resolve()).lower()] = root_mtime
+                root_mtimes[str(real_path(root)).lower()] = root_mtime
             root_paths, root_child_mtimes = self._scan_plan_markdown_files(root)
             paths.extend(root_paths)
             child_mtimes.update(root_child_mtimes)
@@ -131,28 +139,21 @@ class FileSystemPlanRepository:
         self._dirty_cache_keys.discard(key)
         return paths
 
-    @staticmethod
-    def _mtime_ns(path: Path) -> int | None:
-        """Liefert Dateizeitstempel in Nanosekunden oder `None` bei fehlendem Pfad."""
-        if not path.exists():
-            return None
-        stat = path.stat()
-        return getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1_000_000_000))
-
     def _scan_plan_markdown_files(self, base_dir: Path) -> tuple[list[Path], dict[str, int]]:
         """Scannt Kinderordner nach gleichnamigen Plan-Markdowndateien."""
         paths: list[Path] = []
         child_mtimes: dict[str, int] = {}
 
-        for child in sorted(base_dir.iterdir(), key=lambda item: item.name.lower()):
-            if not child.is_dir():
+        children = (entry.path for entry in list_entries(base_dir))
+        for child in sorted(children, key=lambda item: item.name.lower()):
+            if not is_dir(child):
                 continue
-            mtime = self._mtime_ns(child)
+            mtime = file_mtime_ns(child)
             if mtime is not None:
-                child_mtimes[str(child.resolve()).lower()] = mtime
+                child_mtimes[str(real_path(child)).lower()] = mtime
 
             plan_path = child / f"{child.name}.md"
-            if plan_path.exists() and plan_path.is_file():
+            if is_file(plan_path):
                 paths.append(plan_path)
 
         return paths, child_mtimes
@@ -160,11 +161,11 @@ class FileSystemPlanRepository:
     def _plan_list_cache_is_fresh(self, entry: _PlanListCacheEntry) -> bool:
         """Prüft, ob alle beobachteten Wurzeln und Kinder unverändert geblieben sind."""
         for root_key, expected_mtime in entry.root_mtime_ns.items():
-            if self._mtime_ns(Path(root_key)) != expected_mtime:
+            if file_mtime_ns(Path(root_key)) != expected_mtime:
                 return False
 
         for child_key, expected_mtime in entry.child_mtime_ns.items():
-            if self._mtime_ns(Path(child_key)) != expected_mtime:
+            if file_mtime_ns(Path(child_key)) != expected_mtime:
                 return False
 
         return True
@@ -217,7 +218,7 @@ class FileSystemPlanRepository:
         try:
             table = load_last_plan_table(markdown_path)
         except RuntimeError:
-            base_text = read_text(markdown_path) if markdown_path.exists() else ""
+            base_text = read_text_or_default(markdown_path, "", tolerate=("missing",))
             prefix = base_text
             if prefix and not prefix.endswith("\n"):
                 prefix += "\n"
@@ -261,7 +262,7 @@ class FileSystemPlanRepository:
         kc_context: CourseKcContext = CourseKcContext(),
     ) -> None:
         """Schreibt/ersetzt den YAML-Frontmatterblock für Plan-Metadaten."""
-        text = read_text(markdown_path) if markdown_path.exists() else ""
+        text = read_text_or_default(markdown_path, "", tolerate=("missing",))
         body = body_after_frontmatter(text)
 
         group_link = build_wiki_link(group_name)

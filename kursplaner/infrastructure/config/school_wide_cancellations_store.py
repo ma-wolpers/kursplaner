@@ -34,7 +34,9 @@ from kursplaner.infrastructure.storage import (
     delete_file,
     ensure_dir,
     file_entry,
+    path_exists,
     read_bytes,
+    real_path,
 )
 
 STORE_FILE = "schulweite_ausfaelle.json"
@@ -55,7 +57,7 @@ def _copy_verified(old_path: Path, new_path: Path) -> bool:
 
 def _probe_writable(path: Path) -> None:
     """Prüft, ob an *path* geschrieben werden kann, ohne einen bestehenden Inhalt zu verändern."""
-    if path.exists():
+    if path_exists(path):
         read_bytes(path)
         return
     ensure_dir(path.parent)
@@ -86,7 +88,7 @@ class FileSchoolWideCancellationsStore:
         existiert; löscht die Altdatei ausschließlich nach verifiziertem
         Kopiererfolg (kein Datenverlust, kein dauerhaftes Nebeneinander).
         """
-        if self._default_path.exists() or not self._legacy_path.exists():
+        if path_exists(self._default_path) or not path_exists(self._legacy_path):
             return
         if _copy_verified(self._legacy_path, self._default_path):
             delete_file(self._legacy_path)
@@ -121,13 +123,13 @@ class FileSchoolWideCancellationsStore:
         new_value = new_value.strip()
         new_path = Path(new_value).expanduser() if new_value else self._default_path
 
-        if new_path.resolve() == old_path.resolve():
+        if real_path(new_path) == real_path(old_path):
             self._preferences.save_school_wide_cancellations_path_override(new_value)
             return
 
         migrated = False
         try:
-            if old_path.exists() and not new_path.exists():
+            if path_exists(old_path) and not path_exists(new_path):
                 if not _copy_verified(old_path, new_path):
                     raise RuntimeError(
                         f"Neuer Speicherort ist nicht nutzbar: Kopie nach {new_path} konnte nicht verifiziert werden."

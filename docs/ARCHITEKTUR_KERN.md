@@ -1381,6 +1381,8 @@ Der Parser ist strikt (`LadderFormatError` mit Zeilennummer); bei Fehlern öffne
 
 **GRENZE:** `move` arbeitet nur innerhalb eines Laufwerks; alle Kurs-, Einheiten- und Archivordner liegen unter dem einen Unterrichtsordner.
 
-**BAUSTELLE (Etappe B, Plan 4.3):** Abfragen (`stat`, `iterdir`, `glob`, `rglob`) laufen in Infrastruktur und Kern noch roh und können `OSError` werfen. `file_signature` geht schon über `file_entry`; die übrigen folgen über `files.query`. Die zwei Kern-Abfragen mit eigenem `except OSError` (`kompetenzgraph_text_search_usecase`, `stat` im Kompetenzgraph-Repository) gehören dazu.
+- **Abfragen in der Infrastruktur** (Etappe B, 2026-12-25) gehen ebenfalls über die Fassade: `file_entry`, `list_entries`, `find_files`, `real_path` (übersetzt) und die nie werfenden Ja/Nein-Fragen `path_exists`/`is_file`/`is_dir`. Änderungssignaturen kommen nur aus `infrastructure/repositories/file_signature.py` (`file_signature` = `(mtime_ns, size)`, `file_mtime_ns`, `file_change_signature` mit `ctime_ns` für den Stundenindex); die früheren `_mtime_ns`/`_file_signature`-Kopien in Planliste, Stundenindex, Fachquellen und Kompetenzgraph sind weg. „Nicht eingestellt“ ist `None`, nie `Path()` (das wäre der aktuelle Ordner).
+
+**BAUSTELLE (Etappe B, Plan 4.3):** Kern (Use-Cases, Domäne, `WorkspacePaths`) und GUI-Adapter fragen das Dateisystem noch roh ab und können `OSError` werfen, darunter `kompetenzgraph_text_search_usecase.get_sections` mit eigenem `except OSError`. Der Kern braucht dafür einen Abfrage-Port über die Verdrahtung. Die Guard-Funde `workspace.resolve(raw)` in Kompetenzkatalog-, Fachquellen- und UB-Repository sind Namensgleichheit mit `Path.resolve` und lösen sich mit dem Kernteil.
 
 **Verboten:** `except OSError` um Port-Aufrufe im Kern; `bw_gui.files` direkt in `infrastructure/`-Modulen außer `storage.py`; Rohzugriffe wie `Path.read_text`/`write_text`/`unlink`/`rename`/`open`/`shutil` in der Infrastruktur.
