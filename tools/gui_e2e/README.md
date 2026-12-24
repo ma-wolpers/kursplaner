@@ -16,7 +16,7 @@ Ein echtes Kursplaner-Fenster mit einem synthetischen Testkurs, ohne echte Kurse
 | Datei | Zweck |
 |---|---|
 | `fixture/` | Testkurs „Testkurs 26-2“ (Termine im Jahr 2027, damit der Start nichts archiviert) |
-| `build_env.py` | baut die Umgebung: Code- und bw-gui-Kopie, Fixture, UB-Datei und UB-Übersicht, eigene `paths.json` |
+| `build_env.py` | baut die Umgebung: Code-Kopie (bw-gui aus der installierten Version), Fixture, UB-Datei und UB-Übersicht, eigene `paths.json` |
 | `drive_gui.py` | automatischer Lauf: ersetzt nur die Dialoge durch vorgegebene Antworten, löst die Aktionen über die echten Intents aus und prüft Zustand und Dateien |
 | `run.py` | Einstieg: bauen, dann Treiber oder App mit umgelenktem `APPDATA` starten |
 

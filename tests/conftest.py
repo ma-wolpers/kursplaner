@@ -5,21 +5,17 @@ from __future__ import annotations
 import tkinter as tk
 
 import pytest
-
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path
-
-ensure_bw_gui_on_path()
-from bw_gui.files.context import reset_app_context  # noqa: E402
-from bw_gui.runtime import create_root  # noqa: E402
+from bw_gui.files.context import reset_app_context
+from bw_gui.runtime import create_root
 
 # Tk-Testfenster geben den OS-Vordergrund sofort an das Fenster des Entwicklers
 # zurück (keine "geklauten" Tastendrücke während eines Testlaufs); mit
 # TK_FOCUS_TESTS=1 deaktiviert. Siehe bw-gui docs/KEYBINDING_CONTRACT.md.
-from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: E402,F401
-from bw_gui.testing.external_open import RecordingOpener, block_real_external_open  # noqa: E402,F401
-from bw_gui.testing.tk_root import create_tk_root  # noqa: E402
+from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: F401
+from bw_gui.testing.external_open import RecordingOpener, block_real_external_open  # noqa: F401
+from bw_gui.testing.tk_root import create_tk_root
 
-from kursplaner.infrastructure.storage import configure_file_layer  # noqa: E402
+from kursplaner.infrastructure.storage import configure_file_layer
 
 
 @pytest.fixture(autouse=True)

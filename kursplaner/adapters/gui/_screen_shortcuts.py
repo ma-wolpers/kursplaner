@@ -20,17 +20,17 @@ from __future__ import annotations
 from typing import Any, NamedTuple
 
 from bw_gui.contracts import EventResult, KeySpec
-from bw_gui.runtime import ApplicationShortcutBinder, accepts_text_input, event_in_toplevel, on_global_click
-from bw_gui.runtime.overlay_stack import OverlayCategory, blocking, register_overlay
-
-from bw_libs.ui_contract.keybinding import (
+from bw_gui.contracts.keybinding import (
     UI_MODE_DIALOG,
     UI_MODE_EDITOR,
     UI_MODE_GLOBAL,
     UI_MODE_PREVIEW,
     KeybindingRuntimeContext,
 )
-from bw_libs.ui_contract.laufkern import verify_manifest, verify_reachability
+from bw_gui.laufkern import verify_manifest, verify_reachability
+from bw_gui.runtime import ApplicationShortcutBinder, accepts_text_input, event_in_toplevel, on_global_click
+from bw_gui.runtime.overlay_stack import OverlayCategory, blocking, register_overlay
+
 from kursplaner.adapters.gui.laufkern_manifest_provider import build_runtime_shortcut_manifest
 from kursplaner.adapters.gui.shortcut_guide import binding_metadata, load_shortcut_guide_entries
 from kursplaner.adapters.gui.ui_intents import UiIntent

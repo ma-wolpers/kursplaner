@@ -1,12 +1,13 @@
 from types import SimpleNamespace
 
-from bw_libs.ui_contract.keybinding import (
+from bw_gui.contracts.keybinding import (
     UI_MODE_EDITOR,
     UI_MODE_PREVIEW,
     KeyBindingDefinition,
     KeybindingRegistry,
     KeybindingRuntimeContext,
 )
+
 from kursplaner.adapters.gui.screen_builder import ScreenBuilder
 from kursplaner.adapters.gui.ui_intents import UiIntent
 

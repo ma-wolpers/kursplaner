@@ -21,10 +21,6 @@ os.environ["APPDATA"] = str(copy_root.parent / "appdata")
 os.chdir(copy_root)
 sys.path.insert(0, str(copy_root))
 
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path  # noqa: E402
-
-ensure_bw_gui_on_path()
-
 from kursplaner.adapters.bootstrap.wiring import build_gui_dependencies  # noqa: E402
 from kursplaner.adapters.gui import dialog_services as ds  # noqa: E402
 from kursplaner.adapters.gui.main_window import KursplanerApp  # noqa: E402

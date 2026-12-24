@@ -27,9 +27,9 @@ Verbindliche Regeln:
 - Ein Verstoß blockiert Commit/PR.
 
 5. Zentrale UI-Steuerung
-- KeyBindings werden zentral in `bw_libs/ui_contract/keybinding.py` verwaltet.
-- Pop-up-Regeln kommen aus bw-gui (`bw_gui.contracts.popup`, Overlay-Stack); `bw_libs` reicht sie nicht weiter.
-- Neue Shortcuts und neue Pop-ups werden zuerst in diesen Zentralmodulen definiert und erst danach in konkrete Views eingebunden.
+- KeyBindings laufen über den bw-gui-Keyboard-Contract (`bw_gui.contracts.keybinding`); die Zuordnung steht zentral in `kursplaner/resources/shortcuts/shortcut_guide.json`.
+- Pop-up-Regeln kommen aus bw-gui (`bw_gui.contracts.popup`, Overlay-Stack).
+- Neue Shortcuts und neue Pop-ups werden zuerst an diesen zentralen Stellen definiert und erst danach in konkrete Views eingebunden.
 
 6. Strict bw-gui-only-Policy
 - Keine lokale tkinter/ttk-Widgetimplementierung in Repos.

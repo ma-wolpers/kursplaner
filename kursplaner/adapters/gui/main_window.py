@@ -1,10 +1,10 @@
 import pathlib
 from datetime import date
 
+from bw_gui.laufkern import aggregate_completion, emit_tracking_artifact
 from bw_gui.menu import section_spec
 from bw_gui.runtime import BwBaseWindow, ui  # noqa: F401
 
-from bw_libs.ui_contract.laufkern import aggregate_completion, emit_tracking_artifact
 from kursplaner.adapters.bootstrap.wiring import AppDependencies, build_gui_dependencies, configure_file_layer
 from kursplaner.adapters.gui.action_controller import MainWindowActionController
 from kursplaner.adapters.gui.column_reorder_controller import MainWindowColumnReorderController

@@ -4,16 +4,15 @@ Split out of screen_builder.py (file-size rule); method bodies unchanged."""
 
 from __future__ import annotations
 
-from bw_gui.runtime import ui, widgets
-from bw_gui.widgets import Switch
-
-from bw_libs.ui_contract.keybinding import (
+from bw_gui.contracts.keybinding import (
     UI_MODE_DIALOG,
     UI_MODE_EDITOR,
     UI_MODE_GLOBAL,
     UI_MODE_OFFLINE,
     UI_MODE_PREVIEW,
 )
+from bw_gui.runtime import ui, widgets
+from bw_gui.widgets import Switch
 
 
 class ScreenShortcutDebugMixin:

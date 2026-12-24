@@ -29,9 +29,6 @@ GUARDRAIL_RELEVANT_PATHS = {
     "kursplaner/core/config/path_store.py",
     "kursplaner/core/usecases/daily_course_log_usecase.py",
     "kursplaner/infrastructure/repositories/lesson_index_repository.py",
-    "bw_libs/ui_contract/keybinding.py",
-    "bw_libs/ui_contract/hsm.py",
-    "bw_libs/ui_contract/laufkern.py",
     "kursplaner/infrastructure/storage.py",
     "tools/ci/check_ai_guardrails.py",
     "tools/ci/guardrail_config.py",
@@ -132,7 +129,6 @@ SHORTCUT_COVERAGE_SOFT_CHECKS = (
 CHANGELOG_RELEVANT_PREFIXES = (
     "kursplaner/adapters/gui/",
     "kursplaner/core/usecases/",
-    "bw_libs/",
 )
 
 
@@ -147,17 +143,13 @@ CHANGELOG_CODEV_RELEVANT_PATHS = {
     "tools/ci/guardrail_checks.py",
     "tools/ci/guardrail_gui_checks.py",
     "docs/GUI_MIGRATION_BACKLOG.md",
-    "bw_libs/ui_contract/keybinding.py",
-    "bw_libs/ui_contract/hsm.py",
-    "bw_libs/ui_contract/laufkern.py",
     "kursplaner/infrastructure/storage.py",
 }
 
 
-LAUFKERN_BRIDGE_PATH = "bw_libs/ui_contract/laufkern.py"
 
 
-LAUFKERN_FALLBACK_SCAN_ROOTS = ("kursplaner", "bw_libs")
+LAUFKERN_FALLBACK_SCAN_ROOTS = ("kursplaner",)
 
 
 DOCSTRING_REQUIRED_PATHS = {
@@ -187,8 +179,9 @@ FUTURE_GUI_ENTRY_BASELINES: set[str] = set()
 
 
 # Einzige Stelle, die den bw-gui-Pfad setzt (GUI und Infrastruktur brauchen bw_gui).
-GUI_BOOTSTRAP_PATH = "kursplaner/__init__.py"
-GUI_BOOTSTRAP_SEARCH_ROOTS = ("kursplaner",)
+# bw-gui ist installiert (-e ../bw-gui); hier darf weder bw_libs importiert noch der alte Pfad-Bootstrap aufgerufen werden.
+SHARED_CONTRACT_SCAN_ROOTS = ("kursplaner", "tests", "tools/gui_e2e")
+SHARED_CONTRACT_SCAN_FILES = ("app.py", "planer_cli.py")
 
 
 FUTURE_GUI_REQUIRED_SHARED_SNIPPETS = (
@@ -205,7 +198,7 @@ GUI_REQUIRED_SHARED_API_USES = (
 )
 
 
-GUI_CONTRACT_SCAN_ROOTS = (*FUTURE_GUI_SEARCH_ROOTS, "bw_libs")
+GUI_CONTRACT_SCAN_ROOTS = FUTURE_GUI_SEARCH_ROOTS
 
 
 UI_BASECLASS_MODULE_ALIASES = {"ui", "widgets", "tui"}

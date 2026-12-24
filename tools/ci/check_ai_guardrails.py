@@ -25,14 +25,13 @@ from guardrail_checks import (  # noqa: E402
 )
 from guardrail_gui_checks import (  # noqa: E402
     _check_future_gui_entry_contracts,
-    _check_gui_bootstrap_single_source,
     _check_gui_migration_backlog,
     _check_laufkern_fallback_sunset,
     _check_repo_wide_gui_contracts,
     _check_runtime_shortcut_integration,
+    _check_shared_contracts_come_from_bw_gui,
     _check_shared_gui_api_in_use,
     _check_shared_ui_contract_hardening,
-    _check_ui_contract_bridge_decommission,
 )
 from guardrail_process import (  # noqa: E402
     _check_changelog_updated,
@@ -66,9 +65,6 @@ def main() -> int:
     _read(".github/workflows/repo-path-guardrails.yml")
     _read(".github/pull_request_template.md")
     _read("tools/repo_ci/check_no_absolute_paths.py")
-    _read("bw_libs/ui_contract/keybinding.py")
-    _read("bw_libs/ui_contract/hsm.py")
-    _read("bw_libs/ui_contract/laufkern.py")
     _read("kursplaner/infrastructure/storage.py")
 
     _check_main_window_intent_delegation(errors)
@@ -80,8 +76,7 @@ def main() -> int:
     _check_runtime_shortcut_integration(errors)
     _check_shared_ui_contract_hardening(errors)
     _check_laufkern_fallback_sunset(errors)
-    _check_ui_contract_bridge_decommission(errors)
-    _check_gui_bootstrap_single_source(errors)
+    _check_shared_contracts_come_from_bw_gui(errors)
     _check_shared_gui_api_in_use(errors)
     _check_future_gui_entry_contracts(errors)
     _check_repo_wide_gui_contracts(errors)

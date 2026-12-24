@@ -3,6 +3,7 @@ from __future__ import annotations
 from functools import partial
 
 from bw_gui.contracts import KeySpec
+from bw_gui.contracts.keybinding import KeybindingRegistry
 from bw_gui.runtime import (
     WidgetShortcutBinder,
     bind_click,
@@ -16,7 +17,6 @@ from bw_gui.runtime import (
 )
 from bw_gui.widgets import Switch
 
-from bw_libs.ui_contract.keybinding import KeybindingRegistry
 from kursplaner.adapters.gui._screen_key_handlers import ScreenKeyHandlersMixin
 from kursplaner.adapters.gui._screen_menus import ScreenMenusMixin
 from kursplaner.adapters.gui._screen_shortcut_debug import ScreenShortcutDebugMixin

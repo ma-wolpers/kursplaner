@@ -8,13 +8,14 @@ from guardrail_config import (  # noqa: E402
     FUTURE_GUI_ENTRY_BASELINES,
     FUTURE_GUI_REQUIRED_SHARED_SNIPPETS,
     FUTURE_GUI_SEARCH_ROOTS,
-    GUI_BOOTSTRAP_PATH,
-    GUI_BOOTSTRAP_SEARCH_ROOTS,
     GUI_MIGRATION_BACKLOG_PATH,
     GUI_REQUIRED_SHARED_API_USES,
     LAUFKERN_FALLBACK_SCAN_ROOTS,
     LEGACY_UI_BASECLASS_ALLOWLIST,
+    ROOT,
     SCREEN_BUILDER_PATH,
+    SHARED_CONTRACT_SCAN_FILES,
+    SHARED_CONTRACT_SCAN_ROOTS,
     SHARED_PRIMITIVE_CLASS_ALLOWLIST,
     SHARED_PRIMITIVE_CLASS_NAMES,
 )
@@ -113,15 +114,6 @@ def _check_shared_ui_contract_hardening(errors: list[str]) -> None:
     )
 
 
-def _check_gui_bootstrap_single_source(errors: list[str]) -> None:
-    """Erzwingt genau eine Bootstrap-Stelle: Das Paket ``kursplaner`` setzt den bw-gui-Pfad, seine Module nie."""
-
-    _require_substring(_read(GUI_BOOTSTRAP_PATH), "ensure_bw_gui_on_path()", GUI_BOOTSTRAP_PATH, errors)
-    for rel_path in _iter_python_files_under(GUI_BOOTSTRAP_SEARCH_ROOTS):
-        if rel_path != GUI_BOOTSTRAP_PATH:
-            _forbid_substring(_read(rel_path), "ensure_bw_gui_on_path", rel_path, errors)
-
-
 def _check_shared_gui_api_in_use(errors: list[str]) -> None:
     """Erzwingt, dass das GUI-Paket die gemeinsamen bw-gui-Bausteine tatsächlich benutzt."""
 
@@ -206,23 +198,27 @@ def _check_laufkern_fallback_sunset(errors: list[str]) -> None:
             )
 
 
-def _check_ui_contract_bridge_decommission(errors: list[str]) -> None:
-    """Erzwingt Phase-I: ui_contract-Bridges bleiben duenn und re-export-only."""
+def _check_shared_contracts_come_from_bw_gui(errors: list[str]) -> None:
+    """Hält die gemeinsamen UI-Verträge in genau einer Quelle: dem installierten bw-gui.
 
-    required_imports = {
-        "bw_libs/ui_contract/keybinding.py": "from bw_gui.contracts.keybinding import",
-        "bw_libs/ui_contract/hsm.py": "from bw_gui.contracts.hsm import",
-        "bw_libs/ui_contract/laufkern.py": "from bw_gui.laufkern import",
-    }
-    forbidden_local_markers = {
-        "bw_libs/ui_contract/keybinding.py": ("class KeyBindingDefinition", "class KeybindingRegistry"),
-        "bw_libs/ui_contract/hsm.py": ("class HsmContract", "def build_ui_hsm_contract"),
-        "bw_libs/ui_contract/laufkern.py": ("class LaufKernManifest", "def aggregate_completion("),
-    }
+    Die frühere lokale ``bw_libs``-Kopie (Pfad-Bootstrap ``ensure_bw_gui_on_path`` in
+    ``kursplaner/__init__.py`` plus Weiterleitungen für HSM, Keybinding und LaufKern)
+    ist entfallen: bw-gui ist per ``-e ../bw-gui`` (``requirements.txt``) bearbeitbar
+    installiert, der Code importiert ``bw_gui.contracts``/``bw_gui.laufkern`` direkt. In
+    Schulpilot teilen sich mehrere Programme einen Prozess, dort würden sich gleichnamige
+    ``bw_libs``-Kopien gegenseitig verdecken; Ordner und Importe dürfen deshalb nicht
+    zurückkommen. Geprüft werden Importe und der Bootstrap-Aufruf, nicht das bloße Wort,
+    weil Kommentare ``bw_libs`` als früheres Verhalten nennen dürfen. ``tools/ci`` selbst
+    wird nicht gescannt, weil diese Prüfung die Marker nennen muss.
 
-    for rel_path, import_marker in required_imports.items():
-        source = _read(rel_path).lstrip("\ufeff")
-        _require_substring(source, "ensure_bw_gui_on_path", rel_path, errors)
-        _require_substring(source, import_marker, rel_path, errors)
-        for forbidden in forbidden_local_markers[rel_path]:
-            _forbid_substring(source, forbidden, rel_path, errors)
+    Args:
+        errors: Fehlerliste; je zurückgekehrtem Ordner oder Fund ein Eintrag.
+    """
+    if (ROOT / "bw_libs").exists():
+        errors.append("bw_libs/: removed for good; import shared contracts from bw_gui directly")
+    scanned = [*_iter_python_files_under(SHARED_CONTRACT_SCAN_ROOTS), *SHARED_CONTRACT_SCAN_FILES]
+    for rel_path in scanned:
+        source = _read(rel_path)
+        for marker in ("from bw_libs", "import bw_libs", "ensure_bw_gui_on_path"):
+            if marker in source:
+                errors.append(f"{rel_path}: '{marker}' is gone; bw-gui is an installed package (-e ../bw-gui)")

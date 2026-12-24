@@ -3,10 +3,10 @@ from __future__ import annotations
 import time
 
 from bw_gui.contracts import EventResult
+from bw_gui.contracts.hsm import build_ui_hsm_contract
 from bw_gui.contracts.pointer import ClickEvent, DragEvent
 from bw_gui.runtime import ui, widgets
 
-from bw_libs.ui_contract.hsm import build_ui_hsm_contract
 from kursplaner.adapters.gui.detail_surface import DetailSurface, intent_allowed
 from kursplaner.adapters.gui.popup_window import ScrollablePopupWindow
 from kursplaner.adapters.gui.selection_layer_stack import SelectionLayerStack

@@ -4,12 +4,12 @@ Split out of screen_builder.py (file-size rule); method bodies unchanged."""
 
 from __future__ import annotations
 
+from bw_gui.contracts.keybinding import KeybindingRegistry
 from bw_gui.menu import MenuItem as SharedMenuItem
 from bw_gui.runtime import ui
 from bw_gui.shortcuts import compose_hover_text_for_intent as compose_shared_hover_text_for_intent
 from bw_gui.shortcuts import compose_menu_label
 
-from bw_libs.ui_contract.keybinding import KeybindingRegistry
 from kursplaner.adapters.gui._screen_shortcuts import RUNTIME_DEBUG_INTENT
 from kursplaner.adapters.gui.detail_surface import DetailSurface
 from kursplaner.adapters.gui.hover_tooltip import HoverTooltip

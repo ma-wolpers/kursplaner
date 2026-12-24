@@ -52,7 +52,6 @@ def _check_development_log_updated(staged: set[str], errors: list[str]) -> None:
         path.startswith("kursplaner/core/")
         or path.startswith("kursplaner/adapters/")
         or path.startswith("kursplaner/infrastructure/")
-        or path.startswith("bw_libs/")
         or path == "docs/ARCHITEKTUR_KERN.md"
         for path in normalized
     )

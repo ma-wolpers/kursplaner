@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from bw_libs.app_shell import AppShellConfig
+from bw_gui.runtime.app_shell import AppShellConfig
+
 from kursplaner.app_info import APP_INFO, AppInfo
 from kursplaner.core.config.path_store import PathValuesStore
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore

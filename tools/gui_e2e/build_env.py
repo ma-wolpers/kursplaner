@@ -9,8 +9,10 @@ definiert: die Fixture (`fixture/`) und dieses Skript.
 
 Inhalt der Umgebung (unter *target*):
 
-* ``kursplaner/`` – Code-Kopie mit eigener ``config/paths.json``;
-* ``bw-gui/src/`` – Kopie der GUI-Bibliothek (Geschwisterlage, `ensure_bw_gui_on_path`);
+* ``kursplaner/`` – Code-Kopie mit eigener ``config/paths.json``; bw-gui kommt aus der
+  installierten Version (``-e ../bw-gui``), weil `run.py` die Kopie mit demselben
+  Interpreter startet; Kursplaner selbst ist nicht installiert, also lädt die Kopie
+  ihren eigenen Code;
 * ``Arbeitsbereich/…``, ``Kalender/`` – Kopie der Fixture plus die UB-Datei und
   UB-Übersicht in ``Arbeitsbereich/UBs``, die über das UB-Repository erzeugt
   werden (Format nur dort);
@@ -37,14 +39,10 @@ COURSE_PLAN = WORKSPACE_DIR / "Unterricht" / "Testkurs 26-2" / "Testkurs 26-2.md
 
 UB_STEM = "ub 27-01-21"
 UB_UNIT_STEM = "aa0006"
-_CODE_DIRS = ("kursplaner", "bw_libs", "assets")
+_CODE_DIRS = ("kursplaner", "assets")
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
-
-from bw_libs.shared_gui_core import ensure_bw_gui_on_path  # noqa: E402
-
-BW_GUI_SRC = ensure_bw_gui_on_path()
 
 from kursplaner.core.config.path_store import UB_DIR_KEY, PathValuesStore, WorkspacePaths  # noqa: E402
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body  # noqa: E402
@@ -53,16 +51,13 @@ from kursplaner.infrastructure.config.json_settings_document import JsonSettings
 from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository  # noqa: E402
 
 
-def _copy_code(copy_root: Path, target: Path) -> None:
-    """Kopiert den aktuellen Code und bw-gui in die Umgebung (ohne Caches und lokale Config)."""
+def _copy_code(copy_root: Path) -> None:
+    """Kopiert den aktuellen Code in die Umgebung (ohne Caches und lokale Config)."""
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
     for name in _CODE_DIRS:
         if (REPO_ROOT / name).is_dir():
             shutil.copytree(REPO_ROOT / name, copy_root / name, ignore=ignore)
     shutil.copy2(REPO_ROOT / "app.py", copy_root / "app.py")
-    if BW_GUI_SRC is None:
-        raise RuntimeError("bw-gui nicht gefunden (erwartet als Geschwisterordner des Repos).")
-    shutil.copytree(BW_GUI_SRC, target / "bw-gui" / "src", ignore=ignore)
 
 
 def _write_ub(copy_root: Path) -> None:
@@ -126,7 +121,7 @@ def build(target: Path = DEFAULT_TARGET) -> Path:
     if target.exists():
         shutil.rmtree(target)
     copy_root = target / "kursplaner"
-    _copy_code(copy_root, target)
+    _copy_code(copy_root)
     shutil.copytree(FIXTURE_DIR, target, dirs_exist_ok=True)
     (target / "Kalender" / ".gitkeep").unlink(missing_ok=True)
     _write_paths(copy_root, target)

@@ -107,11 +107,11 @@ Verbindliche Shortcut-Regel für Toolbar-Buttons:
 
 Verbindliche Zentralisierungsregel fuer UI-Steuerung:
 
-- KeyBindings werden zentral in `bw_libs/ui_contract/keybinding.py` verwaltet.
+- KeyBindings laufen über den bw-gui-Keyboard-Contract (`bw_gui.contracts.keybinding`); die Zuordnung steht zentral in `kursplaner/resources/shortcuts/shortcut_guide.json`.
 - Tk-Modifier-Semantik (`event.state`) wird nie app-lokal gedeutet, sondern ausschließlich über den bw-gui-Keybinding-Contract (`bw_gui.contracts.modifiers_from_event`; Windows: `0x0008` = NumLock, nicht Alt). Der AST-Guard `tests/test_no_raw_tk_state_bitmasks.py` erzwingt das.
-- Pop-up-Regeln kommen aus bw-gui (`bw_gui.contracts.popup`, Overlay-Stack); `bw_libs` reicht sie nicht weiter.
-- HSM-Vertragslogik fuer Intent-Katalog, Escape-Prioritaet und Transition-Validierung liegt zentral in `bw_libs/ui_contract/hsm.py`.
-- Neue Shortcut-/Popup-Interaktionen werden zuerst dort registriert und danach in konkrete Views verdrahtet.
+- Pop-up-Regeln kommen aus bw-gui (`bw_gui.contracts.popup`, Overlay-Stack).
+- HSM-Vertragslogik fuer Intent-Katalog, Escape-Prioritaet und Transition-Validierung liegt zentral in bw-gui (`bw_gui.contracts.hsm`); Kursplaner verdrahtet sie in `adapters/gui/ui_intent_controller.py`.
+- Neue Shortcut-/Popup-Interaktionen werden zuerst an diesen zentralen Stellen registriert und danach in konkrete Views verdrahtet.
 
 Verbindliche Sprachregel für sichtbare UI-Texte:
 
@@ -836,7 +836,7 @@ Wenn eine Antwort "Nein" ist, wird der Zyklus nicht gemerged.
 
 Diese Orientierung dient dem Wiedereinstieg in die GUI-Architektur und beschreibt nur stabile Leitplanken.
 
-bw-gui-Pfad: `ensure_bw_gui_on_path()` steht nur in `kursplaner/__init__.py` (seit 2026-12-24; vorher `adapters/gui/__init__.py`, aber die Infrastruktur braucht `bw_gui.files` auch in CLI und `tools/`); alle Module importieren `bw_gui` ganz normal, nur der Kern nie (Guardrail `_check_gui_bootstrap_single_source`).
+bw-gui: als bearbeitbares Paket aus dem Nachbar-Checkout installiert (`-e ../bw-gui` in `requirements.txt`, seit 2026-12-25; vorher Pfad-Bootstrap über die lokale Kopie `bw_libs`). Alle Module importieren `bw_gui` ganz normal, nur der Kern nie. Die gemeinsamen Verträge (HSM, Keybinding, LaufKern, Shell-Konfiguration) kommen nur aus bw-gui; Guardrail `_check_shared_contracts_come_from_bw_gui` verbietet `bw_libs` und den alten Bootstrap. `tests/test_bw_gui_import_source.py` sichert, dass die Installation auf den Nachbar-Checkout zeigt.
 
 Modulzuschnitt (wer ist wofuer zustaendig):
 
@@ -861,7 +861,7 @@ Modulzuschnitt (wer ist wofuer zustaendig):
 	- nimmt Intents an und delegiert an spezialisierte Controller/UseCases.
 	- haelt den UI-Zustand zusammen, aber ohne fachliche Regeln auszuweiten.
 	- enthaelt keine redundanten Alt-Forwarder fuer Aktionen, die bereits direkt ueber Intents delegiert werden.
-	- initialisiert das Fensterlayout ueber die zentrale Shell-Konfiguration aus `AppDependencies` (`bw_libs/app_shell.py`).
+	- initialisiert das Fensterlayout ueber die zentrale Shell-Konfiguration aus `AppDependencies` (`bw_gui.runtime.app_shell.AppShellConfig`).
 
 4. `adapters/gui/action_controller.py`
 	- kapselt allgemeine GUI-Aktionen (Toolbar-/Dialog-Aktionen ohne Fachumwandlung).

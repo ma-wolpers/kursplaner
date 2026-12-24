@@ -25,7 +25,7 @@ Pflichtregeln:
 - `tools/ci/check_ai_guardrails.py` muss lokal und in CI bestehen.
 
 6. Zentrale UI-Module
-- KeyBindings zentral in `bw_libs/ui_contract/keybinding.py` verwalten.
+- KeyBindings über den bw-gui-Keyboard-Contract (`bw_gui.contracts.keybinding`); Zuordnung zentral in `kursplaner/resources/shortcuts/shortcut_guide.json`.
 - Pop-up-Regeln kommen aus bw-gui (`bw_gui.contracts.popup`, Overlay-Stack).
 - Neue Shortcut-/Popup-Funktionen zuerst zentral registrieren, dann an Views anbinden.
 
