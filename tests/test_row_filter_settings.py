@@ -2,8 +2,9 @@ import json
 
 import pytest
 
-from kursplaner.core.config import ui_preferences_store
+from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.usecases.row_display_mode_usecase import RowDisplayModeUseCase, RowFilterSettings
+from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument
 
 
 def test_default_row_filter_settings_uses_standard_mode_membership():
@@ -39,7 +40,7 @@ def test_row_filter_settings_is_immutable():
 
 def test_save_and_load_row_filter_settings_roundtrip(tmp_path, monkeypatch):
     target = tmp_path / "ui_preferences.json"
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
+    store = UiPreferencesStore(JsonSettingsDocument(target))
 
     expected = RowFilterSettings(
         field_mode_overrides={
@@ -47,17 +48,17 @@ def test_save_and_load_row_filter_settings_roundtrip(tmp_path, monkeypatch):
             "Stundenziel": frozenset(),
         }
     )
-    ui_preferences_store.save_row_filter_settings(expected)
-    loaded = ui_preferences_store.load_row_filter_settings()
+    store.save_row_filter_settings(expected)
+    loaded = store.load_row_filter_settings()
 
     assert loaded == expected
 
 
 def test_load_row_filter_settings_returns_default_when_file_missing(tmp_path, monkeypatch):
     target = tmp_path / "nonexistent.json"
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
+    store = UiPreferencesStore(JsonSettingsDocument(target))
 
-    loaded = ui_preferences_store.load_row_filter_settings()
+    loaded = store.load_row_filter_settings()
 
     assert loaded == RowFilterSettings()
 
@@ -65,9 +66,9 @@ def test_load_row_filter_settings_returns_default_when_file_missing(tmp_path, mo
 def test_load_row_filter_settings_returns_default_for_corrupt_payload(tmp_path, monkeypatch):
     target = tmp_path / "ui_preferences.json"
     target.write_text(json.dumps({"row_filter": "invalid"}), encoding="utf-8")
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
+    store = UiPreferencesStore(JsonSettingsDocument(target))
 
-    loaded = ui_preferences_store.load_row_filter_settings()
+    loaded = store.load_row_filter_settings()
 
     assert loaded == RowFilterSettings()
 
@@ -75,9 +76,9 @@ def test_load_row_filter_settings_returns_default_for_corrupt_payload(tmp_path, 
 def test_load_row_filter_settings_returns_default_for_empty_payload(tmp_path, monkeypatch):
     target = tmp_path / "ui_preferences.json"
     target.write_text(json.dumps({"row_filter": {}}), encoding="utf-8")
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
+    store = UiPreferencesStore(JsonSettingsDocument(target))
 
-    loaded = ui_preferences_store.load_row_filter_settings()
+    loaded = store.load_row_filter_settings()
 
     assert loaded == RowFilterSettings()
 
@@ -85,9 +86,9 @@ def test_load_row_filter_settings_returns_default_for_empty_payload(tmp_path, mo
 def test_load_row_filter_settings_migrates_legacy_hidden_fields_format(tmp_path, monkeypatch):
     target = tmp_path / "ui_preferences.json"
     target.write_text(json.dumps({"row_filter": {"hidden_fields": ["Oberthema", "Stundenziel"]}}), encoding="utf-8")
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
+    store = UiPreferencesStore(JsonSettingsDocument(target))
 
-    loaded = ui_preferences_store.load_row_filter_settings()
+    loaded = store.load_row_filter_settings()
 
     use_case = RowDisplayModeUseCase()
     assert use_case.effective_modes_for_field("Oberthema", loaded) == frozenset()
@@ -100,9 +101,9 @@ def test_load_row_filter_settings_migrates_legacy_hidden_fields_format(tmp_path,
 def test_save_row_filter_settings_preserves_existing_keys(tmp_path, monkeypatch):
     target = tmp_path / "ui_preferences.json"
     target.write_text(json.dumps({"theme": "dark"}), encoding="utf-8")
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
+    store = UiPreferencesStore(JsonSettingsDocument(target))
 
-    ui_preferences_store.save_row_filter_settings(RowFilterSettings(field_mode_overrides={"Oberthema": frozenset()}))
+    store.save_row_filter_settings(RowFilterSettings(field_mode_overrides={"Oberthema": frozenset()}))
 
     payload = json.loads(target.read_text(encoding="utf-8"))
     assert payload["theme"] == "dark"

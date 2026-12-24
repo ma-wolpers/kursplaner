@@ -17,10 +17,8 @@ Richtungen), schlägt genau die passende Funktion hier mit einem sofortigen, ein
 fehl, statt erst zufällig an einer neuen Aufrufstelle aufzufallen.
 
 Bewusst KEIN generisches, instanziierungsfreies Protocol-Framework -- dieser kleine Guard reicht
-für die aktuell betroffenen drei Paare. Voraussetzung: alle drei konkreten Klassen sind ohne
-Konstruktor-Argumente instanziierbar (verifiziert). Bekommt eine von ihnen künftig einen
-Pflicht-Parameter, schlägt die jeweilige Funktion hier mit einem klaren "fehlendes Argument"-Fehler
-fehl -- der akzeptierte Wartungsaufwand ist dann, hier einen passenden Beispielwert zu ergänzen.
+für die aktuell betroffenen drei Paare. Pflicht-Parameter der Konstruktoren (z. B. der
+``PathValuesStore`` seit 2026-12-24) nehmen die Funktionen selbst als Parameter entgegen.
 
 Umfang bewusst auf die drei bereits einmal betroffenen Paare begrenzt, nicht auf alle Protocol-
 Klassen in `repositories.py` ausgeweitet -- trivial erweiterbar, falls gewünscht.
@@ -28,6 +26,7 @@ Klassen in `repositories.py` ausgeweitet -- trivial erweiterbar, falls gewünsch
 
 from __future__ import annotations
 
+from kursplaner.core.config.path_store import PathValuesStore
 from kursplaner.core.ports.repositories import (
     CommandRepository,
     KompetenzkatalogRepository,
@@ -46,9 +45,9 @@ def _conforms_to_command_repository() -> CommandRepository:
     return FileSystemCommandRepository()
 
 
-def _conforms_to_subject_source_repository() -> SubjectSourceRepository:
-    return FileSystemSubjectSourceRepository()
+def _conforms_to_subject_source_repository(path_values: PathValuesStore) -> SubjectSourceRepository:
+    return FileSystemSubjectSourceRepository(path_values)
 
 
-def _conforms_to_kompetenzkatalog_repository() -> KompetenzkatalogRepository:
-    return FileSystemKompetenzkatalogRepository()
+def _conforms_to_kompetenzkatalog_repository(path_values: PathValuesStore) -> KompetenzkatalogRepository:
+    return FileSystemKompetenzkatalogRepository(path_values)

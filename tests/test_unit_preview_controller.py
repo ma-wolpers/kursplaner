@@ -16,7 +16,6 @@ import pytest
 from bw_gui.runtime import ui
 from bw_gui.widgets import ListItemEvent, ParagraphEvent, TextRun
 
-import kursplaner.adapters.gui.unit_preview_controller as module
 from kursplaner.adapters.gui.ui_state import MainWindowUiState
 from kursplaner.adapters.gui.unit_preview_controller import PREVIEW_COLUMN, UnitPreviewController
 from kursplaner.adapters.gui.unit_preview_events import (
@@ -55,10 +54,12 @@ class _FakeUseCase:
 
 
 @pytest.fixture
-def setup(tk_root, monkeypatch):
+def setup(tk_root):
     saved: list[UnitPreviewSettings] = []
-    monkeypatch.setattr(module, "load_unit_preview_settings", lambda: UnitPreviewSettings(width=260, zoom=10))
-    monkeypatch.setattr(module, "save_unit_preview_settings", saved.append)
+    preferences = SimpleNamespace(
+        load_unit_preview_settings=lambda: UnitPreviewSettings(width=260, zoom=10),
+        save_unit_preview_settings=saved.append,
+    )
     host = ui.Frame(tk_root, width=400, height=300)
     # place() verträgt sich mit den grid/pack-Kindern anderer Tests am geteilten Root.
     host.place(x=0, y=0, relwidth=1.0, relheight=1.0)
@@ -74,7 +75,7 @@ def setup(tk_root, monkeypatch):
         ui_state=MainWindowUiState(),
         day_columns=columns,
         after_idle=tk_root.after_idle,
-        gui_dependencies=SimpleNamespace(load_unit_preview_usecase=usecase),
+        gui_dependencies=SimpleNamespace(load_unit_preview_usecase=usecase, ui_preferences=preferences),
     )
     app.selection_controller = SimpleNamespace(
         single_selected=lambda: (

@@ -321,6 +321,7 @@ class MainWindowActionController:
             new_lesson_usecase=self.app.new_lesson_usecase,
             path_settings_usecase=self.app.path_settings_usecase,
             create_lesson_action=self.create_new_lesson_tracked,
+            kc_defaults=self.app.ui_preferences.load_course_kc_defaults(),
         )
         window.after_idle(window.grab_set)
 

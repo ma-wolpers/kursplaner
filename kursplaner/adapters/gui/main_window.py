@@ -35,13 +35,6 @@ from kursplaner.adapters.gui.window_identity import (
     bring_window_to_front,
     configure_windows_process_identity,
 )
-from kursplaner.core.config.ui_preferences_store import (
-    load_column_visibility_settings,
-    load_course_overview_highlight_days,
-    load_row_filter_settings,
-    load_theme_key,
-    save_theme_key,
-)
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.row_display_mode_usecase import RowFilterSettings
@@ -58,7 +51,8 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
     def __init__(self, dependencies: AppDependencies | None = None):
         """Initialisiert Hauptfenster, Controller und UI-Grundzustand."""
         self.gui_dependencies = dependencies or build_gui_dependencies()
-        persisted_theme = normalize_theme_key(load_theme_key(DEFAULT_THEME))
+        self.ui_preferences = self.gui_dependencies.ui_preferences
+        persisted_theme = normalize_theme_key(self.ui_preferences.load_theme_key(DEFAULT_THEME))
         self.screen_builder = ScreenBuilder(self)
         cfg = self.gui_dependencies.shell_config
         super().__init__(
@@ -89,7 +83,7 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         current_paths = self.path_settings_usecase.to_managed_paths(self.path_values)
         self.base_dir_var = ui.StringVar(value=str(current_paths.unterricht_dir))
         self.count_var = ui.StringVar(value="0 Kurspläne")
-        self.theme_var = ui.StringVar(value=normalize_theme_key(load_theme_key(DEFAULT_THEME)))
+        self.theme_var = ui.StringVar(value=normalize_theme_key(self.ui_preferences.load_theme_key(DEFAULT_THEME)))
         self.preview_title_var = ui.StringVar(value="Kursplan")
         self.selected_column_var = ui.StringVar(value="Ausgewählte Spalte: keine")
         self.auto_row_mode_var = ui.BooleanVar(value=True)
@@ -129,10 +123,10 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         self.row_mode_labels: dict[str, str] = {
             item.key: item.label for item in self.row_display_mode_usecase.available_modes()
         }
-        self.column_visibility_settings = load_column_visibility_settings()
-        self.row_filter_settings: RowFilterSettings = load_row_filter_settings()
+        self.column_visibility_settings = self.ui_preferences.load_column_visibility_settings()
+        self.row_filter_settings: RowFilterSettings = self.ui_preferences.load_row_filter_settings()
         self.row_defs = self.row_display_mode_usecase.row_defs_for_mode(self.active_row_mode, self.row_filter_settings)
-        self.course_overview_highlight_days = load_course_overview_highlight_days()
+        self.course_overview_highlight_days = self.ui_preferences.load_course_overview_highlight_days()
         self.show_former_courses = False
         self.raw_day_columns: list[DayColumn] = []
 
@@ -202,7 +196,7 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         """Wechselt Theme und synchronisiert alle programm-spezifischen Flächen."""
         super().apply_theme(theme_key)
         self.theme_var.set(normalize_theme_key(theme_key))
-        save_theme_key(normalize_theme_key(theme_key))
+        self.ui_preferences.save_theme_key(normalize_theme_key(theme_key))
         self.screen_builder._apply_theme()
         self._apply_grid_theme()
 
@@ -338,7 +332,7 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
 
     def _on_theme_changed(self):
         """Reagiert auf Theme-Wechsel und aktualisiert Fenster plus Grid-Darstellung."""
-        save_theme_key(normalize_theme_key(self.theme_var.get()))
+        self.ui_preferences.save_theme_key(normalize_theme_key(self.theme_var.get()))
         self._apply_theme()
         self._apply_grid_theme()
 

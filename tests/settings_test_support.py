@@ -1,0 +1,45 @@
+"""Testhilfen für die Einstellungs-Stores: ein ``SettingsDocument`` im Speicher.
+
+Tests bauen ihre Stores damit selbst; keine Testdatei liest oder schreibt die echten
+Einstellungsdateien unter ``config/``.
+"""
+
+from __future__ import annotations
+
+import copy
+
+from kursplaner.core.config.app_state_store import AppStateStore
+from kursplaner.core.config.path_store import PathValuesStore
+from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
+
+
+class MemorySettingsDocument:
+    """``SettingsDocument`` ohne Datei; ``saves`` zählt die Schreibvorgänge."""
+
+    def __init__(self, payload: dict[str, object] | None = None) -> None:
+        self.payload: dict[str, object] = copy.deepcopy(payload or {})
+        self.saves = 0
+
+    def load(self) -> dict[str, object]:
+        """Eine Kopie des gespeicherten Objekts (wie ein frisches Lesen der Datei)."""
+        return copy.deepcopy(self.payload)
+
+    def save(self, payload: dict[str, object]) -> None:
+        """Ersetzt das gespeicherte Objekt."""
+        self.payload = copy.deepcopy(payload)
+        self.saves += 1
+
+
+def memory_preferences(payload: dict[str, object] | None = None) -> UiPreferencesStore:
+    """UI-Einstellungen über einem Dokument im Speicher."""
+    return UiPreferencesStore(MemorySettingsDocument(payload))
+
+
+def memory_path_values(values: dict[str, str] | None = None) -> PathValuesStore:
+    """Pfad-Store über einem Dokument im Speicher (``values`` wie in ``paths.json``)."""
+    return PathValuesStore(MemorySettingsDocument(dict(values or {})))
+
+
+def memory_app_state(payload: dict[str, object] | None = None) -> AppStateStore:
+    """App-Status über einem Dokument im Speicher."""
+    return AppStateStore(MemorySettingsDocument(payload))

@@ -216,7 +216,7 @@ def step_text_font() -> None:
     from bw_gui.dialogs import TEXT_FONT_FAMILY_KEY, TEXT_FONT_SIZE_KEY
     from bw_gui.theming import TEXT_FONT_ITALIC_NAME, TEXT_FONT_NAME
 
-    from kursplaner.core.config.ui_preferences_store import TextFontSettings, load_text_font_settings
+    from kursplaner.core.config.ui_preferences_store import TextFontSettings
 
     fonts = {str(cell.cget("font")) for cell in app.cell_widgets.values()}
     check("Zellen nutzen die Textfeld-Schrift", fonts <= {TEXT_FONT_NAME, TEXT_FONT_ITALIC_NAME}, fonts)
@@ -228,9 +228,8 @@ def step_text_font() -> None:
         controller.on_text_font_commit(values)
         too_wide = _too_wide_cells()
         check(f"{family} {size} pt: Zellen passen in die Spalte", not too_wide, too_wide[:3])
-    check(
-        "Schrift gespeichert", load_text_font_settings() == TextFontSettings("Consolas", 10), load_text_font_settings()
-    )
+    stored = app.ui_preferences.load_text_font_settings()
+    check("Schrift gespeichert", stored == TextFontSettings("Consolas", 10), stored)
 
 
 STEPS = [

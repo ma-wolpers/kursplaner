@@ -21,19 +21,20 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 
-from kursplaner.adapters.gui import overview_controller as overview_controller_module
 from kursplaner.adapters.gui.overview_controller import MainWindowOverviewController
 from kursplaner.core.domain.course_rhythm import WeekdayRhythm
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import memory_preferences
 
 _TODAY = date.today()
 _YESTERDAY = _TODAY - timedelta(days=1)
 _TOMORROW = _TODAY + timedelta(days=1)
 
 
-def _next_index(day_columns, *, now: datetime | None = None):
+def _next_index(day_columns, *, now: datetime | None = None, preferences: dict[str, object] | None = None):
     controller = object.__new__(MainWindowOverviewController)
-    controller.app = SimpleNamespace(day_columns=day_columns)
+    deps = SimpleNamespace(ui_preferences=memory_preferences(preferences))
+    controller.app = SimpleNamespace(day_columns=day_columns, gui_dependencies=deps)
     return controller._next_lesson_column_index(now=now)
 
 
@@ -111,14 +112,9 @@ def test_columns_without_parsable_date_are_skipped_but_count_for_fallback():
     assert _next_index(columns) == 0
 
 
-def test_global_cutoff_mode_overrides_start_time(monkeypatch):
+def test_global_cutoff_mode_overrides_start_time():
     """Aktivierter globaler Cutoff ersetzt die Startzeit-Pruefung vollstaendig."""
-    monkeypatch.setattr(
-        overview_controller_module, "load_next_unit_mode", lambda: overview_controller_module.NEXT_UNIT_MODE_FEST
-    )
-    monkeypatch.setattr(
-        overview_controller_module, "load_next_unit_cutoff_time", lambda: datetime.min.time().replace(hour=15)
-    )
+    cutoff_mode = {"next_unit_mode": "fest", "next_unit_cutoff_time": "15:00"}
 
     columns = [
         # Startzeit 08:00 waere im Standardmodus um 09:00 bereits vorbei,
@@ -128,4 +124,4 @@ def test_global_cutoff_mode_overrides_start_time(monkeypatch):
     ]
     now = datetime.combine(_TODAY, datetime.min.time().replace(hour=9))
 
-    assert _next_index(columns, now=now) == 0
+    assert _next_index(columns, now=now, preferences=cutoff_mode) == 0

@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from kursplaner.core.config.path_store import KOMPETENZ_MANIFEST_PATH_KEY, load_path_values, resolve_path_value
+from kursplaner.core.config.path_store import KOMPETENZ_MANIFEST_PATH_KEY, PathValuesStore, resolve_path_value
 from kursplaner.core.domain.kompetenzkatalog import (
     Kompetenzkatalog,
     KompetenzkatalogManifestEntry,
@@ -18,8 +18,12 @@ class FileSystemKompetenzkatalogRepository:
     _RESOURCE_DIR = Path(__file__).resolve().parents[2] / "resources" / "kompetenzkataloge"
     _MANIFEST_NAME = "catalog_manifest.json"
 
+    def __init__(self, path_values: PathValuesStore) -> None:
+        """Bindet das Repository an die gespeicherten Pfade (konfigurierbares Manifest)."""
+        self._path_values = path_values
+
     def _manifest_path(self) -> Path:
-        values = load_path_values()
+        values = self._path_values.load_values()
         configured = values.get(KOMPETENZ_MANIFEST_PATH_KEY, "")
         if configured:
             return resolve_path_value(configured)

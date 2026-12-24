@@ -4,7 +4,6 @@ Aus ``main_window.py`` ausgelagert (300-Zeilen-Regel), Methoden unverändert."""
 
 from __future__ import annotations
 
-from kursplaner.core.config.ui_preferences_store import save_column_visibility_settings, save_row_filter_settings
 from kursplaner.core.usecases.row_display_mode_usecase import RowFilterSettings
 
 
@@ -43,14 +42,14 @@ class KursplanerRowModeMixin:
     def _set_column_visibility_settings(self, settings):
         """Setzt globale Sichtbarkeits-/Marker-Einstellungen und rendert neu."""
         self.column_visibility_settings = settings
-        save_column_visibility_settings(settings)
+        self.ui_preferences.save_column_visibility_settings(settings)
         self._collect_day_columns()
         self._update_row_mode_from_selection()
         self._rebuild_grid()
 
     def _set_row_filter_settings(self, settings: RowFilterSettings) -> None:
         """Setzt den Zeilenfilter, persistiert ihn und rendert das Grid neu."""
-        save_row_filter_settings(settings)
+        self.ui_preferences.save_row_filter_settings(settings)
         self.row_filter_settings = settings
         self.row_defs = self.row_display_mode_usecase.row_defs_for_mode(self.active_row_mode, settings)
         self._rebuild_grid()

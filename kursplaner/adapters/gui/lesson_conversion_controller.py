@@ -15,7 +15,6 @@ from kursplaner.core.config.path_store import (
     FACHINHALTE_DIR_KEY,
     infer_workspace_root_from_path,
 )
-from kursplaner.core.config.ui_preferences_store import load_lesson_builder_field_settings
 from kursplaner.core.domain.course_subject import normalize_course_subject
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_yaml_policy import lesson_list_entries
@@ -368,7 +367,7 @@ class MainWindowLessonConversionController:
         methodik_refs = list(prefill_values["methodik_initial"])
 
         if should_open_builder:
-            lesson_builder_field_settings = load_lesson_builder_field_settings()
+            lesson_builder_field_settings = self.app.gui_dependencies.ui_preferences.load_lesson_builder_field_settings()
             kompetenzen_options, stundenziel_options, kompetenzen_hint = self.resolve_kompetenz_options()
             inhalte_options, methodik_options, inhalte_hint, methodik_hint = self.resolve_subject_sources()
             ub_sections = self._lesson_builder_ub_sections()

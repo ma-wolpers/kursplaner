@@ -8,7 +8,7 @@ from kursplaner.adapters.gui.hover_tooltip import HoverTooltip
 from kursplaner.adapters.gui.popup_window import ScrollablePopupWindow
 from kursplaner.adapters.gui.weekday_rhythm_picker import WeekdayRhythmPicker
 from kursplaner.core.config.path_store import CALENDAR_DIR_KEY, UNTERRICHT_DIR_KEY
-from kursplaner.core.config.ui_preferences_store import load_course_kc_defaults
+from kursplaner.core.domain.course_kc_context import CourseKcContext
 from kursplaner.core.usecases.new_lesson_form_usecase import NewLessonFormData, NewLessonFormUseCase
 from kursplaner.core.usecases.new_lesson_usecase import NewLessonUseCase
 from kursplaner.core.usecases.path_settings_usecase import PathSettingsUseCase
@@ -35,8 +35,13 @@ class NewCourseWindow(ScrollablePopupWindow):
         new_lesson_usecase: NewLessonUseCase | None = None,
         path_settings_usecase: PathSettingsUseCase | None = None,
         create_lesson_action: CreateLessonAction | None = None,
+        kc_defaults: CourseKcContext | None = None,
     ):
-        """Initialisiert den Dialog für das Anlegen eines neuen Kurses."""
+        """Initialisiert den Dialog für das Anlegen eines neuen Kurses.
+
+        ``kc_defaults`` sind Standard-Bundesland/-Schulform aus den Einstellungen
+        (``UiPreferencesStore.load_course_kc_defaults``); Pflicht wie die Use Cases.
+        """
         super().__init__(
             master,
             title="Neuer Kurs",
@@ -53,6 +58,8 @@ class NewCourseWindow(ScrollablePopupWindow):
             raise RuntimeError("NewLessonUseCase fehlt in NewCourseWindow-Verdrahtung.")
         if path_settings_usecase is None:
             raise RuntimeError("PathSettingsUseCase fehlt in NewCourseWindow-Verdrahtung.")
+        if kc_defaults is None:
+            raise RuntimeError("KC-Standardwerte fehlen in NewCourseWindow-Verdrahtung.")
         self.form_usecase = form_usecase
         self.new_lesson_usecase = new_lesson_usecase
         self.path_settings_usecase = path_settings_usecase
@@ -65,7 +72,6 @@ class NewCourseWindow(ScrollablePopupWindow):
         self.grade_var = ui.StringVar(value="8")
         self.period_input_var = ui.StringVar()
         self.vacation_horizon_var = ui.StringVar(value="1")
-        kc_defaults = load_course_kc_defaults()
         self.bundesland_var = ui.StringVar(value=kc_defaults.bundesland or "")
         self.schulform_var = ui.StringVar(value=kc_defaults.schulform or "")
         self.preview_var = ui.StringVar(value="Ordnervorschau: –")

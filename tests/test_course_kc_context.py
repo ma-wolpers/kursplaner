@@ -7,7 +7,7 @@ import json
 import pytest
 from kompetenzgraph_test_support import make_node
 
-from kursplaner.core.config import ui_preferences_store
+from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.domain.course_kc_context import (
     CourseKcContext,
     course_kc_context,
@@ -22,6 +22,7 @@ from kursplaner.core.domain.kompetenzgraph_filter import (
 )
 from kursplaner.core.domain.kompetenzgraph_types import KcZuordnungEintrag
 from kursplaner.core.domain.yaml_registry import PLAN_METADATA_SCHEMA, parse_yaml_frontmatter
+from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument
 from kursplaner.infrastructure.repositories.plan_repository import FileSystemPlanRepository
 
 IGS_NDS = CourseKcContext("Niedersachsen", "IGS")
@@ -103,11 +104,11 @@ def test_empty_context_values_are_rejected_by_the_plan_schema(tmp_path):
 
 def test_defaults_round_trip_through_the_preferences(tmp_path, monkeypatch):
     target = tmp_path / "ui_preferences.json"
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
-    assert ui_preferences_store.load_course_kc_defaults() == CourseKcContext()
-    ui_preferences_store.save_course_kc_defaults(IGS_NDS)
+    store = UiPreferencesStore(JsonSettingsDocument(target))
+    assert store.load_course_kc_defaults() == CourseKcContext()
+    store.save_course_kc_defaults(IGS_NDS)
     assert json.loads(target.read_text(encoding="utf-8"))["course_kc_defaults"] == {
         "Bundesland": "Niedersachsen",
         "Schulform": "IGS",
     }
-    assert ui_preferences_store.load_course_kc_defaults() == IGS_NDS
+    assert store.load_course_kc_defaults() == IGS_NDS

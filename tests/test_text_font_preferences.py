@@ -21,50 +21,50 @@ from kursplaner.adapters.gui import path_settings_controller as controller_modul
 from kursplaner.adapters.gui.grid_renderer import GridRenderer
 from kursplaner.adapters.gui.settings_spec import build_settings_spec
 from kursplaner.adapters.gui.text_font_preferences import save_text_font_from_values, stored_text_font_values
-from kursplaner.core.config import ui_preferences_store
-from kursplaner.core.config.ui_preferences_store import TextFontSettings
+from kursplaner.core.config.ui_preferences_store import TextFontSettings, UiPreferencesStore
 from kursplaner.core.usecases.path_settings_usecase import PathSettingsUseCase
+from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument
+from tests.settings_test_support import memory_path_values, memory_preferences
 
 
-def _use_tmp_store(tmp_path, monkeypatch, payload=None):
+def _tmp_store(tmp_path, payload=None):
     target = tmp_path / "ui_preferences.json"
     if payload is not None:
         target.write_text(json.dumps(payload), encoding="utf-8")
-    monkeypatch.setattr(ui_preferences_store, "_preferences_file", lambda: target)
-    return target
+    return UiPreferencesStore(JsonSettingsDocument(target)), target
 
 
-def test_store_keeps_raw_values_and_other_keys(tmp_path, monkeypatch):
-    target = _use_tmp_store(tmp_path, monkeypatch, {"theme": "forest"})
-    ui_preferences_store.save_text_font_settings(TextFontSettings(family="Arial", size=12))
-    assert ui_preferences_store.load_text_font_settings() == TextFontSettings(family="Arial", size=12)
+def test_store_keeps_raw_values_and_other_keys(tmp_path):
+    store, target = _tmp_store(tmp_path, {"theme": "forest"})
+    store.save_text_font_settings(TextFontSettings(family="Arial", size=12))
+    assert store.load_text_font_settings() == TextFontSettings(family="Arial", size=12)
     assert json.loads(target.read_text(encoding="utf-8"))["theme"] == "forest"
 
 
-def test_store_without_or_with_broken_entry_gives_none(tmp_path, monkeypatch):
-    _use_tmp_store(tmp_path, monkeypatch)
-    assert ui_preferences_store.load_text_font_settings() == TextFontSettings()
-    _use_tmp_store(tmp_path, monkeypatch, {"text_font": {"family": 3, "size": True}})
-    assert ui_preferences_store.load_text_font_settings() == TextFontSettings()
+def test_store_without_or_with_broken_entry_gives_none(tmp_path):
+    store, _target = _tmp_store(tmp_path)
+    assert store.load_text_font_settings() == TextFontSettings()
+    store, _target = _tmp_store(tmp_path, {"text_font": {"family": 3, "size": True}})
+    assert store.load_text_font_settings() == TextFontSettings()
 
 
-def test_dialog_values_are_normalized_by_bw_gui(tmp_path, monkeypatch):
-    _use_tmp_store(tmp_path, monkeypatch, {"text_font": {"family": "Wingdings", "size": 99}})
-    assert stored_text_font_values() == {
+def test_dialog_values_are_normalized_by_bw_gui(tmp_path):
+    store, _target = _tmp_store(tmp_path, {"text_font": {"family": "Wingdings", "size": 99}})
+    assert stored_text_font_values(store) == {
         TEXT_FONT_FAMILY_KEY: DEFAULT_TEXT_FONT_FAMILY,
         TEXT_FONT_SIZE_KEY: MAX_TEXT_FONT_SIZE,
     }
 
 
-def test_commit_saves_only_the_font(tmp_path, monkeypatch):
-    target = _use_tmp_store(tmp_path, monkeypatch)
-    saved = save_text_font_from_values({TEXT_FONT_FAMILY_KEY: "segoe ui", TEXT_FONT_SIZE_KEY: 11, "other": "x"})
+def test_commit_saves_only_the_font(tmp_path):
+    store, target = _tmp_store(tmp_path)
+    saved = save_text_font_from_values(store, {TEXT_FONT_FAMILY_KEY: "segoe ui", TEXT_FONT_SIZE_KEY: 11, "other": "x"})
     assert saved == TextFontSettings(family="Segoe UI", size=11)
     assert json.loads(target.read_text(encoding="utf-8")) == {"text_font": {"family": "Segoe UI", "size": 11}}
 
 
 def test_settings_spec_has_display_section_with_bw_gui_fields():
-    sections = {section.key: section for section in build_settings_spec(PathSettingsUseCase()).sections}
+    sections = {section.key: section for section in build_settings_spec(PathSettingsUseCase(memory_path_values())).sections}
     assert sections["display"].label == "Anzeige"
     assert sections["display"].fields == text_font_settings_fields()
 
@@ -79,7 +79,12 @@ def test_live_apply_rebuilds_the_grid_only_on_change(monkeypatch):
     applied = iter([("Arial", 12), ("Arial", 12), ("Arial", 14)])
     monkeypatch.setattr(controller_module, "apply_text_font_settings", lambda _w, _v: next(applied))
     rebuilds: list[int] = []
-    app = SimpleNamespace(_rebuild_grid=lambda: rebuilds.append(1))
+    deps = SimpleNamespace(
+        path_settings_usecase=PathSettingsUseCase(memory_path_values()),
+        ui_preferences=memory_preferences(),
+        school_wide_cancellations=None,
+    )
+    app = SimpleNamespace(_rebuild_grid=lambda: rebuilds.append(1), gui_dependencies=deps)
     controller = controller_module.MainWindowPathSettingsController(app)
     values = {TEXT_FONT_FAMILY_KEY: "Arial", TEXT_FONT_SIZE_KEY: DEFAULT_TEXT_FONT_SIZE}
     for _ in range(3):

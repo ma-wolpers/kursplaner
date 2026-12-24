@@ -4,7 +4,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from kursplaner.core.config.path_store import resolve_fachinhalte_root
+from kursplaner.core.config.path_store import PathValuesStore, resolve_fachinhalte_root
 from kursplaner.core.domain.kompetenzgraph_bereich_mapping import parse_bereich_node_from_raw
 from kursplaner.core.domain.kompetenzgraph_diagnostics import KompetenzFieldIssue, KompetenzFileDiagnostic
 from kursplaner.core.domain.kompetenzgraph_mapping import parse_kompetenz_node_from_raw
@@ -96,8 +96,13 @@ class FileSystemKompetenzGraphRepository:
     nächsten Laden).
     """
 
-    def __init__(self) -> None:
-        """Initialisiert den In-Memory-Cache (lazy von der Festplatte geladen, siehe `_cache()`)."""
+    def __init__(self, path_values: PathValuesStore) -> None:
+        """Initialisiert den In-Memory-Cache (lazy von der Festplatte geladen, siehe `_cache()`).
+
+        Args:
+            path_values: Gespeicherte Pfade, aus denen der Fachinhalte-Ordner folgt.
+        """
+        self._path_values = path_values
         self._cache_state: dict[str, CachedFileEntry] | None = None
 
     def _cache(self) -> dict[str, CachedFileEntry]:
@@ -114,7 +119,7 @@ class FileSystemKompetenzGraphRepository:
 
     def discover_structured_subjects(self, unterricht_dir: Path) -> tuple[str, ...]:
         """Siehe `KompetenzGraphRepository.discover_structured_subjects`."""
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir)
+        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values())
         if fachinhalte_root is None:
             return ()
 
@@ -227,7 +232,7 @@ class FileSystemKompetenzGraphRepository:
         self, unterricht_dir: Path, subject_folders: Sequence[str] | None = None
     ) -> tuple[KompetenzGraphSnapshot, tuple[KompetenzFileDiagnostic, ...], tuple[str, ...]]:
         """Siehe `KompetenzGraphRepository.load_snapshot`."""
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir)
+        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values())
         if fachinhalte_root is None:
             return build_kompetenz_graph_snapshot([], []), (), ()
 
@@ -284,7 +289,7 @@ class FileSystemKompetenzGraphRepository:
             self._persist_cache()
             return
 
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir)
+        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values())
         if fachinhalte_root is None:
             self._cache_state = {}
             self._persist_cache()

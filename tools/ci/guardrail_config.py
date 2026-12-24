@@ -186,7 +186,9 @@ FUTURE_GUI_ENTRY_FILE_NAMES = {
 FUTURE_GUI_ENTRY_BASELINES: set[str] = set()
 
 
-GUI_BOOTSTRAP_PATH = "kursplaner/adapters/gui/__init__.py"
+# Einzige Stelle, die den bw-gui-Pfad setzt (GUI und Infrastruktur brauchen bw_gui).
+GUI_BOOTSTRAP_PATH = "kursplaner/__init__.py"
+GUI_BOOTSTRAP_SEARCH_ROOTS = ("kursplaner",)
 
 
 FUTURE_GUI_REQUIRED_SHARED_SNIPPETS = (

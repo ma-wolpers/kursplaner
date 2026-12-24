@@ -2,8 +2,7 @@ from dataclasses import dataclass
 from os.path import relpath
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_json
-from bw_libs.safe_read import read_json_or_default
+from kursplaner.core.ports.settings_document import SettingsDocument
 
 from .path_field_definitions import (
     BAUKASTEN_DIR_KEY as BAUKASTEN_DIR_KEY,
@@ -42,7 +41,6 @@ from .settings import (
     DEFAULT_KOMPETENZ_MANIFEST_PATH,
     DEFAULT_MATERIALIEN_DIR,
     DEFAULT_UNTERRICHT_DIR,
-    SCRIPT_DIR,
     WORKSPACE_ROOT,
 )
 
@@ -178,67 +176,53 @@ class PathIssue:
     pick_title: str
 
 
-def _settings_file() -> Path:
-    """Liefert den Pfad zur persistenten Pfadkonfiguration."""
-    return SCRIPT_DIR / "config" / "paths.json"
-
-
-def _workspace_settings_file() -> Path:
-    """Liefert den Zielpfad für das Schreiben der Pfadkonfiguration."""
-    return SCRIPT_DIR / "config" / "paths.json"
-
-
-def load_path_values() -> dict[str, str]:
-    """Lädt Pfadwerte aus `paths.json` mit Fallback auf Defaultwerte."""
+def _normalized_values(raw_values: dict[str, object]) -> dict[str, str]:
+    """Defaults, überschrieben von jedem nicht leeren, normalisierbaren Rohwert aus *raw_values*."""
     values = DEFAULT_PATH_VALUES.copy()
-    path = _settings_file()
-    if not path.exists():
-        return values
-
-    payload = read_json_or_default(path, default=None)
-    if not isinstance(payload, dict):
-        return values
-
-    changed = False
     for key in DEFAULT_PATH_VALUES:
-        raw = payload.get(key)
+        raw = raw_values.get(key)
         if isinstance(raw, str) and raw.strip():
             normalized = normalize_path_value(raw)
             if normalized:
                 values[key] = normalized
-                changed = changed or (normalized != raw.strip())
-
-    if changed:
-        settings_path = _workspace_settings_file()
-        atomic_write_json(settings_path, values)
-
     return values
 
 
-def save_path_values(values: dict[str, str]) -> dict[str, str]:
-    """Normalisiert und persistiert Pfadwerte in `paths.json`."""
-    merged = DEFAULT_PATH_VALUES.copy()
-    for key in DEFAULT_PATH_VALUES:
-        raw = values.get(key)
-        if isinstance(raw, str) and raw.strip():
-            normalized = normalize_path_value(raw)
-            if normalized:
-                merged[key] = normalized
+class PathValuesStore:
+    """Liest und schreibt die verwalteten Pfade (``config/paths.json``) über ein :class:`SettingsDocument`.
 
-    path = _workspace_settings_file()
-    atomic_write_json(path, merged)
+    Gespeichert werden nur workspace-relative Werte (siehe :func:`normalize_path_value`);
+    die Composition-Root baut genau einen Store und reicht ihn an ``PathSettingsUseCase``
+    und die Repositories weiter, die Pfade brauchen.
+    """
 
-    return merged
+    def __init__(self, document: SettingsDocument) -> None:
+        """Bindet den Store an sein Dokument."""
+        self._document = document
 
+    def load_values(self) -> dict[str, str]:
+        """Lädt Pfadwerte mit Fallback auf die Defaults.
 
-def update_path_value(key: str, value: str) -> dict[str, str]:
-    """Aktualisiert genau einen Path-Key und speichert die Konfiguration."""
-    if key not in DEFAULT_PATH_VALUES:
-        raise KeyError(f"Unbekannter Path-Key: {key}")
+        Stand ein Wert noch nicht in normalisierter Form in der Datei, wird die
+        normalisierte Fassung sofort zurückgeschrieben (bisheriges Verhalten).
+        """
+        payload = self._document.load()
+        if not payload:
+            return DEFAULT_PATH_VALUES.copy()
+        values = _normalized_values(payload)
+        changed = any(
+            isinstance(payload.get(key), str) and str(payload[key]).strip() and values[key] != str(payload[key]).strip()
+            for key in DEFAULT_PATH_VALUES
+        )
+        if changed:
+            self._document.save(dict(values))
+        return values
 
-    values = load_path_values()
-    values[key] = value
-    return save_path_values(values)
+    def save_values(self, values: dict[str, str]) -> dict[str, str]:
+        """Normalisiert und persistiert Pfadwerte; liefert die gespeicherte Fassung."""
+        merged = _normalized_values(dict(values))
+        self._document.save(dict(merged))
+        return merged
 
 
 def get_managed_paths(values: dict[str, str] | None = None) -> ManagedPaths:
@@ -282,7 +266,7 @@ def _find_named_child(parent: Path, keywords: tuple[str, ...]) -> Path | None:
     return None
 
 
-def resolve_fachinhalte_root(unterricht_dir: Path) -> Path | None:
+def resolve_fachinhalte_root(unterricht_dir: Path, values: dict[str, str]) -> Path | None:
     """Löst den offiziellen "Fachinhalte"-Wurzelordner auf (z. B. für den Kompetenzgraph).
 
     Zentrale Ablösung der zuvor unabhängig in
@@ -299,6 +283,7 @@ def resolve_fachinhalte_root(unterricht_dir: Path) -> Path | None:
     Args:
         unterricht_dir: Unterrichts-Basisverzeichnis, nur für den
             Baukasten-Fallback relevant.
+        values: Die gespeicherten Pfadwerte (``PathValuesStore.load_values``).
 
     Ein leerer/nur-Leerzeichen-Rohwert für einen der beiden Settings-Keys
     gilt explizit als "nicht konfiguriert" (nicht als impliziter
@@ -310,7 +295,6 @@ def resolve_fachinhalte_root(unterricht_dir: Path) -> Path | None:
         Der aufgelöste Fachinhalte-Wurzelordner, oder `None`, wenn weder
         die Konfiguration noch die Fallback-Suche etwas Gültiges liefert.
     """
-    values = load_path_values()
     baukasten_raw = values.get(BAUKASTEN_DIR_KEY, "").strip()
     baukasten_dir = resolve_path_value(baukasten_raw) if baukasten_raw else None
     if baukasten_dir is None or not baukasten_dir.exists() or not baukasten_dir.is_dir():

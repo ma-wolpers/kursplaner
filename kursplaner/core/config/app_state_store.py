@@ -1,62 +1,41 @@
+"""Kleiner App-Zustand des Kursplaners (``config/logs/app_state_logs.json``).
+
+Heute nur das Datum des zuletzt geschriebenen Tageslogs. Gelesen und geschrieben wird
+über den Port :class:`~kursplaner.core.ports.settings_document.SettingsDocument`.
+"""
+
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_json
-from bw_libs.safe_read import read_json_or_default
-from kursplaner.core.config.settings import SCRIPT_DIR
+from kursplaner.core.ports.settings_document import SettingsDocument
 
 LAST_DAILY_LOG_DATE_KEY = "last_daily_log_date"
 
 
-def _app_state_file() -> Path:
-    """Liefert den Pfad zur App-Statusdatei."""
-    return SCRIPT_DIR / "config" / "logs" / "app_state_logs.json"
+class AppStateStore:
+    """Liest und schreibt den App-Status; nur String-Schlüssel mit String-Werten zählen."""
 
+    def __init__(self, document: SettingsDocument) -> None:
+        """Bindet den Store an sein Dokument."""
+        self._document = document
 
-def load_app_state() -> dict[str, str]:
-    """Lädt den App-Status robust und liefert nur String-Keys/Values."""
-    path = _app_state_file()
-    if not path.exists():
-        return {}
+    def _load_state(self) -> dict[str, str]:
+        """Der gespeicherte Status ohne Einträge, die nicht ``str: str`` sind."""
+        return {key: value for key, value in self._document.load().items() if isinstance(value, str)}
 
-    payload = read_json_or_default(path, default=None)
-    if not isinstance(payload, dict):
-        return {}
+    def load_last_daily_log_date(self) -> date | None:
+        """Datum des letzten Tageslogs oder ``None`` (fehlt oder kein ISO-Datum)."""
+        raw = self._load_state().get(LAST_DAILY_LOG_DATE_KEY, "").strip()
+        if not raw:
+            return None
+        try:
+            return date.fromisoformat(raw)
+        except ValueError:
+            return None
 
-    state: dict[str, str] = {}
-    for key, value in payload.items():
-        if isinstance(key, str) and isinstance(value, str):
-            state[key] = value
-    return state
-
-
-def save_app_state(state: dict[str, str]) -> None:
-    """Speichert den App-Status als UTF-8 JSON-Datei."""
-    path = _app_state_file()
-    payload: dict[str, str] = {}
-    for key, value in state.items():
-        if isinstance(key, str) and isinstance(value, str):
-            payload[key] = value
-
-    atomic_write_json(path, payload)
-
-
-def load_last_daily_log_date() -> date | None:
-    """Liest das Datum des letzten Tageslogs aus dem App-Status."""
-    state = load_app_state()
-    raw = state.get(LAST_DAILY_LOG_DATE_KEY, "").strip()
-    if not raw:
-        return None
-    try:
-        return date.fromisoformat(raw)
-    except ValueError:
-        return None
-
-
-def save_last_daily_log_date(value: date) -> None:
-    """Persistiert das Datum des zuletzt erstellten Tageslogs."""
-    state = load_app_state()
-    state[LAST_DAILY_LOG_DATE_KEY] = value.isoformat()
-    save_app_state(state)
+    def save_last_daily_log_date(self, value: date) -> None:
+        """Persistiert das Datum des zuletzt erstellten Tageslogs (andere Einträge bleiben)."""
+        state = self._load_state()
+        state[LAST_DAILY_LOG_DATE_KEY] = value.isoformat()
+        self._document.save(dict(state))

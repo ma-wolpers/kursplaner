@@ -3,6 +3,7 @@ import pytest
 from kursplaner.infrastructure.repositories import kompetenzgraph_repository as module
 from kursplaner.infrastructure.repositories import kompetenzgraph_repository_cache as cache_module
 from kursplaner.infrastructure.repositories.kompetenzgraph_repository import FileSystemKompetenzGraphRepository
+from tests.settings_test_support import memory_path_values
 
 _BEREICH_TEXT = "# Raum und Form (RF)\n\nKürzel: `RF`\n\nBeschreibung."
 
@@ -47,8 +48,8 @@ def _isolate_cache_file(tmp_path, monkeypatch):
 
 
 def _repo_with_fachinhalte_root(monkeypatch, fachinhalte_root):
-    repo = FileSystemKompetenzGraphRepository()
-    monkeypatch.setattr(module, "resolve_fachinhalte_root", lambda unterricht_dir: fachinhalte_root)
+    repo = FileSystemKompetenzGraphRepository(memory_path_values())
+    monkeypatch.setattr(module, "resolve_fachinhalte_root", lambda unterricht_dir, values: fachinhalte_root)
     return repo
 
 

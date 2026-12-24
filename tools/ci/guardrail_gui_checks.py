@@ -9,6 +9,7 @@ from guardrail_config import (  # noqa: E402
     FUTURE_GUI_REQUIRED_SHARED_SNIPPETS,
     FUTURE_GUI_SEARCH_ROOTS,
     GUI_BOOTSTRAP_PATH,
+    GUI_BOOTSTRAP_SEARCH_ROOTS,
     GUI_MIGRATION_BACKLOG_PATH,
     GUI_REQUIRED_SHARED_API_USES,
     LAUFKERN_FALLBACK_SCAN_ROOTS,
@@ -113,10 +114,10 @@ def _check_shared_ui_contract_hardening(errors: list[str]) -> None:
 
 
 def _check_gui_bootstrap_single_source(errors: list[str]) -> None:
-    """Erzwingt genau eine Bootstrap-Stelle: Das GUI-Paket setzt den bw-gui-Pfad, seine Module nie."""
+    """Erzwingt genau eine Bootstrap-Stelle: Das Paket ``kursplaner`` setzt den bw-gui-Pfad, seine Module nie."""
 
     _require_substring(_read(GUI_BOOTSTRAP_PATH), "ensure_bw_gui_on_path()", GUI_BOOTSTRAP_PATH, errors)
-    for rel_path in _iter_python_files_under(FUTURE_GUI_SEARCH_ROOTS):
+    for rel_path in _iter_python_files_under(GUI_BOOTSTRAP_SEARCH_ROOTS):
         if rel_path != GUI_BOOTSTRAP_PATH:
             _forbid_substring(_read(rel_path), "ensure_bw_gui_on_path", rel_path, errors)
 

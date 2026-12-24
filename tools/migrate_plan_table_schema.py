@@ -42,7 +42,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from bw_libs.app_paths import atomic_write_text
-from kursplaner.core.config.path_store import UNTERRICHT_DIR_KEY, load_path_values, resolve_path_value
+from kursplaner.core.config.path_store import UNTERRICHT_DIR_KEY, resolve_path_value
 from kursplaner.core.domain.content_markers import (
     build_ausfall_marker,
     build_ferien_marker,
@@ -53,6 +53,7 @@ from kursplaner.core.domain.course_lifecycle import course_archive_root
 from kursplaner.core.domain.course_rhythm import WeekdayRhythm, format_rhythm, weekday_token
 from kursplaner.core.domain.markdown_tables import is_separator_row, split_table_row, table_blocks
 from kursplaner.core.domain.plan_table import parse_plan_row_date
+from kursplaner.infrastructure.config import build_settings_stores
 
 LEGACY_HEADER = ["datum", "stunden", "inhalt", "thema/ausfall"]
 NEW_HEADER = ["Datum", "Inhalt", "Thema/Ausfall"]
@@ -282,7 +283,7 @@ def main() -> None:
     if args.unterricht_dir is not None:
         unterricht_dir = args.unterricht_dir.expanduser().resolve()
     else:
-        path_values = load_path_values()
+        path_values = build_settings_stores().path_values.load_values()
         unterricht_dir = resolve_path_value(path_values[UNTERRICHT_DIR_KEY])
     if not unterricht_dir.exists():
         print(f"Unterrichtsordner nicht gefunden: {unterricht_dir}")

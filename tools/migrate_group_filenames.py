@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from kursplaner.core.config.path_store import UNTERRICHT_DIR_KEY, load_path_values, resolve_path_value
+from kursplaner.core.config.path_store import UNTERRICHT_DIR_KEY, resolve_path_value
 from kursplaner.core.domain.plan_table import sanitize_hour_title
+from kursplaner.infrastructure.config import build_settings_stores
 from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     get_row_link_path,
     load_last_plan_table,
@@ -104,7 +105,7 @@ def migrate_plan(plan_path: Path) -> tuple[int, int]:
 
 def main():
     """Verarbeitet den Schritt main im Kontext von dem Modul."""
-    path_values = load_path_values()
+    path_values = build_settings_stores().path_values.load_values()
     root = resolve_path_value(path_values[UNTERRICHT_DIR_KEY])
     if not root.exists():
         print(f"Unterrichtsordner nicht gefunden: {root}")

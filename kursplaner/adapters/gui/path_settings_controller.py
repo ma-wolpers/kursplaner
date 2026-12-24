@@ -12,39 +12,25 @@ from kursplaner.adapters.gui.text_font_preferences import (
     save_text_font_from_values,
     stored_text_font_values,
 )
-from kursplaner.core.config.school_wide_cancellations_store import set_store_path_override
-from kursplaner.core.config.ui_preferences_store import (
-    LessonBuilderFieldSettings,
-    load_course_kc_defaults,
-    load_course_overview_highlight_days,
-    load_lesson_builder_field_settings,
-    load_next_unit_cutoff_time,
-    load_next_unit_mode,
-    load_school_wide_cancellations_path_override,
-    load_ub_past_cutoff_time,
-    save_course_kc_defaults,
-    save_course_overview_highlight_days,
-    save_lesson_builder_field_settings,
-    save_next_unit_cutoff_time,
-    save_next_unit_mode,
-    save_ub_past_cutoff_time,
-)
-from kursplaner.core.usecases.path_settings_usecase import PathSettingsUseCase
+from kursplaner.core.config.ui_preferences_store import LessonBuilderFieldSettings
 
 
 class MainWindowPathSettingsController:
     """Kapselt Pfad-/Settings-Interaktionen der Hauptansicht."""
 
     def __init__(self, app):
-        """Initialisiert den Controller mit App-Referenz und Pfad-Use-Case."""
+        """Initialisiert den Controller mit App-Referenz, Pfad-Use-Case und Einstellungen aus der Verdrahtung."""
         self.app = app
-        self.path_settings_usecase = PathSettingsUseCase()
+        deps = app.gui_dependencies
+        self.path_settings_usecase = deps.path_settings_usecase
+        self.preferences = deps.ui_preferences
+        self.school_wide_cancellations = deps.school_wide_cancellations
         # Zuletzt angewendete (Familie, Größe): das Grid wird nur bei echter Änderung neu gebaut.
         self._applied_text_font: tuple[str, int] | None = None
 
     def apply_stored_text_font(self) -> None:
         """Wendet beim Start die gespeicherte Textfeld-Schrift an (vor dem Bau von Grid und Feldern)."""
-        self._applied_text_font = apply_stored_text_font(self.app)
+        self._applied_text_font = apply_stored_text_font(self.preferences, self.app)
 
     def on_text_font_live(self, values: dict[str, object]) -> None:
         """Wendet die Schrift aus dem Einstellungsdialog sofort an (bw-gui ``on_live_apply``).
@@ -59,10 +45,9 @@ class MainWindowPathSettingsController:
             self._applied_text_font = applied
             self.app._rebuild_grid()
 
-    @staticmethod
-    def on_text_font_commit(values: dict[str, object]) -> None:
+    def on_text_font_commit(self, values: dict[str, object]) -> None:
         """Speichert die Schrift (bw-gui ``on_commit``: Übernehmen, Speichern, Abbrechen nach Live-Änderung)."""
-        save_text_font_from_values(values)
+        save_text_font_from_values(self.preferences, values)
 
     def pick_base_dir(self):
         """Öffnet einen Ordnerdialog und übernimmt den neuen Unterrichtspfad."""
@@ -100,53 +85,51 @@ class MainWindowPathSettingsController:
             self.app,
             path_values=self.app.path_values,
             on_saved=lambda values: self.on_paths_saved(values),
-            ub_past_cutoff_time=load_ub_past_cutoff_time(),
+            ub_past_cutoff_time=self.preferences.load_ub_past_cutoff_time(),
             on_ub_past_cutoff_saved=self.on_ub_past_cutoff_saved,
-            lesson_builder_field_settings=load_lesson_builder_field_settings(),
+            lesson_builder_field_settings=self.preferences.load_lesson_builder_field_settings(),
             on_lesson_builder_fields_saved=self.on_lesson_builder_fields_saved,
-            course_overview_highlight_days=load_course_overview_highlight_days(),
+            course_overview_highlight_days=self.preferences.load_course_overview_highlight_days(),
             on_course_overview_highlight_days_saved=self.on_course_overview_highlight_days_saved,
-            school_wide_cancellations_path=load_school_wide_cancellations_path_override(),
-            on_school_wide_cancellations_path_saved=set_store_path_override,
-            next_unit_mode=load_next_unit_mode(),
+            school_wide_cancellations_path=self.school_wide_cancellations.location_override(),
+            on_school_wide_cancellations_path_saved=self.school_wide_cancellations.change_location,
+            next_unit_mode=self.preferences.load_next_unit_mode(),
             on_next_unit_mode_saved=self.on_next_unit_mode_saved,
-            next_unit_cutoff_time=load_next_unit_cutoff_time(),
+            next_unit_cutoff_time=self.preferences.load_next_unit_cutoff_time(),
             on_next_unit_cutoff_time_saved=self.on_next_unit_cutoff_time_saved,
-            course_kc_defaults=load_course_kc_defaults(),
-            on_course_kc_defaults_saved=save_course_kc_defaults,
-            text_font_values=stored_text_font_values,
+            course_kc_defaults=self.preferences.load_course_kc_defaults(),
+            on_course_kc_defaults_saved=self.preferences.save_course_kc_defaults,
+            text_font_values=lambda: stored_text_font_values(self.preferences),
             on_text_font_live=self.on_text_font_live,
             on_text_font_commit=self.on_text_font_commit,
             theme_key=self.app.theme_var.get(),
             path_settings_usecase=self.path_settings_usecase,
         )
 
-    @staticmethod
-    def on_ub_past_cutoff_saved(cutoff: time) -> None:
+    def on_ub_past_cutoff_saved(self, cutoff: time) -> None:
         """Persistiert die konfigurierbare Uhrzeit für UB-Vergangenheitszählung."""
-        save_ub_past_cutoff_time(cutoff)
+        self.preferences.save_ub_past_cutoff_time(cutoff)
 
-    @staticmethod
-    def on_lesson_builder_fields_saved(settings: LessonBuilderFieldSettings) -> None:
+    def on_lesson_builder_fields_saved(self, settings: LessonBuilderFieldSettings) -> None:
         """Persistiert Sichtbarkeit optionaler Felder im Lesson-Builder."""
-        save_lesson_builder_field_settings(settings)
+        self.preferences.save_lesson_builder_field_settings(settings)
 
     def on_course_overview_highlight_days_saved(self, days: int) -> None:
         """Persistiert und aktiviert das Hervorhebungsfenster der Kursübersicht."""
         normalized = max(0, min(60, int(days)))
-        save_course_overview_highlight_days(normalized)
+        self.preferences.save_course_overview_highlight_days(normalized)
         self.app.course_overview_highlight_days = normalized
         self.app.refresh_overview()
 
     def on_next_unit_mode_saved(self, mode: str) -> None:
         """Persistiert den Modus für 'nächste Einheit' und aktualisiert die Ansicht live."""
-        save_next_unit_mode(mode)
+        self.preferences.save_next_unit_mode(mode)
         self.app.refresh_overview()
         self.app._refresh_grid_content()
 
     def on_next_unit_cutoff_time_saved(self, cutoff: time) -> None:
         """Persistiert den globalen Cutoff für 'nächste Einheit' und aktualisiert die Ansicht live."""
-        save_next_unit_cutoff_time(cutoff)
+        self.preferences.save_next_unit_cutoff_time(cutoff)
         self.app.refresh_overview()
         self.app._refresh_grid_content()
 

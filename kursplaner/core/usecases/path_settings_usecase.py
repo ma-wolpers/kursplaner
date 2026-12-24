@@ -15,10 +15,9 @@ from kursplaner.core.config.path_store import (
     ManagedPaths,
     PathFieldDefinition,
     PathIssue,
+    PathValuesStore,
     get_managed_paths,
-    load_path_values,
     normalize_path_value,
-    save_path_values,
     validate_paths,
 )
 
@@ -34,15 +33,17 @@ class PathSettingsUseCase:
     MATERIALIEN_KEY = MATERIALIEN_DIR_KEY
     KOMPETENZ_MANIFEST_KEY = KOMPETENZ_MANIFEST_PATH_KEY
 
-    @staticmethod
-    def load_values() -> dict[str, str]:
-        """Lädt persistierte Pfadwerte aus dem Path-Store."""
-        return load_path_values()
+    def __init__(self, path_values: PathValuesStore) -> None:
+        """Bindet den Use Case an den Pfad-Store aus der Composition-Root."""
+        self._path_values = path_values
 
-    @staticmethod
-    def save_values(values: dict[str, str]) -> dict[str, str]:
+    def load_values(self) -> dict[str, str]:
+        """Lädt persistierte Pfadwerte aus dem Path-Store."""
+        return self._path_values.load_values()
+
+    def save_values(self, values: dict[str, str]) -> dict[str, str]:
         """Persistiert Pfadwerte und gibt die normalisierte Version zurück."""
-        return save_path_values(values)
+        return self._path_values.save_values(values)
 
     @staticmethod
     def to_managed_paths(values: dict[str, str] | None = None) -> ManagedPaths:

@@ -9,11 +9,6 @@ from bw_gui.runtime import treeview_selection, ui, widgets
 from kursplaner.adapters.gui.dialog_services import messagebox
 from kursplaner.adapters.gui.overview_columns import overview_row_values
 from kursplaner.adapters.gui.plan_view_state import PlanViewState, capture_plan_view, restore_plan_view
-from kursplaner.core.config.ui_preferences_store import (
-    NEXT_UNIT_MODE_FEST,
-    load_next_unit_cutoff_time,
-    load_next_unit_mode,
-)
 from kursplaner.core.domain.date_parsing import parse_day_date
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.next_unit_policy import unit_counts_as_upcoming
@@ -512,8 +507,9 @@ class MainWindowOverviewController:
             return None
 
         now = now if now is not None else datetime.now()
-        global_cutoff_enabled = load_next_unit_mode() == NEXT_UNIT_MODE_FEST
-        global_cutoff_time = load_next_unit_cutoff_time()
+        preferences = self.app.gui_dependencies.ui_preferences
+        global_cutoff_enabled = preferences.next_unit_global_cutoff_enabled()
+        global_cutoff_time = preferences.load_next_unit_cutoff_time()
         fallback_first_occurring: int | None = None
 
         for idx, day_info in enumerate(self.app.day_columns):

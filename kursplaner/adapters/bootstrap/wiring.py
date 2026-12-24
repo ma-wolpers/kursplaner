@@ -1,25 +1,19 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 from bw_libs.app_shell import AppShellConfig
 from kursplaner.app_info import APP_INFO, AppInfo
-from kursplaner.core.config.school_wide_cancellations_store import (
-    load_school_wide_cancellations,
-    save_school_wide_cancellations,
-)
-from kursplaner.core.config.ui_preferences_store import (
-    NEXT_UNIT_MODE_FEST,
-    load_next_unit_cutoff_time,
-    load_next_unit_mode,
-    load_ub_past_cutoff_time,
-)
+from kursplaner.core.config.path_store import PathValuesStore
+from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.flows.lesson_transfer_flow import LessonTransferFlow
 from kursplaner.core.flows.lzk_lesson_flow import LzkLessonFlow
 from kursplaner.core.flows.plan_lesson_flow import PlanLessonFlow
 from kursplaner.core.flows.school_wide_cancellation_flow import SchoolWideCancellationFlow
 from kursplaner.core.ports.repositories import KompetenzGraphRepository, LessonIndexRepository, PlanRepository
+from kursplaner.core.ports.settings_document import SchoolWideCancellationsStore
 from kursplaner.core.usecases.action_button_state_usecase import ActionButtonStateUseCase
 from kursplaner.core.usecases.apply_school_wide_cancellations_to_new_rows_usecase import (
     ApplySchoolWideCancellationsToNewRowsUseCase,
@@ -108,6 +102,7 @@ from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
 from kursplaner.core.usecases.unit_preview_usecase import LoadUnitPreviewUseCase
 from kursplaner.core.usecases.unit_warnings_usecase import UnitWarningsUseCase
 from kursplaner.core.usecases.update_sequence_goal_field_usecase import UpdateSequenceGoalFieldUseCase
+from kursplaner.infrastructure.config import build_settings_stores
 from kursplaner.infrastructure.export.achievements_report_pdf_renderer import AchievementsReportPdfRenderer
 from kursplaner.infrastructure.export.expected_horizon_markdown_reader import ExpectedHorizonMarkdownReader
 from kursplaner.infrastructure.export.expected_horizon_markdown_renderer import ExpectedHorizonMarkdownRenderer
@@ -158,6 +153,7 @@ class CliDependencies:
 
     calendar_repo: CalendarTermResolver
     create_plan_usecase: CreatePlanUseCase
+    path_values: PathValuesStore
 
 
 @dataclass(frozen=True)
@@ -203,6 +199,9 @@ class GuiDependencies:
     save_cell_value: SaveCellValueUseCase
     rename_linked_file_for_row: RenameLinkedFileForRowUseCase
     path_settings_usecase: PathSettingsUseCase
+    ui_preferences: UiPreferencesStore
+    """Alle UI-Einstellungen (``ui_preferences.json``); GUI-Module lesen und schreiben nur hierüber."""
+    school_wide_cancellations: SchoolWideCancellationsStore
     sequence_plan_repo: FileSystemSequencePlanRepository
     sync_topic_sequence_plans_usecase: SyncTopicSequencePlansUseCase
     update_sequence_goal_field_usecase: UpdateSequenceGoalFieldUseCase
@@ -268,30 +267,39 @@ class GuiDependencies:
 AppDependencies = GuiDependencies
 
 
-def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDependencies:
+def build_gui_dependencies(
+    *, max_history: int = DEFAULT_MAX_HISTORY, config_dir: Path | None = None
+) -> GuiDependencies:
     """Erzeugt die vollständige GUI-Verdrahtung im Composition Root.
 
     Hier werden konkrete Repository-Implementierungen instanziiert und in
     Use Cases/Flows injiziert. Diese Funktion ist die einzige erlaubte Stelle
     für diese Verdrahtung.
+
+    Args:
+        max_history: Tiefe des Undo-Verlaufs.
+        config_dir: Ordner der Einstellungsdateien; Standard ``<Programmordner>/config``.
+            Gelesen wird erst beim ersten Zugriff.
     """
+    settings = build_settings_stores(config_dir)
+    preferences = settings.ui_preferences
     plan_repo = FileSystemPlanRepository()
     calendar_repo = FileSystemCalendarRepository()
     lesson_repo = FileSystemLessonRepository()
     lesson_index_repo = FileSystemLessonIndexRepository()
     lesson_file_repo = FileSystemLessonFileRepository()
     lesson_setup_repo = FileSystemLessonSetupRepository()
-    subject_source_repo = FileSystemSubjectSourceRepository()
+    subject_source_repo = FileSystemSubjectSourceRepository(settings.path_values)
     ub_repo = FileSystemUbRepository()
-    kompetenzkatalog_repo = FileSystemKompetenzkatalogRepository()
-    kompetenzgraph_repo: KompetenzGraphRepository = FileSystemKompetenzGraphRepository()
+    kompetenzkatalog_repo = FileSystemKompetenzkatalogRepository(settings.path_values)
+    kompetenzgraph_repo: KompetenzGraphRepository = FileSystemKompetenzGraphRepository(settings.path_values)
 
     plan_overview_query = PlanOverviewQueryUseCase(
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
-        past_cutoff_time_provider=load_ub_past_cutoff_time,
-        next_unit_global_cutoff_enabled_provider=lambda: load_next_unit_mode() == NEXT_UNIT_MODE_FEST,
-        next_unit_global_cutoff_time_provider=load_next_unit_cutoff_time,
+        past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
+        next_unit_global_cutoff_enabled_provider=preferences.next_unit_global_cutoff_enabled,
+        next_unit_global_cutoff_time_provider=preferences.load_next_unit_cutoff_time,
     )
     list_lessons_usecase = ListLessonsUseCase(plan_repo=plan_repo, plan_overview_query=plan_overview_query)
     load_plan_detail_usecase = LoadPlanDetailUseCase(plan_repo=plan_repo, lesson_repo=lesson_repo, ub_repo=ub_repo)
@@ -423,7 +431,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         row_display_mode_usecase=row_display_mode_usecase,
         sync_ub_development_focus_usecase=sync_ub_development_focus_usecase,
     )
-    path_settings_usecase = PathSettingsUseCase()
+    path_settings_usecase = PathSettingsUseCase(settings.path_values)
     create_plan_usecase = CreatePlanUseCase(
         plan_repo=plan_repo,
         calendar_repo=calendar_repo,
@@ -453,17 +461,17 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
     school_wide_cancellation_flow = SchoolWideCancellationFlow(
         preview_uc=school_wide_cancellation_preview_usecase,
         coordinator=bulk_cancellation_coordinator,
-        store_load=load_school_wide_cancellations,
-        store_save=save_school_wide_cancellations,
+        store_load=settings.school_wide_cancellations.load,
+        store_save=settings.school_wide_cancellations.save,
     )
     school_wide_cancellation_diagnostics_usecase = SchoolWideCancellationDiagnosticsUseCase(plan_repo=plan_repo)
     school_wide_cancellation_overlap_query_usecase = SchoolWideCancellationOverlapQueryUseCase(
-        store_load=load_school_wide_cancellations
+        store_load=settings.school_wide_cancellations.load
     )
     apply_school_wide_cancellations_to_new_rows_usecase = ApplySchoolWideCancellationsToNewRowsUseCase(
         plan_repo=plan_repo,
-        store_load=load_school_wide_cancellations,
-        store_save=save_school_wide_cancellations,
+        store_load=settings.school_wide_cancellations.load,
+        store_save=settings.school_wide_cancellations.save,
     )
     sequence_plan_repo = FileSystemSequencePlanRepository()
     sync_sequence_export_table_usecase = SyncSequenceExportTableUseCase(sequence_plan_repo=sequence_plan_repo)
@@ -542,7 +550,7 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
     )
-    daily_log_state_usecase = DailyLogStateUseCase()
+    daily_log_state_usecase = DailyLogStateUseCase(settings.app_state)
     mark_unit_as_ub_usecase = MarkUnitAsUbUseCase(
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
@@ -559,16 +567,16 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         ub_repo=ub_repo,
         achievement_requirements_repo=FileSystemAchievementRequirementsRepository(),
         plan_repo=plan_repo,
-        past_cutoff_time_provider=load_ub_past_cutoff_time,
+        past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
     )
     query_ub_plan_usecase = QueryUbPlanUseCase(
         ub_repo=ub_repo,
         plan_repo=plan_repo,
-        past_cutoff_time_provider=load_ub_past_cutoff_time,
+        past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
     )
     load_last_ub_insights_usecase = LoadLastUbInsightsUseCase(
         ub_repo=ub_repo,
-        past_cutoff_time_provider=load_ub_past_cutoff_time,
+        past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
     )
     sync_lesson_folders_by_date_usecase = SyncLessonFoldersByDateUseCase(
         lesson_repo=lesson_repo, lesson_file_repo=lesson_file_repo
@@ -620,6 +628,8 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
         save_cell_value=save_cell_value,
         rename_linked_file_for_row=rename_linked_file_for_row,
         path_settings_usecase=path_settings_usecase,
+        ui_preferences=preferences,
+        school_wide_cancellations=settings.school_wide_cancellations,
         sequence_plan_repo=sequence_plan_repo,
         sync_topic_sequence_plans_usecase=sync_topic_sequence_plans_usecase,
         update_sequence_goal_field_usecase=update_sequence_goal_field_usecase,
@@ -678,8 +688,12 @@ def build_gui_dependencies(*, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDepe
     )
 
 
-def build_cli_dependencies() -> CliDependencies:
-    """Erzeugt die CLI-spezifische Verdrahtung im Composition Root."""
+def build_cli_dependencies(*, config_dir: Path | None = None) -> CliDependencies:
+    """Erzeugt die CLI-spezifische Verdrahtung im Composition Root.
+
+    Args:
+        config_dir: Ordner der Einstellungsdateien; Standard ``<Programmordner>/config``.
+    """
     plan_repo = FileSystemPlanRepository()
     calendar_repo = FileSystemCalendarRepository()
     return CliDependencies(
@@ -688,4 +702,5 @@ def build_cli_dependencies() -> CliDependencies:
             plan_repo=plan_repo,
             calendar_repo=calendar_repo,
         ),
+        path_values=build_settings_stores(config_dir).path_values,
     )

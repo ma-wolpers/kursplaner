@@ -29,11 +29,7 @@ from kursplaner.adapters.gui.unit_preview_events import (
     message_events,
     preview_events,
 )
-from kursplaner.core.config.ui_preferences_store import (
-    UnitPreviewSettings,
-    load_unit_preview_settings,
-    save_unit_preview_settings,
-)
+from kursplaner.core.config.ui_preferences_store import UnitPreviewSettings
 
 PREVIEW_COLUMN = 3
 """Spalte des Editor-Rahmens, die das Panel reserviert (0–2: Zeilenköpfe, Grid, Scrollbar)."""
@@ -47,7 +43,7 @@ class UnitPreviewController:
 
     Args:
         app: Hauptfenster (``ui_state``, ``day_columns``, ``selection_controller``,
-            ``gui_dependencies.load_unit_preview_usecase``).
+            ``gui_dependencies.load_unit_preview_usecase``, ``gui_dependencies.ui_preferences``).
         host: Editor-Rahmen des Grids; das Panel liegt in seiner Spalte
             `PREVIEW_COLUMN`.
     """
@@ -60,7 +56,8 @@ class UnitPreviewController:
         self._shown_key: object = _UNLOADED
         self._after_id: str | None = None
         self._force_next = False
-        self._settings = load_unit_preview_settings()
+        self._preferences = app.gui_dependencies.ui_preferences
+        self._settings = self._preferences.load_unit_preview_settings()
         app.ui_state.add_selection_listener(self.on_selection_changed)
 
     @property
@@ -154,8 +151,8 @@ class UnitPreviewController:
 
     def _remember_width(self, width: int) -> None:
         self._settings = UnitPreviewSettings(width=width, zoom=self._settings.zoom)
-        save_unit_preview_settings(self._settings)
+        self._preferences.save_unit_preview_settings(self._settings)
 
     def _remember_zoom(self, zoom: int) -> None:
         self._settings = UnitPreviewSettings(width=self._settings.width, zoom=zoom)
-        save_unit_preview_settings(self._settings)
+        self._preferences.save_unit_preview_settings(self._settings)

@@ -8,8 +8,8 @@ from bw_libs.safe_read import read_json_or_default
 from kursplaner.core.config.path_store import (
     BAUKASTEN_DIR_KEY,
     FACHDIDAKTIK_DIR_KEY,
+    PathValuesStore,
     _find_named_child,
-    load_path_values,
     resolve_fachinhalte_root,
     resolve_path_value,
 )
@@ -28,8 +28,13 @@ class _SubjectSourceCacheEntry:
 class FileSystemSubjectSourceRepository:
     _MANIFEST_NAME = ".kursplaner_subject_index.json"
 
-    def __init__(self):
-        """Initialisiert den in-memory Cache pro Unterrichtspfad und Fach."""
+    def __init__(self, path_values: PathValuesStore):
+        """Initialisiert den in-memory Cache pro Unterrichtspfad und Fach.
+
+        Args:
+            path_values: Gespeicherte Pfade (Baukasten, Fachinhalte, Fachdidaktik).
+        """
+        self._path_values = path_values
         self._cache: dict[tuple[str, str], _SubjectSourceCacheEntry] = {}
 
     @staticmethod
@@ -183,12 +188,12 @@ class FileSystemSubjectSourceRepository:
         Kompetenzgraph-Feature genutzten offiziellen Weg zu diesem Ordner,
         statt die Auflösungslogik hier ein zweites Mal zu pflegen.
         """
-        values = load_path_values()
+        values = self._path_values.load_values()
         baukasten_dir = resolve_path_value(values.get(BAUKASTEN_DIR_KEY, ""))
         if not baukasten_dir.exists() or not baukasten_dir.is_dir():
             baukasten_dir = unterricht_dir.parent / "30 Baukasten"
 
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir)
+        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, values)
 
         fachdidaktik_candidate = resolve_path_value(values.get(FACHDIDAKTIK_DIR_KEY, ""))
         fachdidaktik_root: Path | None

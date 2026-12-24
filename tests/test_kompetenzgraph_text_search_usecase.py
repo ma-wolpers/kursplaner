@@ -10,13 +10,14 @@ from kursplaner.core.usecases.kompetenzgraph_text_search_usecase import (
 )
 from kursplaner.infrastructure.repositories.kompetenzgraph_repository import FileSystemKompetenzGraphRepository
 from tests.kompetenzgraph_test_support import make_kc_zuordnung, make_node, make_source_ref
+from tests.settings_test_support import memory_path_values
 
 
 class _CountingLoadBodyUseCase:
     """Zählt `execute()`-Aufrufe, um Cache-Hit/-Miss-Verhalten des Index zu verifizieren."""
 
     def __init__(self):
-        self._delegate = LoadKompetenzNodeBodyUseCase(FileSystemKompetenzGraphRepository())
+        self._delegate = LoadKompetenzNodeBodyUseCase(FileSystemKompetenzGraphRepository(memory_path_values()))
         self.calls = 0
 
     def execute(self, source_path):

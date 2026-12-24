@@ -15,11 +15,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from kursplaner.core.config.path_store import UNTERRICHT_DIR_KEY, load_path_values, resolve_path_value
+from kursplaner.core.config.path_store import UNTERRICHT_DIR_KEY, resolve_path_value
 from kursplaner.core.domain.course_lifecycle import course_archive_root
 from kursplaner.core.domain.lesson_directory import managed_lesson_dir_names
 from kursplaner.core.domain.lesson_files import list_lesson_files
 from kursplaner.core.domain.sequence_planning import SEQUENCE_DIR_NAME, list_sequence_document_paths
+from kursplaner.infrastructure.config import build_settings_stores
 
 
 def resolve_unterricht_dir(override: Path | None) -> Path:
@@ -34,7 +35,7 @@ def resolve_unterricht_dir(override: Path | None) -> Path:
     """
     if override is not None:
         return override.expanduser().resolve()
-    return resolve_path_value(load_path_values()[UNTERRICHT_DIR_KEY])
+    return resolve_path_value(build_settings_stores().path_values.load_values()[UNTERRICHT_DIR_KEY])
 
 
 def iter_course_dirs(unterricht_dir: Path, *, include_archive: bool) -> list[Path]:

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from kursplaner.adapters.bootstrap import build_cli_dependencies
-from kursplaner.core.config.path_store import CALENDAR_DIR_KEY, load_path_values, resolve_path_value
+from kursplaner.core.config.path_store import CALENDAR_DIR_KEY, resolve_path_value
 from kursplaner.core.config.settings import WEEKDAY_SHORT_OPTIONS
 from kursplaner.core.domain.validators import (
     ValidationError,
@@ -54,7 +54,7 @@ def main():
         dependencies = build_cli_dependencies()
         calendar_repo = dependencies.calendar_repo
         create_plan_usecase = dependencies.create_plan_usecase
-        path_values = load_path_values()
+        path_values = dependencies.path_values.load_values()
         default_calendar_dir = resolve_path_value(path_values[CALENDAR_DIR_KEY])
 
         period_raw = _ask("Halbjahr ODER Startdatum (z. B. 26-1 oder 2026-02-20):")
