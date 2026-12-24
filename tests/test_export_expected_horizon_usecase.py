@@ -14,14 +14,19 @@ from kursplaner.core.usecases.export_expected_horizon_usecase import (
     GoalKind,
 )
 from tests.day_column_factory import make_day_column
+from tests.export_test_support import RecordingPublisher
 
 
 class _RendererSpy:
-    def __init__(self):
-        self.calls: list[tuple[ExpectedHorizonDocument, Path]] = []
+    export_kind = "pdf"
 
-    def render(self, document: ExpectedHorizonDocument, output_path: Path, *, reconciled=None, layout=None) -> None:
-        self.calls.append((document, output_path))
+    def __init__(self):
+        self.calls: list[ExpectedHorizonDocument] = []
+        self.publisher = RecordingPublisher()
+
+    def render(self, document: ExpectedHorizonDocument, *, reconciled=None, layout=None) -> bytes:
+        self.calls.append(document)
+        return b"%PDF-spy"
 
 
 def _table() -> PlanTableData:
@@ -70,7 +75,7 @@ def _day(
 
 def test_expected_horizon_exports_only_unterricht_and_flattens_goals(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
 
     day_columns = [
         _day(
@@ -115,7 +120,7 @@ def test_expected_horizon_exports_only_unterricht_and_flattens_goals(tmp_path):
     assert result.title == "Kompetenzhorizont: Algorithmen"
     assert len(renderer.calls) == 1
 
-    document, _ = renderer.calls[0]
+    document = renderer.calls[0]
     assert document.subtitle == "Informatik lila-5 2025/26 Hj. 2"
     assert [row.datum for row in document.rows] == ["01.09.25", "", ""]
     assert [row.ich_kann for row in document.rows] == [
@@ -132,7 +137,7 @@ def test_expected_horizon_exports_only_unterricht_and_flattens_goals(tmp_path):
 
 def test_expected_horizon_appends_sonderziele_after_teilziele_with_sonderziel_kind(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
 
     day_columns = [
         _day(
@@ -156,7 +161,7 @@ def test_expected_horizon_appends_sonderziele_after_teilziele_with_sonderziel_ki
         export_date=date(2026, 4, 1),
     )
 
-    document, _ = renderer.calls[0]
+    document = renderer.calls[0]
     assert [row.ich_kann for row in document.rows] == [
         "... Sortierverfahren vergleichen",
         "... Bubble Sort erklären",
@@ -173,7 +178,7 @@ def test_expected_horizon_matches_wiki_linked_and_plain_text_oberthema(tmp_path)
     """Ein bewusst als Wiki-Link gespeichertes Oberthema (Obsidian-Verlinkung) darf beim
     Export nicht faelschlich als eigenes Thema behandelt werden."""
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
 
     day_columns = [
         _day(
@@ -211,7 +216,7 @@ def test_expected_horizon_matches_wiki_linked_and_plain_text_oberthema(tmp_path)
 
 def test_expected_horizon_rejects_empty_topic_selection(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
 
     day_columns = [
         _day(
@@ -238,7 +243,7 @@ def test_expected_horizon_rejects_empty_topic_selection(tmp_path):
 
 def test_expected_horizon_filters_competency_prefixes_from_goals(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
 
     day_columns = [
         _day(
@@ -261,7 +266,7 @@ def test_expected_horizon_filters_competency_prefixes_from_goals(tmp_path):
         export_date=date(2026, 4, 1),
     )
 
-    document, _ = renderer.calls[0]
+    document = renderer.calls[0]
     assert [row.ich_kann for row in document.rows] == [
         "... Sortierverfahren vergleichen",
         "... Bubble Sort erklären",
@@ -271,7 +276,7 @@ def test_expected_horizon_filters_competency_prefixes_from_goals(tmp_path):
 
 def test_expected_horizon_shows_title_of_net_linked_goals(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
 
     day_columns = [
         _day(
@@ -294,7 +299,7 @@ def test_expected_horizon_shows_title_of_net_linked_goals(tmp_path):
         export_date=date(2026, 4, 1),
     )
 
-    document, _ = renderer.calls[0]
+    document = renderer.calls[0]
     assert [row.ich_kann for row in document.rows] == [
         "... Algorithmen entwerfen",
         "... Struktogramme lesen",

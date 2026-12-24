@@ -42,7 +42,7 @@ def test_one_page_with_goal_dates_and_special_characters(tmp_path: Path):
     )
     output = tmp_path / "lernstrecke.pdf"
 
-    renderer_module.LearningPathPdfRenderer().render(_document(stations), output)
+    output.write_bytes(renderer_module.LearningPathPdfRenderer().render(_document(stations)))
 
     assert_valid_pdf(
         output,
@@ -65,7 +65,7 @@ def test_many_stations_shrink_but_stay_on_one_page(tmp_path: Path):
     stations = tuple(_station(i, goal=f"Ihr könnt Ziel {i} SENT{i}X am Bruchstreifen begründen") for i in range(18))
     output = tmp_path / "lang.pdf"
 
-    renderer_module.LearningPathPdfRenderer().render(_document(stations), output)
+    output.write_bytes(renderer_module.LearningPathPdfRenderer().render(_document(stations)))
 
     assert_valid_pdf(output, pages=1, contains=["SENT0X", "SENT17X"])
 
@@ -80,7 +80,7 @@ def test_goal_and_competencies_carry_their_symbols(tmp_path: Path):
     )
     output = tmp_path / "symbole.pdf"
 
-    renderer_module.LearningPathPdfRenderer().render(document, output)
+    output.write_bytes(renderer_module.LearningPathPdfRenderer().render(document))
 
     reader = assert_valid_pdf(output, pages=1, contains=["Brüche", "Wir modellieren", "Wir argumentieren"])
     text = reader.pages[0].extract_text()
@@ -94,7 +94,7 @@ def test_overflow_beyond_smallest_font_raises(tmp_path: Path):
     stations = tuple(_station(i, goal=long_goal) for i in range(30))
 
     with pytest.raises(RuntimeError, match="nicht auf eine Seite"):
-        renderer_module.LearningPathPdfRenderer().render(_document(stations), tmp_path / "zu_lang.pdf")
+        (tmp_path / "zu_lang.pdf").write_bytes(renderer_module.LearningPathPdfRenderer().render(_document(stations)))
 
 
 def test_station_tops_even_spacing_when_every_unit_fits():

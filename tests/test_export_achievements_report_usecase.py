@@ -1,21 +1,25 @@
 from __future__ import annotations
 
 from datetime import date
-from pathlib import Path
 
 from kursplaner.core.usecases.export_achievements_report_usecase import (
     AchievementsReportDocument,
     ExportAchievementsReportUseCase,
 )
 from kursplaner.core.usecases.query_ub_achievements_usecase import AchievementProgress, UbAchievementsResult
+from tests.export_test_support import RecordingPublisher
 
 
 class _RendererSpy:
-    def __init__(self):
-        self.calls: list[tuple[AchievementsReportDocument, Path]] = []
+    export_kind = "pdf"
 
-    def render(self, document: AchievementsReportDocument, output_path: Path) -> None:
-        self.calls.append((document, output_path))
+    def __init__(self):
+        self.calls: list[AchievementsReportDocument] = []
+        self.publisher = RecordingPublisher()
+
+    def render(self, document: AchievementsReportDocument) -> bytes:
+        self.calls.append(document)
+        return b"%PDF-spy"
 
 
 def _item(*, key: str, domain: str, current: int, target: int) -> AchievementProgress:
@@ -41,7 +45,7 @@ def test_export_achievements_report_groups_items_and_delegates_to_renderer(tmp_p
         ]
     )
     renderer = _RendererSpy()
-    usecase = ExportAchievementsReportUseCase(renderer=renderer)
+    usecase = ExportAchievementsReportUseCase(renderer=renderer, publisher=renderer.publisher)
     output_path = tmp_path / "Achievement-Report.pdf"
 
     result = usecase.execute(achievements=achievements, output_path=output_path, export_date=date(2026, 8, 30))
@@ -51,8 +55,8 @@ def test_export_achievements_report_groups_items_and_delegates_to_renderer(tmp_p
     assert result.item_count == 3
 
     assert len(renderer.calls) == 1
-    document, rendered_path = renderer.calls[0]
-    assert rendered_path == output_path
+    document = renderer.calls[0]
+    assert renderer.publisher.calls[0].target == output_path
     assert document.export_date_text == "30.08.2026"
     assert [group.domain for group in document.groups] == ["Pädagogik", "Mathematik"]
     # Innerhalb "Mathematik" nach Erfuellungsgrad absteigend, wie von

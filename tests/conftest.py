@@ -10,12 +10,16 @@ import pytest
 from bw_libs.shared_gui_core import ensure_bw_gui_on_path
 
 ensure_bw_gui_on_path()
+from bw_gui.files.context import reset_app_context  # noqa: E402
 from bw_gui.runtime import create_root  # noqa: E402
 
 # Tk-Testfenster geben den OS-Vordergrund sofort an das Fenster des Entwicklers
 # zurück (keine "geklauten" Tastendrücke während eines Testlaufs); mit
 # TK_FOCUS_TESTS=1 deaktiviert. Siehe bw-gui docs/KEYBINDING_CONTRACT.md.
 from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: E402,F401
+from bw_gui.testing.external_open import RecordingOpener, block_real_external_open  # noqa: E402,F401
+
+from kursplaner.infrastructure.storage import configure_file_layer  # noqa: E402
 
 _TK_ROOT_ATTEMPTS = 3
 
@@ -39,6 +43,21 @@ def _create_tk_root(factory: Callable[[], tk.Tk]) -> tk.Tk:
         except tk.TclError:
             pass
     return factory()
+
+
+@pytest.fixture(autouse=True)
+def recorded_opener():
+    """Jeder Test: Dateischicht wie in der App (``configure_file_layer``), der Öffner zeichnet nur auf.
+
+    Export-Einstellungen sind dann die bw-gui-Standards (PDFs öffnen: an, gesperrte
+    Zieldatei: Fehler melden), solange kein Test oder gebautes Hauptfenster andere
+    anwendet; danach wird der Kontext zurückgesetzt. ``block_real_external_open``
+    (oben importiert) lässt jeden Test scheitern, der den echten Öffner erreichen würde.
+    """
+    opener = RecordingOpener()
+    configure_file_layer(external_opener=opener)
+    yield opener
+    reset_app_context()
 
 
 @pytest.fixture(scope="session")

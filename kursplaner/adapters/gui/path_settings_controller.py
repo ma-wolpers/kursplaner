@@ -6,6 +6,11 @@ from datetime import time
 from bw_gui.dialogs import apply_text_font_settings
 
 from kursplaner.adapters.gui.dialog_services import filedialog
+from kursplaner.adapters.gui.export_preferences import (
+    apply_stored_export_settings,
+    save_export_from_values,
+    stored_export_values,
+)
 from kursplaner.adapters.gui.settings_window import open_settings_dialog
 from kursplaner.adapters.gui.text_font_preferences import (
     apply_stored_text_font,
@@ -32,6 +37,14 @@ class MainWindowPathSettingsController:
         """Wendet beim Start die gespeicherte Textfeld-Schrift an (vor dem Bau von Grid und Feldern)."""
         self._applied_text_font = apply_stored_text_font(self.preferences, self.app)
 
+    def apply_stored_export_settings(self) -> None:
+        """Wendet beim Start die gespeicherten Export-Einstellungen an (Schnappschuss für jeden Export)."""
+        apply_stored_export_settings(self.preferences)
+
+    def shared_settings_values(self) -> dict[str, object]:
+        """Frisch gespeicherte Werte der bw-gui-eigenen Felder (Schrift, Export) für den Einstellungsdialog."""
+        return {**stored_text_font_values(self.preferences), **stored_export_values(self.preferences)}
+
     def on_text_font_live(self, values: dict[str, object]) -> None:
         """Wendet die Schrift aus dem Einstellungsdialog sofort an (bw-gui ``on_live_apply``).
 
@@ -45,9 +58,16 @@ class MainWindowPathSettingsController:
             self._applied_text_font = applied
             self.app._rebuild_grid()
 
-    def on_text_font_commit(self, values: dict[str, object]) -> None:
-        """Speichert die Schrift (bw-gui ``on_commit``: Übernehmen, Speichern, Abbrechen nach Live-Änderung)."""
+    def on_shared_settings_commit(self, values: dict[str, object]) -> None:
+        """Speichert Schrift und Export-Einstellungen (bw-gui ``on_commit``).
+
+        bw-gui ruft das bei Übernehmen und Speichern und bei Abbrechen nach einer
+        Live-Änderung auf; die Export-Felder wirken nicht live und kommen beim
+        Abbrechen mit ihren Anfangswerten (``TOGGLE_CONTRACT.md``). Die neuen
+        Export-Einstellungen gelten ab dem nächsten Export.
+        """
         save_text_font_from_values(self.preferences, values)
+        save_export_from_values(self.preferences, values)
 
     def pick_base_dir(self):
         """Öffnet einen Ordnerdialog und übernimmt den neuen Unterrichtspfad."""
@@ -99,9 +119,9 @@ class MainWindowPathSettingsController:
             on_next_unit_cutoff_time_saved=self.on_next_unit_cutoff_time_saved,
             course_kc_defaults=self.preferences.load_course_kc_defaults(),
             on_course_kc_defaults_saved=self.preferences.save_course_kc_defaults,
-            text_font_values=lambda: stored_text_font_values(self.preferences),
+            shared_values=self.shared_settings_values,
             on_text_font_live=self.on_text_font_live,
-            on_text_font_commit=self.on_text_font_commit,
+            on_shared_commit=self.on_shared_settings_commit,
             theme_key=self.app.theme_var.get(),
             path_settings_usecase=self.path_settings_usecase,
         )

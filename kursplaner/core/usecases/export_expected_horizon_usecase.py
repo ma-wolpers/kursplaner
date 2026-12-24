@@ -20,6 +20,7 @@ from kursplaner.core.domain.oberthema_values import normalize_oberthemen
 from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date
 from kursplaner.core.domain.wiki_links import strip_wiki_link, wiki_link_display_text
 from kursplaner.core.ports.expected_horizon import ExistingExpectedHorizonReaderPort
+from kursplaner.core.ports.export_publisher import ExportPublisher
 
 __all__ = [
     "ExpectedHorizonDocument",
@@ -62,24 +63,26 @@ class ExportExpectedHorizonResult:
     title: str
     row_count: int
     oberthemen: tuple[str, ...] = ()
+    notices: tuple[str, ...] = ()
 
 
 class ExpectedHorizonRendererPort(Protocol):
     """Port zum Rendern des Kompetenzhorizonts in ein Zielformat."""
 
+    export_kind: str
+    """Inhaltsart der erzeugten Datei für `ExportPublisher` (``"pdf"`` oder ``"md"``)."""
+
     def render(
         self,
         document: ExpectedHorizonDocument,
-        output_path: Path,
         *,
         reconciled: ReconciledHorizon | None = None,
         layout: ExpectedHorizonPdfLayout | None = None,
-    ) -> None:
-        """Schreibt das Dokument an den angegebenen Zielpfad.
+    ) -> bytes:
+        """Rendert das Dokument im Speicher.
 
         Args:
             document: Render-DTO mit Sections.
-            output_path: Zielpfad.
             reconciled: Mit einer bestehenden Datei abgeglichene Sections
                 (übernommene Bewertungen); Formate ohne Bewertungsspalten (PDF)
                 ignorieren sie.
@@ -97,16 +100,19 @@ class ExportExpectedHorizonUseCase:
     def __init__(
         self,
         renderer: ExpectedHorizonRendererPort,
+        publisher: ExportPublisher,
         existing_reader: ExistingExpectedHorizonReaderPort | None = None,
     ):
-        """Initialisiert den Export mit Renderer und optionalem Leser für die Merge-Quelle.
+        """Initialisiert den Export mit Renderer, Publisher und optionalem Leser für die Merge-Quelle.
 
         Args:
-            renderer: Zielformat-Renderer.
+            renderer: Zielformat-Renderer (erzeugt die Datei im Speicher).
+            publisher: Schreibt die Datei an das Ziel (Sperr-Prüfung, atomar, ggf. Öffnen).
             existing_reader: Nur für Formate mit Bewertungsspalten (Markdown):
                 liest eine bestehende KH-Datei, deren AFB/Aufg/Pkte übernommen werden.
         """
         self._renderer = renderer
+        self._publisher = publisher
         self._existing_reader = existing_reader
 
     @staticmethod
@@ -279,12 +285,14 @@ class ExportExpectedHorizonUseCase:
             sections=sections,
         )
 
-        self._renderer.render(document, output_path, reconciled=self._reconcile(document, merge_source), layout=layout)
+        content = self._renderer.render(document, reconciled=self._reconcile(document, merge_source), layout=layout)
+        published = self._publisher.publish(self._renderer.export_kind, output_path, content)
         return ExportExpectedHorizonResult(
-            output_path=output_path,
+            output_path=published.path,
             title=title,
             row_count=len(document.rows),
             oberthemen=tuple(topics),
+            notices=published.notices,
         )
 
     def _reconcile(self, document: ExpectedHorizonDocument, merge_source: Path | None) -> ReconciledHorizon | None:

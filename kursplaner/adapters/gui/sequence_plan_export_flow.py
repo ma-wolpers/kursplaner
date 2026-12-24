@@ -17,6 +17,7 @@ from datetime import date
 from pathlib import Path
 
 from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox
+from kursplaner.adapters.gui.export_message import show_export_success
 from kursplaner.adapters.gui.export_selection_dialog import FORMAT_PDF
 
 _TITLE = "Exportieren als..."
@@ -60,26 +61,24 @@ class SequencePlanExportFlow:
         )
         return Path(selected).expanduser().resolve() if selected else None
 
-    def _show_success(self, text: str, *, leitkompetenzen_empty: bool) -> None:
+    def _show_success(self, text: str, *, leitkompetenzen_empty: bool, notices: tuple[str, ...]) -> None:
         """Erfolgsmeldung, bei Bedarf als Warnung mit den gemeinsamen Hinweisen.
 
         Hinweise: ausgeblendete Sequenzfelder und leere Leitkompetenzen (im
         Sequenzplan fehlt dann die Kompetenzzeile, in der Lernstrecke die
-        „Wir“-Zeilen unter dem Sequenzziel).
+        „Wir“-Zeilen unter dem Sequenzziel), dazu die des Exports selbst.
 
         Args:
             text: Erfolgstext.
             leitkompetenzen_empty: Ob die Sequenz keine Leitkompetenzen hat.
+            notices: Hinweise des Exports (`PublishedExport.notices`).
         """
         warnings: list[str] = []
         if not bool(self._app.sequence_fields_visible_var.get()):
             warnings.append("Die Sequenzfelder sind in der Ansicht aktuell ausgeblendet.")
         if leitkompetenzen_empty:
             warnings.append("Die Leitkompetenzen sind für diese Sequenz noch leer.")
-        if warnings:
-            messagebox.showwarning(_TITLE, text + "\n\nHinweis:\n- " + "\n- ".join(warnings), parent=self._app)
-        else:
-            messagebox.showinfo(_TITLE, text, parent=self._app)
+        show_export_success(_TITLE, text, [*warnings, *notices], parent=self._app)
 
     def export_sequence_plan(self, *, row_index: int, output_format: str) -> None:
         """Sequenzplan (Tabelle) als PDF oder Markdown exportieren.
@@ -115,6 +114,7 @@ class SequencePlanExportFlow:
             f"{label} erfolgreich exportiert:\n{result.output_path}\n\n"
             f"Einheiten: {result.row_count}\nTitel: {result.title}",
             leitkompetenzen_empty=not result.leitkompetenzen,
+            notices=result.notices,
         )
 
     def export_learning_path(self, *, row_index: int) -> None:
@@ -140,12 +140,13 @@ class SequencePlanExportFlow:
         if output_path is None:
             return
         try:
-            usecase.render(document, output_path)
+            published = usecase.render(document, output_path)
         except Exception as exc:
             messagebox.showerror(_TITLE, str(exc), parent=self._app)
             return
         self._show_success(
-            f"Lernstrecke erfolgreich exportiert:\n{output_path}\n\n"
+            f"Lernstrecke erfolgreich exportiert:\n{published.path}\n\n"
             f"Thema: {document.sequence_topic}\nEinheiten: {len(document.stations)}",
             leitkompetenzen_empty=not document.goal_competencies,
+            notices=published.notices,
         )

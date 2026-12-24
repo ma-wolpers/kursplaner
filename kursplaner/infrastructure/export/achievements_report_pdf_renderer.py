@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
+import io
 
 from kursplaner.core.usecases.export_achievements_report_usecase import AchievementsReportDocument
 from kursplaner.infrastructure.export.pdf_fonts import register_pdf_fonts
@@ -27,6 +27,9 @@ liegt bei der Composition Root (`wiring.py`), nicht hier."""
 
 class AchievementsReportPdfRenderer:
     """Rendert den Achievement-Fortschritt als PDF: pro Fach eine Ueberschrift + Tabelle."""
+
+    export_kind = "pdf"
+    """Inhaltsart für `ExportPublisher`."""
 
     def __init__(self):
         # Unicode-fähige, gebündelte Schrift für alle Texte (siehe pdf_fonts.py).
@@ -109,11 +112,12 @@ class AchievementsReportPdfRenderer:
         )
         return table
 
-    def render(self, document: AchievementsReportDocument, output_path: Path) -> None:
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+    def render(self, document: AchievementsReportDocument) -> bytes:
+        """Rendert den UB-Achievement-Report als PDF im Speicher (geschrieben wird über `ExportPublisher`)."""
+        buffer = io.BytesIO()
 
         pdf = SimpleDocTemplate(
-            str(output_path),
+            buffer,
             initialFontName=self._fonts.regular,  # sonst setzt der Canvas Helvetica als Startschrift
             pagesize=A4,
             leftMargin=36,
@@ -135,3 +139,4 @@ class AchievementsReportPdfRenderer:
             story.append(Spacer(1, 4))
 
         pdf.build(story)
+        return buffer.getvalue()

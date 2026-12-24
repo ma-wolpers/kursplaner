@@ -5,7 +5,7 @@ from bw_gui.menu import section_spec
 from bw_gui.runtime import BwBaseWindow, ui  # noqa: F401
 
 from bw_libs.ui_contract.laufkern import aggregate_completion, emit_tracking_artifact
-from kursplaner.adapters.bootstrap.wiring import AppDependencies, build_gui_dependencies
+from kursplaner.adapters.bootstrap.wiring import AppDependencies, build_gui_dependencies, configure_file_layer
 from kursplaner.adapters.gui.action_controller import MainWindowActionController
 from kursplaner.adapters.gui.column_reorder_controller import MainWindowColumnReorderController
 from kursplaner.adapters.gui.editor_controller import MainWindowEditorController
@@ -182,6 +182,7 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         self.main_view_switcher = MainViewSwitcher(self)
 
         self.path_settings_controller.apply_stored_text_font()  # vor Grid und Textfeldern
+        self.path_settings_controller.apply_stored_export_settings()
         self.screen_builder.build_ui(frame)
         self.screen_builder._bind_shortcuts()
         self.screen_builder._apply_theme()
@@ -372,6 +373,7 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
 def main():
     """Startet die GUI-Anwendung nach interaktivem Pfad-Bootstrap."""
     configure_windows_process_identity()
+    configure_file_layer()  # Dateischicht zuerst; das Fenster wendet die Export-Einstellungen an
     dependencies: AppDependencies = build_gui_dependencies()
     if not ensure_paths_interactive(path_settings_usecase=dependencies.path_settings_usecase):
         return

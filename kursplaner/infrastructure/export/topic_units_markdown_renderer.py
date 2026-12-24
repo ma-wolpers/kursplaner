@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from kursplaner.core.usecases.export_topic_units_pdf_usecase import TopicUnitsPdfDocument
 from kursplaner.core.usecases.sequence_export_table import EXPORT_TABLE_HEADERS
 from kursplaner.infrastructure.export.markdown_text import LINE_BREAK, markdown_inline_text, markdown_table_lines
@@ -22,15 +20,15 @@ class TopicUnitsMarkdownRenderer:
     als sichtbarer Backslash stehen bliebe.
     """
 
-    def render(self, document: TopicUnitsPdfDocument, output_path: Path) -> None:
-        """Schreibt das Markdown-Dokument.
+    export_kind = "md"
+    """Inhaltsart für `ExportPublisher`."""
+
+    def render(self, document: TopicUnitsPdfDocument) -> bytes:
+        """Rendert das Markdown-Dokument (UTF-8, LF; geschrieben wird über `ExportPublisher`).
 
         Args:
             document: Medienneutrale Renderdaten.
-            output_path: Zieldatei (Elternordner werden angelegt).
         """
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-
         meta: list[str] = []
         for label, values in document.meta_rows():
             value = LINE_BREAK.join(markdown_inline_text(entry) for entry in values) or _NOT_SET
@@ -46,4 +44,4 @@ class TopicUnitsMarkdownRenderer:
             *meta,
             *markdown_table_lines(EXPORT_TABLE_HEADERS, document.rows),
         ]
-        output_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+        return ("\n".join(lines).rstrip() + "\n").encode("utf-8")

@@ -10,14 +10,19 @@ from kursplaner.core.usecases.export_topic_units_pdf_usecase import ExportTopicU
 from kursplaner.core.usecases.sync_sequence_export_table_usecase import SyncSequenceExportTableUseCase
 from kursplaner.infrastructure.repositories.sequence_plan_repository import FileSystemSequencePlanRepository
 from tests.day_column_factory import make_day_column
+from tests.export_test_support import RecordingPublisher
 
 
 class _RendererSpy:
-    def __init__(self):
-        self.calls: list[tuple[TopicUnitsPdfDocument, Path]] = []
+    export_kind = "pdf"
 
-    def render(self, document: TopicUnitsPdfDocument, output_path: Path) -> None:
-        self.calls.append((document, output_path))
+    def __init__(self):
+        self.calls: list[TopicUnitsPdfDocument] = []
+        self.publisher = RecordingPublisher()
+
+    def render(self, document: TopicUnitsPdfDocument) -> bytes:
+        self.calls.append(document)
+        return b"%PDF-spy"
 
 
 def _table(tmp_path: Path) -> PlanTableData:
@@ -77,7 +82,7 @@ def _day(
 def _make_usecase() -> tuple[ExportTopicUnitsPdfUseCase, _RendererSpy]:
     renderer = _RendererSpy()
     sync = SyncSequenceExportTableUseCase(sequence_plan_repo=FileSystemSequencePlanRepository())
-    return ExportTopicUnitsPdfUseCase(renderer=renderer, sequence_export_sync=sync), renderer
+    return ExportTopicUnitsPdfUseCase(renderer=renderer, sequence_export_sync=sync, publisher=renderer.publisher), renderer
 
 
 def test_export_builds_expected_title_and_rows_for_selected_run(tmp_path):
@@ -134,8 +139,8 @@ def test_export_builds_expected_title_and_rows_for_selected_run(tmp_path):
     assert result.sequence_path.exists()
     assert len(renderer.calls) == 1
 
-    document, rendered_path = renderer.calls[0]
-    assert rendered_path == output_path
+    document = renderer.calls[0]
+    assert renderer.publisher.calls[0].target == output_path
     assert document.document_title == "Sequenzplan"
     assert document.course_line == "Informatik lila-5 2025/26 Hj. 2"
     assert document.sequence_topic == "Algorithmen"
@@ -176,8 +181,8 @@ def test_export_document_gets_sentence_prefixes_but_sequence_file_does_not(tmp_p
 
     result = usecase.execute(**kwargs)
 
-    document, _path = renderer.calls[-1]
-    assert renderer.calls[0][0].leitkompetenzen == ()  # keine Leitkompetenz → kein Satzanfang
+    document = renderer.calls[-1]
+    assert renderer.calls[0].leitkompetenzen == ()  # keine Leitkompetenz → kein Satzanfang
     assert document.leitkompetenzen == (f"Die SuS {focus}", "Die SuS modellieren")
     assert document.sequenzziel == "Die SuS können Potenzfunktionen deuten"  # gesetzt → im Export
     assert document.meta_rows()[1] == ("Sequenzziel:", ("Die SuS können Potenzfunktionen deuten",))
@@ -244,7 +249,7 @@ def test_export_includes_all_occurrences_of_the_oberthema_even_with_others_betwe
     )
 
     assert result.row_count == 2
-    document, _rendered_path = renderer.calls[0]
+    document = renderer.calls[0]
     assert [row[2] for row in document.rows] == [("Einstieg",), ("Vertiefung",)]
 
 
@@ -266,7 +271,7 @@ def test_export_includes_hospitation_in_chain_but_not_as_table_row(tmp_path):
     )
 
     assert result.row_count == 2
-    document, _rendered_path = renderer.calls[0]
+    document = renderer.calls[0]
     assert [row[2] for row in document.rows] == [("Linsen",), ("Brennweite",)]
 
 

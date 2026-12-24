@@ -28,9 +28,9 @@ aus `pdf_fonts.register_pdf_fonts` (ARCHITEKTUR_KERN §35).
 
 from __future__ import annotations
 
+import io
 from collections.abc import Sequence
 from dataclasses import dataclass
-from pathlib import Path
 
 from kursplaner.core.ports.sequence_export import ExportCell
 from kursplaner.core.usecases.export_learning_path_usecase import LearningPathDocument, LearningPathStation
@@ -167,6 +167,9 @@ def _draw_block(canvas: Canvas, block: Sequence[Paragraph], x: float, top: float
 
 class LearningPathPdfRenderer:
     """Rendert die Lernstrecke als einseitiges A4-PDF im Hochformat."""
+
+    export_kind = "pdf"
+    """Inhaltsart für `ExportPublisher`."""
 
     def __init__(self):
         """Registriert die gebündelte Schrift."""
@@ -373,12 +376,11 @@ class LearningPathPdfRenderer:
         canvas.setFont(self._fonts.regular, size)
         canvas.drawRightString(geometry.arrow_x - _TICK_LEFT - 4, tick_y - size * 0.35, text)
 
-    def render(self, document: LearningPathDocument, output_path: Path) -> None:
-        """Schreibt die Lernstrecke als einseitiges PDF.
+    def render(self, document: LearningPathDocument) -> bytes:
+        """Rendert die Lernstrecke als einseitiges PDF im Speicher (geschrieben wird über `ExportPublisher`).
 
         Args:
             document: Medienneutrale Renderdaten.
-            output_path: Zieldatei (Elternordner werden angelegt).
 
         Raises:
             RuntimeError: Wenn die Einheiten auch mit kleinster Schrift nicht passen.
@@ -389,8 +391,8 @@ class LearningPathPdfRenderer:
         text_x = arrow_x + _TEXT_GAP
         geometry = _PathGeometry(arrow_x, text_x, page_w - _MARGIN_X - text_x, _MARGIN_BOTTOM + 8)
 
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        canvas = Canvas(str(output_path), pagesize=A4, initialFontName=self._fonts.regular)
+        buffer = io.BytesIO()
+        canvas = Canvas(buffer, pagesize=A4, initialFontName=self._fonts.regular)
         canvas.setTitle(f"{document.document_title} – {document.sequence_topic}")
         canvas.setAuthor("kursplaner")
 
@@ -405,3 +407,4 @@ class LearningPathPdfRenderer:
             self._draw_station(canvas, geometry, station, block, geometry.region_bottom + top, scale)
         canvas.showPage()
         canvas.save()
+        return buffer.getvalue()

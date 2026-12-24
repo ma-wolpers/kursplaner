@@ -19,6 +19,7 @@ from typing import Callable
 
 from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox
 from kursplaner.adapters.gui.expected_horizon_topic_dialog import ask_expected_horizon_topics
+from kursplaner.adapters.gui.export_message import show_export_success
 from kursplaner.adapters.gui.export_selection_dialog import FORMAT_PDF
 from kursplaner.core.domain.expected_horizon_export_choice import (
     HorizonExportChoice,
@@ -162,17 +163,12 @@ class ExpectedHorizonExportFlow:
             f"Inhalt: {goals_text(goals)}",
             f"Zeilen: {result.row_count}",
         ]
-        notes: list[str] = []
+        notes: list[str] = list(result.notices)
         if result.removed_unavailable:
             notes.append(f"Nicht mehr verfügbare Themen aus der LZK entfernt: {', '.join(result.removed_unavailable)}")
         if not result.link_written:
             notes.append("Die Datei liegt außerhalb des Obsidian-Vaults; die LZK verlinkt sie deshalb nicht.")
-        if notes:
-            messagebox.showwarning(
-                _LZK_TITLE, "\n".join(lines + ["", "Hinweis:"] + [f"- {n}" for n in notes]), parent=self._app
-            )
-        else:
-            messagebox.showinfo(_LZK_TITLE, "\n".join(lines), parent=self._app)
+        show_export_success(_LZK_TITLE, "\n".join(lines), notes, parent=self._app)
 
     def export_adhoc(self, *, anchor_row_index: int, output_format: str) -> None:
         """ "Exportieren als… → Kompetenzhorizont": Ad-hoc-Export ohne Änderung an einer LZK."""
@@ -220,11 +216,12 @@ class ExpectedHorizonExportFlow:
         except Exception as exc:
             messagebox.showerror(_ADHOC_TITLE, str(exc), parent=self._app)
             return
-        messagebox.showinfo(
+        show_export_success(
             _ADHOC_TITLE,
             f"{'PDF' if is_pdf else 'Markdown'} erfolgreich exportiert:\n{result.output_path}\n\n"
             f"Oberthemen: {', '.join(result.oberthemen)}\nInhalt: {goals_text(choice.goals)}\n"
             f"Zeilen: {result.row_count}",
+            result.notices,
             parent=self._app,
         )
 

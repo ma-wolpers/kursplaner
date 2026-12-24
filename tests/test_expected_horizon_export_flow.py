@@ -103,6 +103,7 @@ class _LzkUseCase:
             row_count=1,
             removed_unavailable=(),
             link_written=True,
+            notices=(),
         )
 
 
@@ -153,7 +154,7 @@ class _AdhocUseCase:
 
     def execute(self, **kwargs):
         self.execute_calls.append(kwargs)
-        return SimpleNamespace(output_path=kwargs["output_path"], oberthemen=("A",), row_count=1)
+        return SimpleNamespace(output_path=kwargs["output_path"], oberthemen=("A",), row_count=1, notices=())
 
 
 def _adhoc_flow(app, usecase):

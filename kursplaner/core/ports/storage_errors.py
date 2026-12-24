@@ -22,3 +22,11 @@ class StorageMissingError(StorageError):
 
 class StorageExistsError(StorageError):
     """Am Ziel liegt bereits etwas; es wurde nichts überschrieben."""
+
+
+class ExportFailedError(StorageError):
+    """Ein Export wurde nicht geschrieben (z. B. Zieldatei in einem anderen Programm geöffnet).
+
+    Der Text ist schon für die Meldung formuliert (inklusive Ausweg, etwa die
+    Einstellung „Gesperrte Zieldatei“); die Ursache steht in ``__cause__``.
+    """

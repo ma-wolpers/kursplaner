@@ -44,7 +44,7 @@ def test_multiple_sections_get_one_heading_row_each_and_render(tmp_path: Path):
 
     assert renderer._section_heading_rows(document) == [1, 4]
     assert len(renderer._table_rows(document)) == 1 + 2 * (1 + 2)
-    renderer.render(document, output)
+    output.write_bytes(renderer.render(document))
 
     assert output.read_bytes().startswith(b"%PDF")
 
@@ -63,7 +63,7 @@ def test_task_column_and_font_size_are_applied(tmp_path: Path):
     output = tmp_path / "KH.pdf"
     layout = ExpectedHorizonPdfLayout(with_task_column=True, font_size=14)
 
-    renderer.render(document, output, layout=layout)
+    output.write_bytes(renderer.render(document, layout=layout))
 
     assert renderer._cell_style.fontSize == 14
     rows = renderer._table_rows(document)
@@ -102,7 +102,7 @@ def test_smoke_unicode_sentinels_and_dejavu(tmp_path: Path):
 
     for layout in (ExpectedHorizonPdfLayout(), ExpectedHorizonPdfLayout(with_task_column=True, font_size=16)):
         output = tmp_path / f"KH-{layout.font_size}.pdf"
-        pdf_renderer.ExpectedHorizonPdfRenderer().render(document, output, layout=layout)
+        output.write_bytes(pdf_renderer.ExpectedHorizonPdfRenderer().render(document, layout=layout))
         assert_valid_pdf(output, min_pages=2, contains=[*sentinels, UNICODE_PROBE])
 
 

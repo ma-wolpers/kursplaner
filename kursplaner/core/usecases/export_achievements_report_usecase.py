@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol
 
+from kursplaner.core.ports.export_publisher import ExportPublisher
 from kursplaner.core.usecases.query_ub_achievements_usecase import (
     AchievementDomainGroup,
     UbAchievementsResult,
@@ -33,13 +34,17 @@ class ExportAchievementsReportResult:
     output_path: Path
     group_count: int
     item_count: int
+    notices: tuple[str, ...] = ()
 
 
 class AchievementsReportRendererPort(Protocol):
     """Port zum Rendern eines fachlich vorbereiteten Achievement-Reports als PDF."""
 
-    def render(self, document: AchievementsReportDocument, output_path: Path) -> None:
-        """Schreibt das PDF-Dokument an den angegebenen Zielpfad."""
+    export_kind: str
+    """Inhaltsart der erzeugten Datei für `ExportPublisher` (``"pdf"`` oder ``"md"``)."""
+
+    def render(self, document: AchievementsReportDocument) -> bytes:
+        """Rendert das PDF-Dokument im Speicher."""
 
 
 class ExportAchievementsReportUseCase:
@@ -51,8 +56,15 @@ class ExportAchievementsReportUseCase:
     was die Ansicht zum Exportzeitpunkt zeigt.
     """
 
-    def __init__(self, *, renderer: AchievementsReportRendererPort):
+    def __init__(self, *, renderer: AchievementsReportRendererPort, publisher: ExportPublisher):
+        """Initialisiert den Export.
+
+        Args:
+            renderer: Erzeugt das PDF im Speicher.
+            publisher: Schreibt es an das Ziel (Sperr-Prüfung, atomar, ggf. Öffnen).
+        """
         self._renderer = renderer
+        self._publisher = publisher
 
     def execute(
         self,
@@ -67,9 +79,10 @@ class ExportAchievementsReportUseCase:
             export_date_text=export_date.strftime("%d.%m.%Y"),
             groups=groups,
         )
-        self._renderer.render(document, output_path)
+        published = self._publisher.publish(self._renderer.export_kind, output_path, self._renderer.render(document))
         return ExportAchievementsReportResult(
-            output_path=output_path,
+            output_path=published.path,
             group_count=len(groups),
             item_count=sum(len(group.items) for group in groups),
+            notices=published.notices,
         )

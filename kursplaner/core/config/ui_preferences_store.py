@@ -28,6 +28,7 @@ _SCHOOL_WIDE_CANCELLATIONS_PATH_KEY = "school_wide_cancellations_path"
 _COURSE_KC_DEFAULTS_KEY = "course_kc_defaults"
 _UNIT_PREVIEW_KEY = "unit_preview"
 _TEXT_FONT_KEY = "text_font"
+_EXPORT_KEY = "export"
 _COLUMN_VISIBILITY_FIELDS = (
     "hide_unterricht",
     "hide_lzk",
@@ -54,6 +55,19 @@ class TextFontSettings:
 
     family: str | None = None
     size: int | None = None
+
+
+@dataclass(frozen=True)
+class ExportPreferences:
+    """Export-Einstellungen („PDFs nach dem Export automatisch öffnen“, „Gesperrte Zieldatei“) als Rohwerte.
+
+    ``None`` heißt „nicht gesetzt“. Werte, Standard und Bedeutung kennt nur bw-gui
+    (``bw_gui.dialogs.export_settings``, Entscheidungen 46/48); der Kern prüft nur
+    den Typ, normalisiert und angewendet wird in der GUI-Schicht.
+    """
+
+    open_after: bool | None = None
+    locked_target_policy: str | None = None
 
 
 @dataclass(frozen=True)
@@ -249,6 +263,25 @@ class UiPreferencesStore:
     def save_text_font_settings(self, settings: TextFontSettings) -> None:
         """Persistiert die gewählte Textfeld-Schrift (andere Einstellungen bleiben erhalten)."""
         self._update(_TEXT_FONT_KEY, {"family": settings.family, "size": settings.size})
+
+    def load_export_preferences(self) -> ExportPreferences:
+        """Lädt die Export-Einstellungen; fehlende oder falsch typisierte Werte werden ``None``."""
+        raw = self._document.load().get(_EXPORT_KEY)
+        if not isinstance(raw, dict):
+            return ExportPreferences()
+        open_after = raw.get("open_after")
+        policy = raw.get("locked_target_policy")
+        return ExportPreferences(
+            open_after=open_after if isinstance(open_after, bool) else None,
+            locked_target_policy=policy if isinstance(policy, str) and policy.strip() else None,
+        )
+
+    def save_export_preferences(self, preferences: ExportPreferences) -> None:
+        """Persistiert die Export-Einstellungen (andere Einstellungen bleiben erhalten)."""
+        self._update(
+            _EXPORT_KEY,
+            {"open_after": preferences.open_after, "locked_target_policy": preferences.locked_target_policy},
+        )
 
     def load_row_filter_settings(self) -> RowFilterSettings:
         """Lädt die persistierten Zeilenfilter-Einstellungen.

@@ -13,21 +13,26 @@ from kursplaner.core.usecases.export_learning_path_usecase import (
 )
 from kursplaner.core.usecases.sync_sequence_export_table_usecase import SyncSequenceExportTableUseCase
 from kursplaner.infrastructure.repositories.sequence_plan_repository import FileSystemSequencePlanRepository
+from tests.export_test_support import RecordingPublisher
 from tests.test_export_topic_units_pdf_usecase import _day, _table
 
 
 class _RendererSpy:
-    def __init__(self):
-        self.calls: list[tuple[LearningPathDocument, Path]] = []
+    export_kind = "pdf"
 
-    def render(self, document: LearningPathDocument, output_path: Path) -> None:
-        self.calls.append((document, output_path))
+    def __init__(self):
+        self.calls: list[LearningPathDocument] = []
+        self.publisher = RecordingPublisher()
+
+    def render(self, document: LearningPathDocument) -> bytes:
+        self.calls.append(document)
+        return b"%PDF-spy"
 
 
 def _usecase() -> tuple[ExportLearningPathUseCase, _RendererSpy]:
     renderer = _RendererSpy()
     sync = SyncSequenceExportTableUseCase(sequence_plan_repo=FileSystemSequencePlanRepository())
-    return ExportLearningPathUseCase(renderer=renderer, sequence_export_sync=sync), renderer
+    return ExportLearningPathUseCase(renderer=renderer, sequence_export_sync=sync, publisher=renderer.publisher), renderer
 
 
 def _days(tmp_path: Path) -> list:
@@ -88,7 +93,8 @@ def test_render_delegates_prepared_document(tmp_path):
 
     usecase.render(document, tmp_path / "lernstrecke.pdf")
 
-    assert renderer.calls == [(document, tmp_path / "lernstrecke.pdf")]
+    assert renderer.calls == [document]
+    assert [(call.kind, call.target) for call in renderer.publisher.calls] == [("pdf", tmp_path / "lernstrecke.pdf")]
 
 
 def test_invalid_selection_keeps_shared_error_messages(tmp_path):

@@ -42,7 +42,7 @@ def _document(items_per_domain: int) -> AchievementsReportDocument:
 def test_short_report_is_one_page_with_dejavu_and_unicode(tmp_path: Path):
     output = tmp_path / "achievements.pdf"
 
-    pdf_renderer.AchievementsReportPdfRenderer().render(_document(1), output)
+    output.write_bytes(pdf_renderer.AchievementsReportPdfRenderer().render(_document(1)))
 
     assert_valid_pdf(output, pages=1, contains=[UNICODE_PROBE, "ZZQMathe0END", "offen"])
 
@@ -50,7 +50,7 @@ def test_short_report_is_one_page_with_dejavu_and_unicode(tmp_path: Path):
 def test_long_report_spans_pages_without_losing_content(tmp_path: Path):
     output = tmp_path / "achievements.pdf"
 
-    pdf_renderer.AchievementsReportPdfRenderer().render(_document(15), output)
+    output.write_bytes(pdf_renderer.AchievementsReportPdfRenderer().render(_document(15)))
 
     sentinels = [f"ZZQ{domain}{idx}END" for domain in ("Mathe", "Info", "Paed") for idx in range(15)]
     assert_valid_pdf(output, min_pages=2, contains=sentinels, on_every_page=["Achievement"])

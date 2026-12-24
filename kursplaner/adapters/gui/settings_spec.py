@@ -2,7 +2,7 @@
 
 Ausgelagert aus ``settings_window.py`` (Zeilenlimit): hier steht, WELCHE Felder der
 Dialog zeigt, ``settings_window.py`` öffnet ihn und übernimmt die Ergebnisse.
-Die Sektion „Anzeige“ (Textfeld-Schrift) kommt fertig aus bw-gui.
+Die Sektionen „Anzeige“ (Textfeld-Schrift) und „Export“ kommen fertig aus bw-gui.
 """
 
 from __future__ import annotations
@@ -12,6 +12,9 @@ from bw_gui.dialogs import (
     SettingsFieldSpec,
     SettingsSectionSpec,
     text_font_settings_fields,
+)
+from bw_gui.dialogs.export_settings import (
+    export_settings_fields,
 )
 
 from kursplaner.core.config.ui_preferences_store import NEXT_UNIT_MODE_FEST, NEXT_UNIT_MODE_STARTZEIT
@@ -181,5 +184,7 @@ def build_settings_spec(path_settings_usecase: PathSettingsUseCase) -> SettingsD
             ),
             # Felder aus bw-gui (eine Quelle für alle Programme); gilt auch für die Grid-Zellen.
             SettingsSectionSpec(key="display", label="Anzeige", fields=text_font_settings_fields()),
+            # Felder aus bw-gui (Entscheidung 48): PDFs nach dem Export öffnen, gesperrte Zieldatei.
+            SettingsSectionSpec(key="export", label="Export", fields=export_settings_fields()),
         )
     )

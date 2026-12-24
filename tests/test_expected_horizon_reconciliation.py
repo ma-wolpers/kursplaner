@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from kursplaner.core.domain.expected_horizon import ExpectedHorizonLine, ExpectedHorizonSection, GoalKind
@@ -143,7 +142,7 @@ def test_multi_section_markdown_has_headings_and_round_trips_through_reader(tmp_
         ExpectedHorizonSection("B", (_goal("03.09.26", "... b"),)),
     )
 
-    ExpectedHorizonMarkdownRenderer().render(document, output)
+    output.write_bytes(ExpectedHorizonMarkdownRenderer().render(document))
 
     text = output.read_text(encoding="utf-8")
     assert "### A\n\n" + _HEADER in text
@@ -198,7 +197,7 @@ def test_single_topic_output_is_byte_identical_to_previous_renderer(tmp_path: Pa
     )
 
     reconciled = reconcile(document.sections, ExpectedHorizonMarkdownReader().read_existing_rows(output))
-    ExpectedHorizonMarkdownRenderer().render(document, output, reconciled=reconciled)
+    output.write_bytes(ExpectedHorizonMarkdownRenderer().render(document, reconciled=reconciled))
 
-    # write_text übersetzt Zeilenenden plattformabhängig — genau wie der alte Renderer.
-    assert output.read_bytes() == _GOLDEN_MERGED.replace("\n", os.linesep).encode("utf-8")
+    # Seit 2026-12-24 LF wie alle Kursplaner-Dateien (vorher plattformabhängig über ``write_text``).
+    assert output.read_bytes() == _GOLDEN_MERGED.encode("utf-8")

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pathlib import Path
+import io
 from xml.sax.saxutils import escape
 
 from kursplaner.core.domain.expected_horizon_pdf_layout import ExpectedHorizonPdfLayout
@@ -34,6 +34,9 @@ liegt bei der Composition Root (`wiring.py`), nicht hier."""
 
 class ExpectedHorizonPdfRenderer:
     """Rendert den Kompetenzhorizont als PDF-Tabelle im Hochformat."""
+
+    export_kind = "pdf"
+    """Inhaltsart für `ExportPublisher`."""
 
     _TOP_MARGIN = 28
     _BOTTOM_MARGIN = 24
@@ -218,28 +221,26 @@ class ExpectedHorizonPdfRenderer:
     def render(
         self,
         document: ExpectedHorizonDocument,
-        output_path: Path,
         *,
         reconciled: ReconciledHorizon | None = None,
         layout: ExpectedHorizonPdfLayout | None = None,
-    ) -> None:
-        """Schreibt den Kompetenzhorizont als PDF.
+    ) -> bytes:
+        """Rendert den Kompetenzhorizont als PDF im Speicher (geschrieben wird über `ExportPublisher`).
 
         ``reconciled`` wird bewusst ignoriert: Das PDF hat keine
         Bewertungsspalten und zeigt immer den frischen Stand ohne entfallene Ziele.
 
         Args:
             document: Render-DTO mit Sections.
-            output_path: Zielpfad.
             reconciled: Ignoriert (siehe oben).
             layout: Aufgaben-Spalte und Schriftgröße; ``None`` = Standardlayout.
         """
         del reconciled
         self._apply_layout(layout or ExpectedHorizonPdfLayout())
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+        buffer = io.BytesIO()
 
         pdf = BaseDocTemplate(
-            str(output_path),
+            buffer,
             initialFontName=self._fonts.regular,  # sonst setzt der Canvas Helvetica als Startschrift
             pagesize=A4,
             leftMargin=self._INNER_BINDING_MARGIN,
@@ -302,3 +303,4 @@ class ExpectedHorizonPdfRenderer:
 
         story.append(table)
         pdf.build(story)
+        return buffer.getvalue()

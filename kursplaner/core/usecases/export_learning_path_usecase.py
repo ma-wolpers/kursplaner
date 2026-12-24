@@ -25,6 +25,7 @@ from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.topic_sequence_runs import TopicUnitExportRow
 from kursplaner.core.domain.wiki_links import wiki_link_display_text
+from kursplaner.core.ports.export_publisher import ExportPublisher, PublishedExport
 from kursplaner.core.ports.sequence_export import ExportCell
 from kursplaner.core.usecases.sequence_export_source import load_sequence_export
 from kursplaner.core.usecases.sequence_export_table import (
@@ -87,8 +88,11 @@ class LearningPathDocument:
 class LearningPathRendererPort(Protocol):
     """Port zum Rendern einer vorbereiteten Lernstrecke."""
 
-    def render(self, document: LearningPathDocument, output_path: Path) -> None:
-        """Schreibt die Lernstrecke an den angegebenen Zielpfad."""
+    export_kind: str
+    """Inhaltsart der erzeugten Datei für `ExportPublisher` (``"pdf"`` oder ``"md"``)."""
+
+    def render(self, document: LearningPathDocument) -> bytes:
+        """Rendert die Lernstrecke im Speicher."""
 
 
 def short_date_text(row: TopicUnitExportRow) -> str:
@@ -157,16 +161,24 @@ def learning_path_station(row: TopicUnitExportRow) -> LearningPathStation:
 class ExportLearningPathUseCase:
     """Exportiert die Sequenz der ausgewählten Einheit als Lernstrecke."""
 
-    def __init__(self, *, renderer: LearningPathRendererPort, sequence_export_sync: SyncSequenceExportTableUseCase):
+    def __init__(
+        self,
+        *,
+        renderer: LearningPathRendererPort,
+        sequence_export_sync: SyncSequenceExportTableUseCase,
+        publisher: ExportPublisher,
+    ):
         """Initialisiert den Use Case.
 
         Args:
-            renderer: Konkreter Renderer (PDF), der das Dokument schreibt.
+            renderer: Konkreter Renderer (PDF), der das Dokument im Speicher erzeugt.
             sequence_export_sync: Use Case, der die persistente Sequenzdatei
                 (Export-Tabelle, Sequenzziel/Leitkompetenzen) aktuell hält.
+            publisher: Schreibt die Datei an das Ziel (Sperr-Prüfung, atomar, ggf. Öffnen).
         """
         self._renderer = renderer
         self._sequence_export_sync = sequence_export_sync
+        self._publisher = publisher
 
     def prepare(
         self,
@@ -213,15 +225,19 @@ class ExportLearningPathUseCase:
             stations=tuple(learning_path_station(row) for row in source.rows),
         )
 
-    def render(self, document: LearningPathDocument, output_path: Path) -> None:
-        """Schreibt die vorbereitete Lernstrecke.
+    def render(self, document: LearningPathDocument, output_path: Path) -> PublishedExport:
+        """Rendert die vorbereitete Lernstrecke und schreibt sie über den Publisher.
 
         Args:
             document: Ergebnis von `prepare`.
-            output_path: Zieldatei.
+            output_path: Im Speichern-Dialog gewählte Zieldatei.
+
+        Returns:
+            Tatsächlich geschriebene Datei und Hinweise des Exports.
 
         Raises:
             RuntimeError: Wenn die Lernstrecke auch mit kleinster Schrift nicht
                 auf eine Seite passt (siehe Renderer).
+            ExportFailedError: Nichts geschrieben (z. B. Ziel geöffnet).
         """
-        self._renderer.render(document, output_path)
+        return self._publisher.publish(self._renderer.export_kind, output_path, self._renderer.render(document))

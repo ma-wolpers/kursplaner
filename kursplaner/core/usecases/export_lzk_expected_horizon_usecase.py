@@ -113,15 +113,17 @@ class ExportLzkExpectedHorizonResult:
     """Ergebnis eines LZK-KH-Exports.
 
     Args:
-        markdown_path: Geschriebene Markdown-Datei (neuer kanonischer Speicherort);
-            ``None``, wenn das Format kein Markdown enthält.
-        pdf_path: Geschriebene PDF-Datei (gleicher Stamm); ``None`` ohne PDF.
+        markdown_path: Tatsächlich geschriebene Markdown-Datei (neuer kanonischer
+            Speicherort, ggf. „Name (neu)“; die LZK verlinkt genau sie); ``None``,
+            wenn das Format kein Markdown enthält.
+        pdf_path: Tatsächlich geschriebene PDF-Datei; ``None`` ohne PDF.
         title: Titel des KH.
         row_count: Anzahl Zielzeilen.
         oberthemen: Gespeicherte Themenwahl (chronologisch, erstes = Haupt-Oberthema).
         removed_unavailable: Aus der LZK entfernte, nicht mehr verfügbare Themen.
         link_written: ``False``, wenn die Datei außerhalb des Vaults liegt (kein Link).
         same_identity: ``True``, wenn es derselbe KH wie bisher ist.
+        notices: Hinweise der Exporte (anderer Name, PDF nicht geöffnet).
     """
 
     markdown_path: Path | None
@@ -132,6 +134,7 @@ class ExportLzkExpectedHorizonResult:
     removed_unavailable: tuple[str, ...]
     link_written: bool
     same_identity: bool
+    notices: tuple[str, ...] = ()
 
 
 class ExportLzkExpectedHorizonUseCase:
@@ -260,17 +263,20 @@ class ExportLzkExpectedHorizonUseCase:
             goals=choice.goals,
         )
 
-        results = []
+        markdown_result = pdf_result = None
         if fmt.writes_markdown:
             merge_source = self._merge_source(proposal, markdown_path, same_identity)
-            results.append(
-                self._export_markdown_usecase.execute(**common, output_path=markdown_path, merge_source=merge_source)
+            markdown_result = self._export_markdown_usecase.execute(
+                **common, output_path=markdown_path, merge_source=merge_source
             )
         if fmt.writes_pdf:
-            results.append(self._export_pdf_usecase.execute(**common, output_path=pdf_path, layout=pdf_layout))
+            pdf_result = self._export_pdf_usecase.execute(**common, output_path=pdf_path, layout=pdf_layout)
+        results = [result for result in (markdown_result, pdf_result) if result is not None]
         first_result = results[0]  # Markdown, falls geschrieben, sonst PDF (gleiche Sections)
+        written_markdown = markdown_result.output_path if markdown_result is not None else None
 
-        link = build_horizon_link(markdown_path, course_dir=proposal.course_dir, vault_root=proposal.vault_root)
+        link_target = written_markdown or markdown_path
+        link = build_horizon_link(link_target, course_dir=proposal.course_dir, vault_root=proposal.vault_root)
         group_name = str(table.metadata.get("Lerngruppe", ""))
         lesson = self._lesson_repo.load_lesson_yaml(proposal.lesson_path)
         yaml_data = dict(lesson.data) if isinstance(lesson.data, dict) else {}
@@ -281,12 +287,13 @@ class ExportLzkExpectedHorizonUseCase:
         self._lesson_repo.save_lesson_yaml(LessonYamlData(lesson_path=proposal.lesson_path, data=yaml_data))
 
         return ExportLzkExpectedHorizonResult(
-            markdown_path=markdown_path if fmt.writes_markdown else None,
-            pdf_path=pdf_path if fmt.writes_pdf else None,
+            markdown_path=written_markdown,
+            pdf_path=pdf_result.output_path if pdf_result is not None else None,
             title=first_result.title,
             row_count=first_result.row_count,
             oberthemen=first_result.oberthemen or topics,
             removed_unavailable=proposal.options.unavailable_stored,
             link_written=link is not None,
             same_identity=same_identity,
+            notices=tuple(notice for result in results for notice in result.notices),
         )

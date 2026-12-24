@@ -17,15 +17,18 @@ from contextlib import contextmanager
 from typing import ParamSpec, TypeVar
 
 from bw_gui import files
-from bw_gui.files import FileAlreadyExistsError, FileMissingError, FileServiceError, OnExisting
+from bw_gui.files import ExternalOpener, FileAlreadyExistsError, FileMissingError, FileServiceError, OnExisting
 
 from kursplaner.core.ports.storage_errors import StorageError, StorageExistsError, StorageMissingError
 
 __all__ = [
+    "APP_ID",
+    "EXPORT_KINDS",
     "OnExisting",
     "atomic_write_bytes",
     "atomic_write_json",
     "atomic_write_text",
+    "configure_file_layer",
     "copy_file",
     "delete_file",
     "delete_tree",
@@ -38,6 +41,25 @@ __all__ = [
     "read_text",
     "read_text_or_default",
 ]
+
+APP_ID = "Kursplaner"
+"""Name der App für ``bw_gui.files`` (Kontext von Exporten und Öffnern)."""
+
+EXPORT_KINDS = ("pdf", "md")
+"""Inhaltsarten, die Kursplaner exportiert; mit ``pdf`` bietet der Einstellungsdialog die Export-Felder an."""
+
+
+def configure_file_layer(*, external_opener: ExternalOpener | None = None) -> None:
+    """Richtet die Dateischicht für diesen Prozess ein (``configure_app``), vor dem ersten Export.
+
+    Einzige Stelle mit App-Name und Exportarten; aufgerufen von der GUI beim Start
+    (über ``adapters/bootstrap/wiring``) und von den Tests (mit aufzeichnendem Öffner).
+
+    Args:
+        external_opener: Öffner für PDFs nach dem Export; ``None`` = Standardprogramm des Systems.
+    """
+    files.configure_app(APP_ID, EXPORT_KINDS, external_opener=external_opener)
+
 
 P = ParamSpec("P")
 R = TypeVar("R")

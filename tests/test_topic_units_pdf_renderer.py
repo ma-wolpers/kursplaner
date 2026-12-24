@@ -53,7 +53,7 @@ def test_header_meta_block_and_special_characters(tmp_path: Path):
     output = tmp_path / "sequenz.pdf"
 
     document = _document(rows, focus=("Modellieren", "Problemlösen"), goal="Die SuS können GOAL7Q & mehr")
-    pdf_renderer.TopicUnitsPdfRenderer().render(document, output)
+    output.write_bytes(pdf_renderer.TopicUnitsPdfRenderer().render(document))
 
     assert_valid_pdf(
         output,
@@ -80,7 +80,7 @@ def test_empty_focus_and_material_render(tmp_path: Path):
     rows = ((("Mo 07.09.2026",), (), (), (), ()),)
     output = tmp_path / "leer.pdf"
 
-    pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows, focus=()), output)
+    output.write_bytes(pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows, focus=())))
 
     assert_valid_pdf(output, pages=1, contains=["(nicht gesetzt)", "Mo 07.09.2026"])
 
@@ -102,7 +102,7 @@ def test_many_rows_span_pages_with_repeated_header(tmp_path: Path):
     rows = tuple(_row(idx, goal=f"Ziel ZZQ{idx:02d}END") for idx in range(20))
     output = tmp_path / "viele.pdf"
 
-    pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows), output)
+    output.write_bytes(pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows)))
 
     sentinels = [f"ZZQ{idx:02d}END" for idx in range(20)]
     assert_valid_pdf(output, min_pages=2, contains=sentinels, on_every_page=[HEADER_MARKER])
@@ -114,7 +114,7 @@ def test_single_extremely_long_row_is_split_across_pages(tmp_path: Path):
     rows = (_row(0, goal=huge_goal), _row(1, goal="danach"))
     output = tmp_path / "riesig.pdf"
 
-    pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows), output)
+    output.write_bytes(pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows)))
 
     sentinels = [f"ZZQ{idx:03d}END" for idx in range(300)]
     assert_valid_pdf(output, min_pages=2, contains=[*sentinels, "danach"], on_every_page=[HEADER_MARKER])
@@ -136,7 +136,7 @@ def test_pdf_shows_no_wiki_link_brackets(tmp_path: Path):
     rows = ((("Mo 07.09.2026",), ("[[Mat-KO-4|Terme ZZQKOMPEND]]",), ("Thema",), ("Ziel [[X|ZZQZIELEND]]",), ()),)
     output = tmp_path / "links.pdf"
 
-    pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows, focus=("Die SuS [[Mat-GF-29|ZZQFOKUSEND]]",)), output)
+    output.write_bytes(pdf_renderer.TopicUnitsPdfRenderer().render(_document(rows, focus=("Die SuS [[Mat-GF-29|ZZQFOKUSEND]]",))))
 
     reader = assert_valid_pdf(output, pages=1, contains=["Die SuS ZZQFOKUSEND", "ZZQKOMPEND", "Ziel ZZQZIELEND"])
     text = "\n".join(page.extract_text() or "" for page in reader.pages)

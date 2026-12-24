@@ -168,9 +168,9 @@ def open_settings_dialog(
     on_next_unit_cutoff_time_saved=None,
     course_kc_defaults: CourseKcContext | None = None,
     on_course_kc_defaults_saved=None,
-    text_font_values: Callable[[], Mapping[str, object]] | None = None,
+    shared_values: Callable[[], Mapping[str, object]] | None = None,
     on_text_font_live: Callable[[dict[str, object]], None] | None = None,
-    on_text_font_commit: Callable[[dict[str, object]], None] | None = None,
+    on_shared_commit: Callable[[dict[str, object]], None] | None = None,
     theme_key: str | None = None,
     path_settings_usecase: PathSettingsUseCase | None = None,
 ) -> None:
@@ -180,13 +180,14 @@ def open_settings_dialog(
     Zielort nicht beschreibbar) - der Dialog bleibt dann geöffnet, zeigt den
     Fehler und übernimmt keinen der anderen Settings-Werte in diesem Durchlauf.
 
-    Die Textfeld-Schrift (Sektion „Anzeige“, Felder aus bw-gui) läuft nicht über
-    den Ergebnis-Pfad, sondern über die bw-gui-Callbacks: ``on_text_font_live``
-    wendet sie beim Auswählen an (``on_live_apply``), ``on_text_font_commit``
-    speichert sie bei Übernehmen/Speichern und bei Abbrechen nach einer
-    Live-Änderung (``on_commit``, bw-gui ``TOGGLE_CONTRACT.md``). Beide bekommen
-    alle Dialogwerte und lesen nur die Schriftschlüssel. ``text_font_values``
-    liefert vor jedem (Wieder-)Öffnen die frisch gespeicherte Wahl.
+    Die bw-gui-eigenen Felder (Sektion „Anzeige“: Textfeld-Schrift; Sektion
+    „Export“) laufen nicht über den Ergebnis-Pfad, sondern über die bw-gui-Callbacks:
+    ``on_text_font_live`` wendet die Schrift beim Auswählen an (``on_live_apply``),
+    ``on_shared_commit`` speichert Schrift und Export-Werte bei Übernehmen/Speichern
+    und bei Abbrechen nach einer Live-Änderung (``on_commit``, bw-gui
+    ``TOGGLE_CONTRACT.md``). Beide bekommen alle Dialogwerte und lesen nur ihre
+    Schlüssel. ``shared_values`` liefert vor jedem (Wieder-)Öffnen die frisch
+    gespeicherten Werte.
     """
 
     if path_settings_usecase is None:
@@ -219,8 +220,8 @@ def open_settings_dialog(
             next_unit_cutoff_time=active_next_unit_cutoff_time,
             course_kc_defaults=active_course_kc_defaults,
         )
-        if text_font_values is not None:
-            payload.update(text_font_values())
+        if shared_values is not None:
+            payload.update(shared_values())
         result = open_tabbed_settings_dialog(
             master,
             title="Einstellungen",
@@ -229,7 +230,7 @@ def open_settings_dialog(
             initial_values=payload,
             initial_section=active_section,
             on_live_apply=on_text_font_live,
-            on_commit=on_text_font_commit,
+            on_commit=on_shared_commit,
         )
         if result is None:
             return

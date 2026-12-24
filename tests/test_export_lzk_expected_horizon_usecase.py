@@ -10,6 +10,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 import pytest
+from bw_gui.files import ExportService, apply_export_settings
 
 from kursplaner.core.domain.expected_horizon import GoalKind
 from kursplaner.core.domain.expected_horizon_export_choice import (
@@ -26,6 +27,7 @@ from kursplaner.core.usecases.export_expected_horizon_usecase import (
 from kursplaner.core.usecases.export_lzk_expected_horizon_usecase import ExportLzkExpectedHorizonUseCase
 from kursplaner.infrastructure.export.expected_horizon_markdown_reader import ExpectedHorizonMarkdownReader
 from kursplaner.infrastructure.export.expected_horizon_markdown_renderer import ExpectedHorizonMarkdownRenderer
+from kursplaner.infrastructure.export.export_publisher import ServiceExportPublisher
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from tests.day_column_factory import make_day_column
 
@@ -105,7 +107,9 @@ def _usecase(pdf: _PdfExportStub | None = None) -> ExportLzkExpectedHorizonUseCa
     return ExportLzkExpectedHorizonUseCase(
         lesson_repo=FileSystemLessonRepository(),
         export_markdown_usecase=ExportExpectedHorizonUseCase(
-            renderer=ExpectedHorizonMarkdownRenderer(), existing_reader=ExpectedHorizonMarkdownReader()
+            renderer=ExpectedHorizonMarkdownRenderer(),
+            publisher=ServiceExportPublisher(),
+            existing_reader=ExpectedHorizonMarkdownReader(),
         ),
         export_pdf_usecase=pdf or _PdfExportStub(),
     )
@@ -301,3 +305,35 @@ def test_default_choice_keeps_the_lzk_free_of_choice_fields(tmp_path):
     _export(course, ["A"])
     raw = _raw_lzk(course)
     assert "Kompetenzhorizont ohne" not in raw and "Kompetenzhorizont als" not in raw
+
+
+def test_markdown_written_under_new_name_is_what_the_lzk_links(tmp_path):
+    """Mit „Als ‚Name (neu)‘ speichern“ verlinkt die LZK die tatsächlich geschriebene Datei (Teil 2)."""
+
+    course = _Course(tmp_path)
+    _first_proposal, first = _export(course, ["A"])
+    apply_export_settings({"export_locked_target_policy": "alternate_name"})
+    locked = first.markdown_path.resolve()
+    publisher = ServiceExportPublisher(lambda: ExportService(is_locked=lambda path: path.resolve() == locked))
+    usecase = ExportLzkExpectedHorizonUseCase(
+        lesson_repo=FileSystemLessonRepository(),
+        export_markdown_usecase=ExportExpectedHorizonUseCase(
+            renderer=ExpectedHorizonMarkdownRenderer(), publisher=publisher, existing_reader=ExpectedHorizonMarkdownReader()
+        ),
+        export_pdf_usecase=_PdfExportStub(),
+    )
+    proposal = usecase.build_proposal(table=course.table, raw_day_columns=course.days, anchor_row_index=course.lzk_row)
+
+    result = usecase.execute(
+        table=course.table,
+        raw_day_columns=course.days,
+        proposal=proposal,
+        selection=["A"],
+        output_path=first.markdown_path,
+        export_date=date(2026, 9, 29),
+        created_at=NOW,
+    )
+
+    assert result.markdown_path.name == f"{first.markdown_path.stem} (neu).md"
+    assert any("(neu)" in notice for notice in result.notices)
+    assert _raw_lzk(course)["Kompetenzhorizont"] == f"[[{result.markdown_path.stem}]]"

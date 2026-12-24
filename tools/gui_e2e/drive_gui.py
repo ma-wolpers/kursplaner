@@ -225,7 +225,7 @@ def step_text_font() -> None:
     for family, size in (("Segoe UI", 20), ("Consolas", 20), ("Consolas", 10)):
         values = {TEXT_FONT_FAMILY_KEY: family, TEXT_FONT_SIZE_KEY: size}
         controller.on_text_font_live(values)
-        controller.on_text_font_commit(values)
+        controller.on_shared_settings_commit(values)
         too_wide = _too_wide_cells()
         check(f"{family} {size} pt: Zellen passen in die Spalte", not too_wide, too_wide[:3])
     stored = app.ui_preferences.load_text_font_settings()

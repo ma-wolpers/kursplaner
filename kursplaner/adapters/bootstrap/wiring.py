@@ -110,6 +110,7 @@ from kursplaner.infrastructure.export.expected_horizon_pdf_renderer import (
     REPORTLAB_AVAILABLE,
     ExpectedHorizonPdfRenderer,
 )
+from kursplaner.infrastructure.export.export_publisher import ServiceExportPublisher
 from kursplaner.infrastructure.export.learning_path_pdf_renderer import LearningPathPdfRenderer
 from kursplaner.infrastructure.export.topic_units_markdown_renderer import TopicUnitsMarkdownRenderer
 from kursplaner.infrastructure.export.topic_units_pdf_renderer import TopicUnitsPdfRenderer
@@ -137,6 +138,7 @@ from kursplaner.infrastructure.repositories.markdown_repositories import (
     FileSystemUbRepository,
 )
 from kursplaner.infrastructure.repositories.sequence_plan_repository import FileSystemSequencePlanRepository
+from kursplaner.infrastructure.storage import configure_file_layer as configure_file_layer  # Re-Export: GUI-Start
 
 
 class CalendarTermResolver(Protocol):
@@ -503,29 +505,39 @@ def build_gui_dependencies(
     # `reportlab` ist eine optionale Laufzeitabhaengigkeit (siehe requirements.txt):
     # fehlt sie, bleiben nur die drei PDF-/LZK-Exportwege deaktiviert (GUI zeigt
     # dann einen Hinweis statt abzustuerzen), der Rest der App startet normal.
+    export_publisher = ServiceExportPublisher()  # einziger Schreibweg aller Exporte
     export_topic_units_pdf_usecase = (
         ExportTopicUnitsPdfUseCase(
-            renderer=TopicUnitsPdfRenderer(), sequence_export_sync=sync_sequence_export_table_usecase
+            renderer=TopicUnitsPdfRenderer(),
+            sequence_export_sync=sync_sequence_export_table_usecase,
+            publisher=export_publisher,
         )
         if REPORTLAB_AVAILABLE
         else None
     )
     export_topic_units_markdown_usecase = ExportTopicUnitsPdfUseCase(
-        renderer=TopicUnitsMarkdownRenderer(), sequence_export_sync=sync_sequence_export_table_usecase
+        renderer=TopicUnitsMarkdownRenderer(),
+        sequence_export_sync=sync_sequence_export_table_usecase,
+        publisher=export_publisher,
     )
     export_learning_path_usecase = (
         ExportLearningPathUseCase(
-            renderer=LearningPathPdfRenderer(), sequence_export_sync=sync_sequence_export_table_usecase
+            renderer=LearningPathPdfRenderer(),
+            sequence_export_sync=sync_sequence_export_table_usecase,
+            publisher=export_publisher,
         )
         if REPORTLAB_AVAILABLE
         else None
     )
     export_expected_horizon_pdf_usecase = (
-        ExportExpectedHorizonUseCase(renderer=ExpectedHorizonPdfRenderer()) if REPORTLAB_AVAILABLE else None
+        ExportExpectedHorizonUseCase(renderer=ExpectedHorizonPdfRenderer(), publisher=export_publisher)
+        if REPORTLAB_AVAILABLE
+        else None
     )
     expected_horizon_reader = ExpectedHorizonMarkdownReader()
     export_expected_horizon_markdown_usecase = ExportExpectedHorizonUseCase(
         renderer=ExpectedHorizonMarkdownRenderer(),
+        publisher=export_publisher,
         existing_reader=expected_horizon_reader,
     )
     expected_horizon_topic_query_usecase = ExpectedHorizonTopicQueryUseCase()
@@ -540,7 +552,9 @@ def build_gui_dependencies(
         else None
     )
     export_achievements_report_pdf_usecase = (
-        ExportAchievementsReportUseCase(renderer=AchievementsReportPdfRenderer()) if REPORTLAB_AVAILABLE else None
+        ExportAchievementsReportUseCase(renderer=AchievementsReportPdfRenderer(), publisher=export_publisher)
+        if REPORTLAB_AVAILABLE
+        else None
     )
     cleanup_lzk_expected_horizon_links_usecase = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=lesson_repo)
     migrate_oberthema_list_usecase = MigrateOberthemaListUseCase(lesson_repo=lesson_repo)

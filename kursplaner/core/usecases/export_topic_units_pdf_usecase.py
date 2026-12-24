@@ -28,6 +28,7 @@ from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.export_date_formatting import extract_term_token, schoolyear_from_term
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.wiki_links import strip_wiki_link
+from kursplaner.core.ports.export_publisher import ExportPublisher
 from kursplaner.core.ports.sequence_export import ExportTableRow
 from kursplaner.core.usecases.sequence_export_source import load_sequence_export
 from kursplaner.core.usecases.sequence_export_table import (
@@ -100,12 +101,13 @@ class ExportTopicUnitsPdfResult:
     """Rückgabe des Use Cases mit Zielpfad, Kurszeile und Sequenz-Metadaten.
 
     Attributes:
-        output_path: Geschriebene Datei.
+        output_path: Tatsächlich geschriebene Datei (ggf. „Name (neu)“).
         title: Kurszeile (für Statusmeldungen der GUI).
         row_count: Anzahl exportierter Einheiten.
         sequence_path: Aktualisierte Sequenzdatei.
         sequenzziel: Sequenzziel wie gespeichert (im Dokument nur, wenn gesetzt).
         leitkompetenzen: Vorrangig geförderte Kompetenzen.
+        notices: Hinweise des Exports (anderer Name, PDF nicht geöffnet).
     """
 
     output_path: Path
@@ -114,29 +116,41 @@ class ExportTopicUnitsPdfResult:
     sequence_path: Path
     sequenzziel: str
     leitkompetenzen: tuple[str, ...]
+    notices: tuple[str, ...] = ()
 
 
 class TopicUnitsPdfRendererPort(Protocol):
-    """Port zum Rendern eines fachlich vorbereiteten Sequenz-Exports als PDF."""
+    """Port zum Rendern eines fachlich vorbereiteten Sequenz-Exports (PDF oder Markdown)."""
 
-    def render(self, document: TopicUnitsPdfDocument, output_path: Path) -> None:
-        """Schreibt das PDF-Dokument an den angegebenen Zielpfad."""
+    export_kind: str
+    """Inhaltsart der erzeugten Datei für `ExportPublisher` (``"pdf"`` oder ``"md"``)."""
+
+    def render(self, document: TopicUnitsPdfDocument) -> bytes:
+        """Rendert das Dokument im Speicher."""
 
 
 class ExportTopicUnitsPdfUseCase:
     """Exportiert die Sequenz (alle Läufe ihres Oberthemas) einer ausgewählten Unterrichts- oder LZK-Einheit."""
 
-    def __init__(self, *, renderer: TopicUnitsPdfRendererPort, sequence_export_sync: SyncSequenceExportTableUseCase):
+    def __init__(
+        self,
+        *,
+        renderer: TopicUnitsPdfRendererPort,
+        sequence_export_sync: SyncSequenceExportTableUseCase,
+        publisher: ExportPublisher,
+    ):
         """Initialisiert den Use Case mit Renderer und Sequenzdatei-Synchronisation.
 
         Args:
             renderer: Konkreter Renderer (PDF oder Markdown), der das
-                vorbereitete Dokument tatsächlich schreibt.
+                vorbereitete Dokument im Speicher erzeugt.
             sequence_export_sync: Use Case, der die persistente Sequenzdatei
                 (Export-Tabelle, Sequenzziel/Leitkompetenzen) aktuell hält.
+            publisher: Schreibt die Datei an das Ziel (Sperr-Prüfung, atomar, ggf. Öffnen).
         """
         self._renderer = renderer
         self._sequence_export_sync = sequence_export_sync
+        self._publisher = publisher
 
     def execute(
         self,
@@ -193,9 +207,10 @@ class ExportTopicUnitsPdfUseCase:
             sequenzziel=with_sentence_prefix(sync_result.sequenzziel, GOAL_SENTENCE_PREFIX),
         )
 
-        self._renderer.render(document, output_path)
+        published = self._publisher.publish(self._renderer.export_kind, output_path, self._renderer.render(document))
         return ExportTopicUnitsPdfResult(
-            output_path=output_path,
+            output_path=published.path,
+            notices=published.notices,
             title=title,
             row_count=len(source.rows),
             sequence_path=sync_result.sequence_path,

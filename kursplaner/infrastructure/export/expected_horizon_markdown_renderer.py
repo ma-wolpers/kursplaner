@@ -14,8 +14,6 @@ Layout:
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from kursplaner.core.domain.expected_horizon_pdf_layout import ExpectedHorizonPdfLayout
 from kursplaner.core.domain.expected_horizon_reconciliation import (
     ReconciledHorizon,
@@ -30,6 +28,9 @@ from kursplaner.infrastructure.export.expected_horizon_markdown_reader import SE
 
 class ExpectedHorizonMarkdownRenderer:
     """Rendert den Kompetenzhorizont als Markdown-Tabelle(n)."""
+
+    export_kind = "md"
+    """Inhaltsart für `ExportPublisher`."""
 
     _COLUMN_HEADER = "| Datum | Die SuS können ... | AFB | Aufg | Pkte |"
     _SEPARATOR = "| --- | --- | --- | --- | --- |"
@@ -65,23 +66,20 @@ class ExpectedHorizonMarkdownRenderer:
     def render(
         self,
         document: ExpectedHorizonDocument,
-        output_path: Path,
         *,
         reconciled: ReconciledHorizon | None = None,
         layout: ExpectedHorizonPdfLayout | None = None,
-    ) -> None:
-        """Schreibt den Kompetenzhorizont als Markdown.
+    ) -> bytes:
+        """Rendert den Kompetenzhorizont als Markdown (UTF-8, LF; geschrieben wird über `ExportPublisher`).
 
         Args:
             document: Render-DTO (Titel, Untertitel, Sections).
-            output_path: Zielpfad.
             reconciled: Abgeglichene Sections; ohne Angabe werden die Sections
                 des Dokuments ohne Merge-Quelle abgeglichen (leere Bewertungen).
             layout: Wird ignoriert — PDF-Darstellungsoption; Markdown hat mit
                 ``Aufg`` bereits eine Aufgaben-Spalte.
         """
         del layout
-        output_path.parent.mkdir(parents=True, exist_ok=True)
         horizon = reconciled if reconciled is not None else reconcile(document.sections, [])
 
         lines = [f"# {document.title}", "", document.subtitle, ""]
@@ -93,4 +91,4 @@ class ExpectedHorizonMarkdownRenderer:
                 lines.extend(self._render_table(section))
                 lines.append("")
 
-        output_path.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
+        return ("\n".join(lines).rstrip() + "\n").encode("utf-8")

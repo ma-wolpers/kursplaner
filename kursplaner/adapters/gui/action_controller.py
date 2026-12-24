@@ -28,6 +28,7 @@ from bw_gui.theming import (
 from kursplaner.adapters.gui.column_visibility_dialog import ask_column_visibility
 from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox, simpledialog
 from kursplaner.adapters.gui.expected_horizon_export_flow import ExpectedHorizonExportFlow
+from kursplaner.adapters.gui.export_message import show_export_success
 from kursplaner.adapters.gui.export_selection_dialog import (
     LAYOUT_EXPECTED_HORIZON,
     LAYOUT_LEARNING_PATH,
@@ -1134,10 +1135,11 @@ class MainWindowActionController:
             messagebox.showerror("Als PDF exportieren", str(exc), parent=self.app)
             return
 
-        messagebox.showinfo(
+        show_export_success(
             "Als PDF exportieren",
             f"PDF erfolgreich exportiert:\n{result.output_path}\n\n"
             f"Fächer: {result.group_count}\nAchievements: {result.item_count}",
+            result.notices,
             parent=self.app,
         )
 

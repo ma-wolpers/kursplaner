@@ -7,6 +7,7 @@ from kursplaner.core.domain.course_rhythm import WeekdayRhythm
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.export_topic_units_pdf_usecase import ExportTopicUnitsPdfUseCase
 from kursplaner.core.usecases.sync_sequence_export_table_usecase import SyncSequenceExportTableUseCase
+from kursplaner.infrastructure.export.export_publisher import ServiceExportPublisher
 from kursplaner.infrastructure.export.topic_units_markdown_renderer import TopicUnitsMarkdownRenderer
 from kursplaner.infrastructure.repositories.sequence_plan_repository import FileSystemSequencePlanRepository
 from tests.day_column_factory import make_day_column
@@ -58,7 +59,9 @@ def _day(tmp_path: Path, *, row_index: int, datum: str, kind: str, obert: str, t
 def test_markdown_renderer_writes_topic_units_table(tmp_path: Path):
     output = tmp_path / "seq.md"
     sync = SyncSequenceExportTableUseCase(sequence_plan_repo=FileSystemSequencePlanRepository())
-    usecase = ExportTopicUnitsPdfUseCase(renderer=TopicUnitsMarkdownRenderer(), sequence_export_sync=sync)
+    usecase = ExportTopicUnitsPdfUseCase(
+        renderer=TopicUnitsMarkdownRenderer(), sequence_export_sync=sync, publisher=ServiceExportPublisher()
+    )
 
     day_columns = [
         _day(
@@ -121,7 +124,7 @@ def test_meta_values_are_html_neutral_and_pipe_stays_literal(tmp_path: Path):
     )
     output = tmp_path / "seq.md"
 
-    TopicUnitsMarkdownRenderer().render(document, output)
+    output.write_bytes(TopicUnitsMarkdownRenderer().render(document))
 
     text = output.read_text(encoding="utf-8")
     assert "Kurs: Mathe &lt;7a&gt; &amp; Co" in text

@@ -15,7 +15,7 @@ einzelne Zeile, die nicht mehr auf die Seite passt, wird über Seiten geteilt
 
 from __future__ import annotations
 
-from pathlib import Path
+import io
 from xml.sax.saxutils import escape
 
 from kursplaner.core.domain.wiki_links import unwrap_wiki_links
@@ -104,6 +104,9 @@ def cell_markup(cell: ExportCell) -> str:
 
 class TopicUnitsPdfRenderer:
     """Rendert den Sequenzplan als Querformat-PDF nach der Ref-Vorlage."""
+
+    export_kind = "pdf"
+    """Inhaltsart für `ExportPublisher`."""
 
     def __init__(self):
         """Registriert die gebündelte Schrift und baut die Absatzformate."""
@@ -221,16 +224,15 @@ class TopicUnitsPdfRenderer:
         )
         return table
 
-    def render(self, document: TopicUnitsPdfDocument, output_path: Path) -> None:
-        """Schreibt das PDF.
+    def render(self, document: TopicUnitsPdfDocument) -> bytes:
+        """Rendert das PDF im Speicher (geschrieben wird über `ExportPublisher`).
 
         Args:
             document: Medienneutrale Renderdaten.
-            output_path: Zieldatei (Elternordner werden angelegt).
         """
-        output_path.parent.mkdir(parents=True, exist_ok=True)
+        buffer = io.BytesIO()
         pdf = SimpleDocTemplate(
-            str(output_path),
+            buffer,
             initialFontName=self._fonts.regular,  # sonst setzt der Canvas Helvetica als Startschrift
             pagesize=landscape(A4),
             leftMargin=32,
@@ -249,3 +251,4 @@ class TopicUnitsPdfRenderer:
             self._data_table(document, pdf.width),
         ]
         pdf.build(story)
+        return buffer.getvalue()

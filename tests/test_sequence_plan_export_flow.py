@@ -11,6 +11,7 @@ from kursplaner.adapters.gui import sequence_plan_export_flow as flow_module
 from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE
 from kursplaner.adapters.gui.export_selection_dialog import FORMAT_MARKDOWN, FORMAT_PDF
 from kursplaner.adapters.gui.sequence_plan_export_flow import SequencePlanExportFlow
+from kursplaner.core.ports.export_publisher import PublishedExport
 from kursplaner.core.usecases.export_learning_path_usecase import LearningPathDocument, MissingSequenceGoalError
 
 
@@ -71,6 +72,7 @@ class _LearningPathUseCase:
 
     def render(self, document, output_path):
         self.render_calls.append((document, output_path))
+        return PublishedExport(path=output_path)
 
 
 class _SequencePlanUseCase:
@@ -79,7 +81,9 @@ class _SequencePlanUseCase:
 
     def execute(self, **kwargs):
         self.calls.append(kwargs)
-        return SimpleNamespace(output_path=kwargs["output_path"], row_count=3, title="Mat 6a", leitkompetenzen=())
+        return SimpleNamespace(
+            output_path=kwargs["output_path"], row_count=3, title="Mat 6a", leitkompetenzen=(), notices=()
+        )
 
 
 def _flow(app, *, learning_path=None, pdf=None, markdown=None) -> SequencePlanExportFlow:
