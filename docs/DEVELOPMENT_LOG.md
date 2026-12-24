@@ -7,6 +7,7 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Öffentlicher Eingang `kursplaner/api/` (2026-12-25, Schulpilot-Plan Stufe 0.5).** Tk-frei, exportiert vorerst nur `APP_INFO`/`AppInfo`; Schulpilot importiert nur `api` und später `gui_module`. `tests/test_public_api.py` prüft mit `bw_gui.testing.hub_guards`, dass `import kursplaner.api` kein Tk lädt und weder Paket noch `app.py`/`planer_cli.py` `schulpilot` importieren. Regel in `ARCHITEKTUR_KERN.md` §3.
 - [intern] **`bw_libs` entfernt, bw-gui als installiertes Paket (2026-12-25, Schulpilot-Plan Stufe 0.2).**
   - Anlass: Im geplanten gemeinsamen Schulpilot-Prozess würden sich die gleichnamigen `bw_libs`-Kopien von Blattwerk, Korrektor, Kartograph und Kursplaner gegenseitig verdecken; außerdem waren sie Kopien von bw-gui (SSOT).
   - `requirements.txt` installiert `-e ../bw-gui`; der Pfad-Bootstrap `ensure_bw_gui_on_path()` in `kursplaner/__init__.py`, `tests/conftest.py` und `tools/gui_e2e/drive_gui.py` entfällt. Importe direkt: `bw_gui.contracts.hsm`, `bw_gui.contracts.keybinding`, `bw_gui.laufkern`, `bw_gui.runtime.app_shell.AppShellConfig` (vorher `bw_libs.app_shell`, Obermenge mit Defaults).

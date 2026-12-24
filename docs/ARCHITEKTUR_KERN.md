@@ -147,6 +147,12 @@ Verboten:
 - `UseCases -> konkrete I/O-Implementierungen` direkt
 - `Domain -> I/O oder GUI`
 
+Öffentlicher Eingang für andere Programme (Schulpilot, Hub-Modell, seit 2026-12-25):
+
+- Schulpilot importiert aus Kursplaner nur `kursplaner.api` (ohne Tk, nur Fachdaten) und ab Schulpilot-Stufe 1 `kursplaner.gui_module`; alles andere im Paket ist intern.
+- Kursplaner importiert nie `schulpilot` und bleibt allein lauffähig. Neue Namen in `api` kommen nur, wenn eine Schulpilot-Brücke sie braucht, und laufen wie jeder Aufrufer über die Use Cases.
+- Durchgesetzt von `tests/test_public_api.py` (Prüfungen aus `bw_gui.testing.hub_guards`).
+
 ---
 
 ## 4) Write-Flow-Standard
