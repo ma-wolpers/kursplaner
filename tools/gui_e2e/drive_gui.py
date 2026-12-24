@@ -27,6 +27,13 @@ from kursplaner.adapters.gui.main_window import KursplanerApp  # noqa: E402
 from kursplaner.adapters.gui.ui_intents import UiIntent  # noqa: E402
 from kursplaner.core.domain.unit_status import UnitStatusLevel  # noqa: E402
 
+# Kursplaner ist zusätzlich bearbeitbar installiert (-e .). Die Kopie gewinnt, weil
+# sie vorne in sys.path steht; käme der Code doch aus dem Arbeits-Repo, prüfte der
+# Lauf unbemerkt anderen Code – dann sofort abbrechen.
+_LOADED_FROM = Path(sys.modules["kursplaner"].__file__).resolve()
+if not _LOADED_FROM.is_relative_to(copy_root):
+    raise SystemExit(f"Falscher Kursplaner-Code geladen: {_LOADED_FROM} liegt nicht in der Kopie {copy_root}.")
+
 UNITS = PLAN.parent / "Einheiten"
 WORKSPACE = PLAN.parents[2]  # Arbeitsbereich der Umgebung (enthält Unterricht/ und den UB-Ordner)
 STEP_MS = 1500

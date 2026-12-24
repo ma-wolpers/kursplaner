@@ -22,8 +22,13 @@ class AppInfo:
         return self.name
 
 
+# Einzige Quelle der Version: als Modulkonstante, weil pyproject.toml sie per
+# `attr` liest (setuptools wertet kein Attribut eines Objekts aus); APP_INFO
+# übernimmt sie, das Programm selbst liest weiter APP_INFO.version.
+VERSION = "0.1.2"
+
 APP_INFO = AppInfo(
     name="Kursplaner",
-    version="0.1.2",
+    version=VERSION,
     appdata_folder="kursplaner",
 )

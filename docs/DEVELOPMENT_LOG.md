@@ -7,6 +7,9 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **`pyproject.toml` mit `[project]`, Kursplaner bearbeitbar installiert (2026-12-25, Schulpilot-Plan Stufe 0.4).**
+  - Laufzeit-Abhängigkeiten (unverändert gepinnt: `reportlab==4.4.2`, `PyYAML==6.0.3`, `markdown==3.10.2`) samt Begründungen von `requirements.txt` nach `pyproject.toml` (einzige Quelle, Muster Mappenblick/Korrektor/Kartograph); `requirements.txt` = `-e ../bw-gui` + `-e .`. Paket nur `kursplaner*`, package-data `resources/*/*`; Version per `attr` aus der neuen Modulkonstante `app_info.VERSION` (APP_INFO übernimmt sie). GRENZE: `assets/` liegt neben dem Paket (AssetRoot relativ zu `__file__`), funktioniert nur bearbeitbar installiert.
+  - GUI-Testkopie geprüft: Sowohl `app.py` in der Kopie als auch `drive_gui.py` (Kopie vorne in `sys.path`) laden den Code der Kopie, nicht das installierte Arbeits-Repo (der Editable-Finder hängt hinten an `sys.meta_path`). `drive_gui.py` bricht jetzt ab, wenn `kursplaner` nicht aus der Kopie kommt.
 - [intern] **Öffentlicher Eingang `kursplaner/api/` (2026-12-25, Schulpilot-Plan Stufe 0.5).** Tk-frei, exportiert vorerst nur `APP_INFO`/`AppInfo`; Schulpilot importiert nur `api` und später `gui_module`. `tests/test_public_api.py` prüft mit `bw_gui.testing.hub_guards`, dass `import kursplaner.api` kein Tk lädt und weder Paket noch `app.py`/`planer_cli.py` `schulpilot` importieren. Regel in `ARCHITEKTUR_KERN.md` §3.
 - [intern] **`bw_libs` entfernt, bw-gui als installiertes Paket (2026-12-25, Schulpilot-Plan Stufe 0.2).**
   - Anlass: Im geplanten gemeinsamen Schulpilot-Prozess würden sich die gleichnamigen `bw_libs`-Kopien von Blattwerk, Korrektor, Kartograph und Kursplaner gegenseitig verdecken; außerdem waren sie Kopien von bw-gui (SSOT).

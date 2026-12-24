@@ -842,7 +842,7 @@ Wenn eine Antwort "Nein" ist, wird der Zyklus nicht gemerged.
 
 Diese Orientierung dient dem Wiedereinstieg in die GUI-Architektur und beschreibt nur stabile Leitplanken.
 
-bw-gui: als bearbeitbares Paket aus dem Nachbar-Checkout installiert (`-e ../bw-gui` in `requirements.txt`, seit 2026-12-25; vorher Pfad-Bootstrap über die lokale Kopie `bw_libs`). Alle Module importieren `bw_gui` ganz normal, nur der Kern nie. Die gemeinsamen Verträge (HSM, Keybinding, LaufKern, Shell-Konfiguration) kommen nur aus bw-gui; Guardrail `_check_shared_contracts_come_from_bw_gui` verbietet `bw_libs` und den alten Bootstrap. `tests/test_bw_gui_import_source.py` sichert, dass die Installation auf den Nachbar-Checkout zeigt.
+bw-gui: als bearbeitbares Paket aus dem Nachbar-Checkout installiert (`-e ../bw-gui` in `requirements.txt`, seit 2026-12-25; vorher Pfad-Bootstrap über die lokale Kopie `bw_libs`). Alle Module importieren `bw_gui` ganz normal, nur der Kern nie. Die gemeinsamen Verträge (HSM, Keybinding, LaufKern, Shell-Konfiguration) kommen nur aus bw-gui; Guardrail `_check_shared_contracts_come_from_bw_gui` verbietet `bw_libs` und den alten Bootstrap. `tests/test_bw_gui_import_source.py` sichert, dass die Installation auf den Nachbar-Checkout zeigt. Kursplaner selbst ist ebenfalls bearbeitbar installiert (`-e .`); `pyproject.toml` ist die einzige Quelle für Paketdaten und Laufzeit-Abhängigkeiten, `requirements.txt` enthält nur die beiden Editable-Zeilen.
 
 Modulzuschnitt (wer ist wofuer zustaendig):
 
@@ -1033,7 +1033,7 @@ Sequenz-Repositories) werden nicht angefasst und nicht auf PyYAML umgestellt —
 eine punktuelle, auf das rein lesende Kompetenzgraph-Feature begrenzte Entscheidung,
 keine Ablösung des projektweiten Frontmatter-Parsers.
 
-**Konsequenz für Robustheit:** `requirements.txt` führt PyYAML analog zu `reportlab`
+**Konsequenz für Robustheit:** `pyproject.toml` (Laufzeit-Abhängigkeiten) führt PyYAML analog zu `reportlab`
 als optional-mit-Warnung — fehlt die Bibliothek in einer konkreten Umgebung, startet die
 App trotzdem, nur das Kompetenzgraph-Popup ist deaktiviert (`KOMPETENZGRAPH_YAML_AVAILABLE`-
 Guard in `wiring.py`, analog `REPORTLAB_AVAILABLE`).

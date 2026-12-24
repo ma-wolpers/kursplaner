@@ -11,8 +11,9 @@ Inhalt der Umgebung (unter *target*):
 
 * ``kursplaner/`` – Code-Kopie mit eigener ``config/paths.json``; bw-gui kommt aus der
   installierten Version (``-e ../bw-gui``), weil `run.py` die Kopie mit demselben
-  Interpreter startet; Kursplaner selbst ist nicht installiert, also lädt die Kopie
-  ihren eigenen Code;
+  Interpreter startet. Kursplaner ist dort zwar auch bearbeitbar installiert, die
+  Kopie lädt aber ihren eigenen Code, weil ihr Ordner vorne in ``sys.path`` steht
+  (`drive_gui` bricht ab, falls nicht);
 * ``Arbeitsbereich/…``, ``Kalender/`` – Kopie der Fixture plus die UB-Datei und
   UB-Übersicht in ``Arbeitsbereich/UBs``, die über das UB-Repository erzeugt
   werden (Format nur dort);

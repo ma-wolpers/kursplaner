@@ -1,3 +1,48 @@
+# Einzige Quelle für Paketdaten und Laufzeit-Abhängigkeiten (wie bei Mappenblick).
+# requirements.txt installiert nur bw-gui und dieses Programm bearbeitbar (-e .),
+# Schulpilot bindet es per `-e ../kursplaner` ein. Nachbar-Repos (bw-gui) stehen
+# bewusst nicht hier: pip würde sie sonst auf PyPI suchen.
+# Die Version kommt aus kursplaner/app_info.py (VERSION).
+# GRENZE: Fenster-, Toolbar- und Achievement-Icons liegen in assets/ neben dem
+# Paket (AssetRoot relativ zu __file__); das funktioniert nur bearbeitbar installiert.
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kursplaner"
+description = "Kursplaner: Unterricht je Lerngruppe didaktisch planen"
+requires-python = ">=3.11"
+# Alle drei gehören zur Standardinstallation; fehlt eine in einer konkreten
+# Umgebung, startet die App trotzdem, nur das jeweilige Feature fällt aus.
+dependencies = [
+    # PDF-Export (Sequenzplan-/Kompetenzhorizont-PDFs, LZK-Kompetenzhorizont).
+    "reportlab==4.4.2",
+    # Kompetenzgraph-YAML-Frontmatter (Kompetenznetz-Popup): `kc_zuordnung`
+    # enthält verschachtelte Listen von Objekten, die der projekteigene Parser
+    # (yaml_registry.py) nur für flache Felder kann. Nur in
+    # kompetenzgraph_repository.py importiert, Mini-ADR in ARCHITEKTUR_KERN.md.
+    "PyYAML==6.0.3",
+    # Einheitsvorschau im Kursgitter (Strg+D): Markdown-Body als formatierter
+    # Text. Nur in infrastructure/rendering/markdown_html_renderer.py
+    # importiert, Mini-ADR §38; ohne sie zeigt die Vorschau den Rohtext.
+    # Gleiche Version wie Blattwerk.
+    "markdown==3.10.2",
+]
+dynamic = ["version"]
+
+[tool.setuptools.dynamic]
+version = { attr = "kursplaner.app_info.VERSION" }
+
+# Nur das Paket, nie tests/, tools/ oder die Startskripte app.py/planer_cli.py:
+# Mehrere Programme teilen sich in Schulpilot eine Umgebung.
+[tool.setuptools.packages.find]
+include = ["kursplaner", "kursplaner.*"]
+
+# Mitgelieferte Ressourcen (Schriften, Kompetenzkataloge, Kürzel-Übersicht, Achievements).
+[tool.setuptools.package-data]
+"kursplaner" = ["resources/*/*"]
+
 [tool.ruff]
 line-length = 120
 target-version = "py311"
