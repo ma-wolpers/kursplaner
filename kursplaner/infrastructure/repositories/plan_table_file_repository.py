@@ -31,6 +31,7 @@ from kursplaner.core.domain.yaml_registry import (
     LESSON_SCHEMA,
     FrontmatterMissingError,
     FrontmatterUnclosedError,
+    LessonHeadRepairRequired,
     body_after_frontmatter,
     parse_yaml_frontmatter,
     render_yaml_frontmatter,
@@ -185,7 +186,11 @@ def load_partial_lesson_frontmatter(path: Path) -> dict[str, object]:
     Returns:
         Das rohe Dict; ``{}`` ohne YAML-Kopf oder bei nicht geschlossenem Kopf.
     """
-    text = read_text(path)
+    return _partial_frontmatter(read_text(path), path)
+
+
+def _partial_frontmatter(text: str, path: Path) -> dict[str, object]:
+    """Lesbare Kopf-Felder von *text* ohne Pflichtfeld-Prüfung; ``{}`` ohne (geschlossenen) Kopf."""
     try:
         data, _ = parse_yaml_frontmatter(text, LESSON_PARTIAL_SCHEMA, source_label=str(path))
     except (FrontmatterMissingError, FrontmatterUnclosedError):
@@ -199,12 +204,20 @@ def load_raw_linked_lesson_frontmatter(path: Path) -> dict[str, object]:
     return data
 
 
-def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = False):
+def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = False, repair_head: bool = False):
     """Schreibt das kanonisierte Frontmatter einer Stunden-Datei und erhält den Body.
 
-    Setzt vor dem Schreiben die Oberthema-Schreib-Invariante durch
-    (`ensure_oberthema_write_allowed`): ein ungültiger Plattenwert wird ohne
-    ``repair_oberthema=True`` nie überschrieben.
+    Setzt vor dem Schreiben zwei Schreib-Invarianten durch:
+
+    * Oberthema (`ensure_oberthema_write_allowed`): ein ungültiger Plattenwert
+      wird ohne ``repair_oberthema=True`` nie überschrieben.
+    * Kopf (Entscheidung 39): ein ungültiger YAML-Kopf auf der Platte wird ohne
+      ``repair_head=True`` nie ersetzt, sonst gingen seine Felder still verloren.
+      Normale Schreibpfade erreichen eine solche Datei nicht (sie laden vorher
+      über denselben Parser, der dann wirft); die Sperre hält auch den Fall fest,
+      dass die Datei zwischen Laden und Speichern von außen kaputtging. Mit
+      ``repair_head`` gelten die lesbaren Felder des alten Kopfs als Plattenwerte
+      (Blattwerk-Marker, Oberthema-Prüfung).
 
     Der Body ist immer der Text nach einem vorhandenen YAML-Kopf
     (`body_after_frontmatter`), auch wenn dieser Kopf ungültig ist (z. B. nur
@@ -213,6 +226,7 @@ def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = 
 
     Raises:
         OberthemaRepairRequired: Wenn ein ungültiges Oberthema still ersetzt würde.
+        LessonHeadRepairRequired: Wenn ein ungültiger Kopf ohne ``repair_head`` ersetzt würde.
     """
     body = ""
     on_disk_data: dict[str, object] = {}
@@ -221,8 +235,13 @@ def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = 
         body = body_after_frontmatter(raw)
         try:
             on_disk_data, _ = parse_yaml_frontmatter(raw, LESSON_SCHEMA, source_label=str(lesson.lesson_path))
-        except RuntimeError:  # ungültiger Kopf: kein Plattenwert für Oberthema/Marker (BAUSTELLE: 39-Rest)
-            on_disk_data = {}
+        except RuntimeError as exc:
+            if not repair_head:
+                raise LessonHeadRepairRequired(
+                    f"{lesson.lesson_path.name}: Der YAML-Kopf ist ungültig, die Datei bleibt unverändert.\n"
+                    f"{exc}\nBitte zuerst „YAML-Kopf reparieren“ (Menü Aktion) ausführen."
+                ) from exc
+            on_disk_data = _partial_frontmatter(raw, lesson.lesson_path)
 
     normalized = canonicalize_lesson_yaml(lesson.data)
     ensure_oberthema_write_allowed(

@@ -7,6 +7,11 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Entscheidung 39, Rest: Kopf-Sperre an der Schreibgrenze (2026-12-25, bw-gui-Plan 4.2, Kursplaner-Blockende).**
+  - Charakterisiert: Alle normalen Schreibpfade (`LessonEditUseCase`, `LessonCommandsUseCase`, Kompetenzhorizont, UB, Einfügen, Neuanlage mit frischem Pfad) laden vorher über `LESSON_SCHEMA` und brechen bei ungültigem Kopf ab, bevor geschrieben wird. Die Rückfrage nach dem Oberthema-Muster ist deshalb nicht nötig (Plan: „wenn nein, hält ein Test die Sperre fest“).
+  - Trotzdem an der Schreibgrenze festgehalten statt nur per Test: `save_linked_lesson_yaml` warf den Plattenkopf bei `RuntimeError` bisher still weg (`on_disk_data = {}`, `BAUSTELLE: 39-Rest`); jetzt `LessonHeadRepairRequired` ohne `repair_head=True`. Neu im Port: `save_lesson_yaml(..., repair_head=False)`.
+  - Fund dabei (gegen den alten Stand geprüft): Die Reparatur verlor den Blattwerk-Marker `document_type`, weil der ungültige Kopf keine Plattenwerte lieferte. Jetzt liest `_partial_frontmatter` die lesbaren Felder (gemeinsam mit `load_partial_lesson_frontmatter`).
+  - Tests: neu `tests/test_lesson_head_write_lock.py` (Sperre, Datei ohne Kopf, normaler Bearbeitungspfad bricht beim Laden ab, Reparatur behält Felder, Marker und Body).
 - [intern] **UB-Ordner als Einstellung, keine Ordnernamen-Suche mehr (2026-12-24, bw-gui-Plan 4.2, Kursplaner Teil 5; Nutzerentscheidung „Eigene Pfadeinstellung“).**
   - Anlass: Der UB-Ordner war `<Arbeitsbereich>/` + `UB_ROOT_RELATIVE_PARTS` (persönlicher Vault-Aufbau im Code); den Arbeitsbereich fand `infer_workspace_root_from_path` per Suche nach einem Vault-Ordnernamen. Beides ist entfernt.
   - Neues optionales Pfadfeld `UB_DIR_KEY` („UB-Ordner“), `ManagedPaths.ub_dir`. `FileSystemUbRepository(path_values)` liest es bei jedem Zugriff (Einstellungsänderung gilt sofort); Pfad- und Leseabfragen legen keinen Ordner mehr an. Dateizugriff ohne Ordnerwissen in der Basisklasse `UbFileAccess` (Migrationswerkzeug mit `--ub-dir` liest so keine Konfiguration).

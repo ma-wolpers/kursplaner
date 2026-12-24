@@ -77,5 +77,6 @@ class RepairLessonYamlFrontmatterUseCase:
             forced_type=resolved_type,
             source_label=str(resolved),
         )
-        self.lesson_repo.save_lesson_yaml(LessonYamlData(lesson_path=resolved, data=data))
+        # Die einzige Stelle, die bewusst über einen ungültigen Kopf schreibt (Entscheidung 39).
+        self.lesson_repo.save_lesson_yaml(LessonYamlData(lesson_path=resolved, data=data), repair_head=True)
         return RepairLessonYamlFrontmatterResult(lesson_path=resolved, stundentyp=resolved_type)

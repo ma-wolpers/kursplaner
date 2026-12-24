@@ -164,16 +164,18 @@ class FileSystemLessonRepository:
         """Lädt das geparste, nicht kanonisierte Frontmatter (ungecacht, immer frisch)."""
         return load_raw_linked_lesson_frontmatter(path)
 
-    def save_lesson_yaml(self, lesson: LessonYamlData, *, repair_oberthema: bool = False) -> None:
+    def save_lesson_yaml(
+        self, lesson: LessonYamlData, *, repair_oberthema: bool = False, repair_head: bool = False
+    ) -> None:
         """Persistiert YAML-Daten in die verlinkte Stunden-Datei.
 
         Verwirft den Cache-Eintrag explizit statt sich auf eine unterschiedliche
         Signatur nach dem Schreiben zu verlassen — sofort korrekt statt von der
-        `mtime`-Aufloesung des Dateisystems abhaengig. Die Oberthema-Schreib-
-        Invariante prüft `save_linked_lesson_yaml` (``repair_oberthema`` nur
-        bei ausdrücklicher Korrektur).
+        `mtime`-Aufloesung des Dateisystems abhaengig. Die Schreib-Invarianten
+        für Oberthema und Kopf prüft `save_linked_lesson_yaml` (``repair_oberthema``
+        bzw. ``repair_head`` nur bei ausdrücklicher Korrektur).
         """
-        save_linked_lesson_yaml(lesson, repair_oberthema=repair_oberthema)
+        save_linked_lesson_yaml(lesson, repair_oberthema=repair_oberthema, repair_head=repair_head)
         self._lesson_yaml_cache.pop(lesson.lesson_path.resolve(), None)
 
     def create_linked_lesson_file(

@@ -233,6 +233,18 @@ class RequiredKeysError(RuntimeError):
         self.keys: tuple[str, ...] = tuple(keys)
 
 
+class LessonHeadRepairRequired(RuntimeError):
+    """Ein normaler Schreibvorgang würde einen ungültigen YAML-Kopf einer Einheit ersetzen.
+
+    Die Schreibgrenze (`LessonRepository.save_lesson_yaml`) löst ihn aus und lässt
+    die Datei unverändert: Vorhandene Felder eines kaputten Kopfs gingen sonst still
+    verloren (Entscheidung 39). Nur die Aktion „YAML-Kopf reparieren“ schreibt
+    ausdrücklich über einen ungültigen Kopf (``repair_head=True``) und übernimmt
+    dabei die lesbaren Felder. Unterklasse von ``RuntimeError`` wie die übrigen
+    Kopf-Fehler; die Meldung nennt Datei, Ursache und den Weg zur Reparatur.
+    """
+
+
 def _is_empty_value(value: object) -> bool:
     if value is None:
         return True

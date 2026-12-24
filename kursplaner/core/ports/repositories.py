@@ -362,7 +362,9 @@ class LessonRepository(Protocol):
         """
         ...
 
-    def save_lesson_yaml(self, lesson: LessonYamlData, *, repair_oberthema: bool = False) -> None:
+    def save_lesson_yaml(
+        self, lesson: LessonYamlData, *, repair_oberthema: bool = False, repair_head: bool = False
+    ) -> None:
         """Speichert YAML-Daten einer Stunden-Datei.
 
         Setzt die Schreib-Invariante für ``Oberthema`` durch (siehe
@@ -375,6 +377,9 @@ class LessonRepository(Protocol):
             lesson: Zu persistierende Stunden-YAML-Daten.
             repair_oberthema: ``True`` nur bei ausdrücklicher Korrektur des
                 Oberthemas (bewusstes Speichern der Oberthema-Zelle).
+            repair_head: ``True`` nur für die Aktion „YAML-Kopf reparieren“; sonst
+                löst ein ungültiger Kopf auf der Platte `LessonHeadRepairRequired`
+                aus und die Datei bleibt unverändert (Entscheidung 39).
         """
         ...
 
