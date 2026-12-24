@@ -7,6 +7,9 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Altfunde: toter PDF-Writer gelöscht, Test-Roots über bw-gui (2026-12-24, Nutzerfreigabe).**
+  - `kursplaner/infrastructure/pdf/` (`SimplePdfWriter`, eigener Mini-PDF-Writer aus dem Ur-Commit) war nirgends importiert, auch nicht in Tests; alle PDFs entstehen über die reportlab-Renderer. Paket entfernt; Guard (Etappe A, Bericht) 16 → 14, Rest nur noch Assets.
+  - `tests/conftest.py`: eigene Wiederholungs-Kopie `_create_tk_root` (jeder `TclError` galt als Init-Rennen) ersetzt durch `bw_gui.testing.tk_root.create_tk_root` – eine Markerliste fürs Tcl-Init-Rennen wie in Korrektor, Kartograph, Mappenblick, Namenfit; ohne Anzeige wird übersprungen, ein echter Tk-Fehler bleibt sichtbar.
 - [intern] **Exporte über `ExportService`, Export-Einstellungen (2026-12-24, bw-gui-Plan 4.2, Kursplaner Teil 2; Entscheidungen 44/46/48).**
   - Renderer erzeugen nur noch Bytes (`render(document, ...) -> bytes`, reportlab in `io.BytesIO`, Markdown UTF-8) und tragen `export_kind` (`"pdf"`/`"md"`); kein Renderer greift mehr auf Dateien zu.
   - Kern-Port `core/ports/export_publisher.py` (`ExportPublisher.publish(kind, target, content) -> PublishedExport(path, notices)`), Fehler `ExportFailedError(StorageError)` mit meldefertigem Text. Alle Export-Use-Cases (`ExportTopicUnitsPdf`, `ExportLearningPath`, `ExportExpectedHorizon`, `ExportAchievementsReport`, darüber `ExportLzkExpectedHorizon`) bekommen den Publisher aus der Verdrahtung; ihre Ergebnisse tragen den tatsächlich geschriebenen Pfad und `notices`.
@@ -16,7 +19,7 @@ Regel:
   - Meldungen: `adapters/gui/export_message.py` (`message_with_notes`, `show_export_success`) ist die eine Form für „Hinweis:“-Listen (vorher doppelt in Sequenz- und LZK-Ablauf).
   - Verhaltensänderungen (bewusst): Markdown-Exporte jetzt mit LF wie alle Kursplaner-Dateien (vorher CRLF über `write_text` unter Windows; Golden-Test angepasst). Gesperrtes Ziel blockiert vorher, statt beim Schreiben mit `OSError` zu scheitern.
   - Tests: `test_export_publisher.py` (atomar ohne Rest, PDF geöffnet, Markdown nie, Öffnen aus, Sperre → `ExportFailedError` mit Weg zur Einstellung, „Name (neu)“ mit Hinweis), `test_export_settings.py` (Felder angeboten, Standards, Commit speichert normalisiert, falsche Typen), LZK verlinkt „Name (neu)“; Spione über `tests/export_test_support.RecordingPublisher` (kein Plattenzugriff, auch nicht auf Testpfade wie `A:/...`).
-  - Guard (Etappe A, Bericht): 28 → 16; übrig: Assets (`module_file`/`read_boundary`/`handles`) und der nirgends importierte `infrastructure/pdf/simple_pdf_writer.py`.
+  - Guard (Etappe A, Bericht): 28 → 16; übrig: Assets (`module_file`/`read_boundary`/`handles`) und der nirgends importierte `infrastructure/pdf/simple_pdf_writer.py` (danach gelöscht, siehe oben).
 - [intern] **Tageslog hinter Port, `bw_libs/app_paths.py` und `safe_read.py` gelöscht (2026-12-24, bw-gui-Plan 4.2, Kursplaner Teil 1c).**
   - Kern: `core/ports/daily_log_archive.py` (`DailyLogArchive`: `log_location`, `has_log`, `write_log` mit `StorageExistsError`). `DailyCourseLogUseCase(plan_repo, lesson_repo, archive)` ohne `SCRIPT_DIR`, `mkdir` und `bw_libs`; eine zweite Instanz, die zwischen Prüfen und Schreiben schneller war, ergibt `created=False` statt Überschreiben.
   - Infrastruktur: `infrastructure/config/daily_log_archive.py` (`FileDailyLogArchive`, `config/logs/daily_courses_<ISO>.json`, `atomic_write_json` mit `REFUSE`; Bytes wie bisher), in `SettingsStores.daily_log_archive`.

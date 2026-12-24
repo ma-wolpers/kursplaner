@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import tkinter as tk
-from typing import Callable
 
 import pytest
 
@@ -18,31 +17,9 @@ from bw_gui.runtime import create_root  # noqa: E402
 # TK_FOCUS_TESTS=1 deaktiviert. Siehe bw-gui docs/KEYBINDING_CONTRACT.md.
 from bw_gui.testing.background_windows import pytest_configure, pytest_unconfigure  # noqa: E402,F401
 from bw_gui.testing.external_open import RecordingOpener, block_real_external_open  # noqa: E402,F401
+from bw_gui.testing.tk_root import create_tk_root  # noqa: E402
 
 from kursplaner.infrastructure.storage import configure_file_layer  # noqa: E402
-
-_TK_ROOT_ATTEMPTS = 3
-
-
-def _create_tk_root(factory: Callable[[], tk.Tk]) -> tk.Tk:
-    """Erzeugt einen Tk-Root und wiederholt den Versuch bei einem Tcl-Startfehler.
-
-    Ein weiterer Root im selben Prozess schlägt unter Windows gelegentlich beim Einlesen
-    der Tcl-Bibliothek fehl (``init.tcl``, ``auto.tcl``, wechselnde Meldungen). Beim
-    Erzeugen läuft noch kein Testcode, darum gilt jeder ``TclError`` als dieser Fehler.
-
-    Args:
-        factory: Erzeugt den Root.
-
-    Returns:
-        Der erzeugte Root.
-    """
-    for _ in range(_TK_ROOT_ATTEMPTS - 1):
-        try:
-            return factory()
-        except tk.TclError:
-            pass
-    return factory()
 
 
 @pytest.fixture(autouse=True)
@@ -67,9 +44,11 @@ def tk_root():
     Für Tests, die nur Widgets brauchen. Bewusst NICHT `withdraw()`t (lässt
     `winfo_width()`/`winfo_height()` bei 1 hängen, da das Fenster nie eine echte
     Geometrie bekommt), sondern weit außerhalb des sichtbaren Bildschirmbereichs
-    positioniert.
+    positioniert. Erzeugt über ``create_tk_root`` (bw-gui): eine Markerliste fürs
+    Tcl-Init-Rennen, ohne Anzeige wird übersprungen, jeder andere ``TclError`` bleibt
+    ein echter Fehler.
     """
-    root = _create_tk_root(tk.Tk)
+    root = create_tk_root(tk.Tk)
     root.geometry("400x300+3000+3000")
     yield root
     root.destroy()
@@ -82,7 +61,7 @@ def root():
     Nicht geteilt: Testdateien hängen hier Tastenkürzel und Attribute an, die sonst in
     andere Dateien durchschlagen würden.
     """
-    instance = _create_tk_root(create_root)
+    instance = create_tk_root(create_root)
     instance.withdraw()
     yield instance
     instance.destroy()
