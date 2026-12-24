@@ -20,6 +20,7 @@ from kursplaner.core.domain.validators import (
     parse_period_input,
 )
 from kursplaner.core.ports.repositories import CalendarRepository, KompetenzkatalogRepository
+from kursplaner.core.ports.storage_errors import StorageError
 
 
 @dataclass(frozen=True)
@@ -212,14 +213,14 @@ class NewLessonFormUseCase:
         manifest_path = self._manifest_path_override or self.kompetenz_repo.default_manifest_path()
         try:
             entries = self.kompetenz_repo.load_manifest_entries_from(manifest_path)
-        except (FileNotFoundError, RuntimeError, ValueError):
+        except (StorageError, RuntimeError, ValueError):
             if resolve_missing_catalog is not None:
                 replacement = resolve_missing_catalog("Kompetenz-Manifest", manifest_path)
                 if replacement is not None:
                     self._manifest_path_override = replacement
                     try:
                         entries = self.kompetenz_repo.load_manifest_entries_from(replacement)
-                    except (FileNotFoundError, RuntimeError, ValueError):
+                    except (StorageError, RuntimeError, ValueError):
                         entries = ()
                 else:
                     entries = ()
@@ -285,7 +286,7 @@ class NewLessonFormUseCase:
         path = self._catalog_path_overrides.get(entry.profile_id, entry.file_path)
         try:
             catalog = self.kompetenz_repo.load_catalog_file(path, entry.profile_id)
-        except (FileNotFoundError, RuntimeError, ValueError):
+        except (StorageError, RuntimeError, ValueError):
             if resolve_missing_catalog is None:
                 return None
             replacement = resolve_missing_catalog(entry.profile_label, path)
@@ -294,7 +295,7 @@ class NewLessonFormUseCase:
             self._catalog_path_overrides[entry.profile_id] = replacement
             try:
                 catalog = self.kompetenz_repo.load_catalog_file(replacement, entry.profile_id)
-            except (FileNotFoundError, RuntimeError, ValueError):
+            except (StorageError, RuntimeError, ValueError):
                 return None
         if catalog.subject_code != "INF":
             return None

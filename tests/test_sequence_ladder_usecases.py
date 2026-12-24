@@ -22,6 +22,7 @@ from kursplaner.core.domain.sequence_ladder_ops import (
     StepBlock,
 )
 from kursplaner.core.domain.topic_sequence_runs import TopicSequence, TopicSequenceRun, compute_topic_sequences
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.load_sequence_ladder_usecase import RungKind, rung_info, sequence_term_days
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
@@ -211,7 +212,7 @@ def test_failed_write_rolls_every_file_back_and_creates_no_entry(tmp_path, monke
     def flaky(self, *args, **kwargs):
         calls.append(1)
         if len(calls) == 2:
-            raise OSError("Platte voll")
+            raise StorageError("Platte voll")
         return original(self, *args, **kwargs)
 
     monkeypatch.setattr(LessonEditUseCase, "set_lesson_fields", flaky)

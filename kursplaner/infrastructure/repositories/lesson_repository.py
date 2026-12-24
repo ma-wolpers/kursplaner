@@ -4,11 +4,11 @@ import logging
 from collections.abc import Sequence
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_text
 from kursplaner.core.domain.frontmatter_entry import set_frontmatter_scalar
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.domain.unit_status import UNIT_ERROR_KEY
 from kursplaner.core.ports.repositories import LessonLoadOutcome
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.infrastructure.repositories.file_signature import file_signature
 from kursplaner.infrastructure.repositories.markdown_section_files import read_body_section, write_body_section
 from kursplaner.infrastructure.repositories.plan_table_file_repository import (
@@ -21,11 +21,12 @@ from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     new_lesson_path,
     save_linked_lesson_yaml,
 )
+from kursplaner.infrastructure.storage import atomic_write_text, read_text
 
 _LOGGER = logging.getLogger(__name__)
 
-LOAD_ERRORS: tuple[type[Exception], ...] = (OSError, RuntimeError, TypeError, ValueError)
-"""Ausnahmen, die eine Einheit „nicht ladbar“ machen (``UnicodeDecodeError`` ist ein ``ValueError``).
+LOAD_ERRORS: tuple[type[Exception], ...] = (StorageError, RuntimeError, TypeError, ValueError)
+"""Ausnahmen, die eine Einheit „nicht ladbar“ machen (kein UTF-8 meldet die Fassade als ``StorageError``).
 
 Einzige Liste dieser Regel: `load_lesson_outcome` und damit der Plan, der
 Batch-Lader und die Kursübersicht entscheiden darüber gleich.
@@ -35,8 +36,8 @@ Batch-Lader und die Kursübersicht entscheiden darüber gleich.
 def _read_text_or_empty(path: Path) -> str:
     """Dateitext für die Rohtext-Anzeige; leer, wenn auch das Lesen scheitert."""
     try:
-        return path.read_text(encoding="utf-8")
-    except (OSError, ValueError):
+        return read_text(path)
+    except StorageError:
         return ""
 
 
@@ -88,7 +89,7 @@ class FileSystemLessonRepository:
         resolved = path.resolve()
         try:
             signature = file_signature(resolved)
-        except OSError:
+        except StorageError:
             self._lesson_yaml_cache.pop(resolved, None)
             return load_linked_lesson(path)
 
@@ -115,12 +116,12 @@ class FileSystemLessonRepository:
         Schreibfehler werden geloggt (Anzeige im Plan genügt), nicht ausgelöst.
         """
         try:
-            text = path.read_text(encoding="utf-8")
+            text = read_text(path)
             updated = set_frontmatter_scalar(text, UNIT_ERROR_KEY, message)
             if updated is None or updated == text:
                 return False
             atomic_write_text(path, updated, encoding="utf-8")
-        except (OSError, ValueError) as exc:
+        except (StorageError, ValueError) as exc:
             _LOGGER.warning("unit_error.sync failed", extra={"path": str(path), "error": str(exc)})
             return False
         self._lesson_yaml_cache.pop(path.resolve(), None)

@@ -10,6 +10,8 @@ from kursplaner.core.domain.kompetenzkatalog import (
     KompetenzkatalogParseError,
     parse_kompetenzkatalog,
 )
+from kursplaner.core.ports.storage_errors import StorageMissingError
+from kursplaner.infrastructure.storage import read_text
 
 
 class FileSystemKompetenzkatalogRepository:
@@ -36,9 +38,9 @@ class FileSystemKompetenzkatalogRepository:
     def load_manifest_entries_from(self, manifest_path: Path) -> tuple[KompetenzkatalogManifestEntry, ...]:
         """Liest und validiert alle Eintraege aus einer Manifestdatei."""
         if not manifest_path.exists() or not manifest_path.is_file():
-            raise FileNotFoundError(f"Kompetenz-Manifest nicht gefunden: {manifest_path}")
+            raise StorageMissingError(f"Kompetenz-Manifest nicht gefunden: {manifest_path}")
 
-        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+        raw = json.loads(read_text(manifest_path))
         if not isinstance(raw, dict):
             raise KompetenzkatalogParseError(f"Manifest ist kein JSON-Objekt: {manifest_path}")
 
@@ -84,9 +86,9 @@ class FileSystemKompetenzkatalogRepository:
     def load_catalog_file(self, path: Path, profile_id: str) -> Kompetenzkatalog:
         """Liest und parst einen Kompetenzkatalog fuer ein Profil aus einer JSON-Datei."""
         if not path.exists() or not path.is_file():
-            raise FileNotFoundError(f"Kompetenzkatalog-Datei nicht gefunden: {path}")
+            raise StorageMissingError(f"Kompetenzkatalog-Datei nicht gefunden: {path}")
 
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(read_text(path))
         if not isinstance(raw, dict):
             raise KompetenzkatalogParseError(f"Katalog ist kein JSON-Objekt: {path}")
 

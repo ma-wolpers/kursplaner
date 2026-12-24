@@ -8,6 +8,7 @@ from kursplaner.core.domain.oberthema_values import OBERTHEMA_KEY, distinct_raw_
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.wiki_links import build_wiki_link, first_wiki_link_label
 from kursplaner.core.ports.repositories import LessonRepository
+from kursplaner.core.ports.storage_errors import StorageError
 
 INHALTE_HEADING = "Inhalte"
 """``##``-Abschnitt einer Einheit mit Verweisen auf Fachinhalte."""
@@ -141,7 +142,7 @@ class LessonCommandsUseCase:
     def _section_refs(self, lesson_path: Path, heading: str) -> list[str]:
         try:
             lines = self.lesson_repo.read_lesson_section(lesson_path, heading)
-        except OSError:
+        except StorageError:
             return []
         refs = [first_wiki_link_label(item) or item.strip() for item in extract_bullet_items("\n".join(lines))]
         return [ref for ref in refs if ref]

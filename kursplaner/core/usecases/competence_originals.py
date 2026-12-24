@@ -20,6 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from kursplaner.core.domain.competence_wording import CompetenceWording, wording_of
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.kompetenzgraph_load_usecase import LoadKompetenzGraphUseCase
 
 
@@ -53,7 +54,7 @@ class CompetenceOriginalsBuffer:
             return
         try:
             self._load.execute(unterricht_dir)
-        except OSError:
+        except StorageError:
             return
 
     def original(self, kompetenz_id: str) -> CompetenceWording | None:

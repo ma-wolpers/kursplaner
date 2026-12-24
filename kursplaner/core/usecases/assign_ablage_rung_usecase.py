@@ -47,6 +47,7 @@ from kursplaner.core.domain.sequence_ladder_codec import LadderFormatError
 from kursplaner.core.domain.sequence_ladder_homes import AblageHome, UnitContent, UnitHome, term_home
 from kursplaner.core.domain.topic_sequence_runs import TopicSequence
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, SequencePlanRepository
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.edit_sequence_ladder_usecase import EditSequenceLadderResult
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.load_sequence_ladder_usecase import sequence_term_days
@@ -222,7 +223,7 @@ class AssignAblageRungUseCase:
         paths = [path, sequence_path] + ([table.markdown_path] if creates else [])
         try:
             self._tracked_write.run_tracked_file_action(label=ASSIGN_LABEL, paths=paths, action=action)
-        except (OSError, RuntimeError, ValueError) as exc:
+        except (StorageError, RuntimeError, ValueError) as exc:
             return EditSequenceLadderResult(False, None, f"Nichts gespeichert – alle Dateien sind unverändert: {exc}")
         return EditSequenceLadderResult(True, None, written=tuple(paths))
 
@@ -240,7 +241,7 @@ class AssignAblageRungUseCase:
         terms = sequence_term_days(day_columns, sequence)
         try:
             snapshot = self._source.read(sequence_path, terms)
-        except (LadderFormatError, OSError) as exc:
+        except (LadderFormatError, StorageError) as exc:
             return str(exc)
         home = snapshot.homes.home(rung)
         if not isinstance(home, AblageHome):
@@ -273,6 +274,6 @@ class AssignAblageRungUseCase:
             return "Die Zeile hat keine Unterrichtsdatei, in die übernommen werden kann."
         try:
             old = self._source.read_unit(target.lesson_path)
-        except (OSError, RuntimeError, TypeError, ValueError) as exc:
+        except (StorageError, RuntimeError, TypeError, ValueError) as exc:
             return f"Die Einheit der Zeile ist nicht lesbar: {exc}"
         return _Prepared(snapshot, index, content, day, target.lesson_path, old)

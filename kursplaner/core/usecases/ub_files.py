@@ -20,6 +20,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     ub_observation_focus,
 )
 from kursplaner.core.ports.repositories import UbRepository
+from kursplaner.core.ports.storage_errors import StorageError
 
 
 def existing_ub_path(ub_repo: UbRepository, workspace_root: Path, lesson_data: Mapping[str, object]) -> Path | None:
@@ -59,7 +60,7 @@ def load_ub_grid_values(
     try:
         ub_yaml, _body = ub_repo.load_ub_markdown(path)
         steps, resources = ub_development_lists(ub_yaml, source_label=str(path))
-    except (OSError, RuntimeError, ValueError):
+    except (StorageError, RuntimeError, ValueError):
         return empty
     return {
         UB_STEPS_FIELD: steps,

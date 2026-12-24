@@ -4,6 +4,9 @@ import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from kursplaner.core.ports.storage_errors import StorageMissingError
+from kursplaner.infrastructure.storage import read_text
+
 
 def _classify_calendar_file(path: Path) -> tuple[str | None, int | None]:
     """Klassifiziert einen ICS-Dateinamen in Typ (Ferien/Feiertag) und Jahr."""
@@ -23,7 +26,7 @@ def _classify_calendar_file(path: Path) -> tuple[str | None, int | None]:
 def find_ics_files_for_years(calendar_dir: Path, years: set[int]) -> tuple[list[Path], list[str]]:
     """Lädt passende ICS-Dateien für gegebene Jahre und liefert Coverage-Warnungen."""
     if not calendar_dir.exists() or not calendar_dir.is_dir():
-        raise FileNotFoundError(f"Kalenderordner fehlt oder ist ungültig: {calendar_dir}")
+        raise StorageMissingError(f"Kalenderordner fehlt oder ist ungültig: {calendar_dir}")
 
     files: list[Path] = []
     coverage = {(kind, year): False for kind in ("ferien", "feiertag") for year in years}
@@ -41,7 +44,7 @@ def find_ics_files_for_years(calendar_dir: Path, years: set[int]) -> tuple[list[
             coverage[(kind, year)] = True
 
     if not files:
-        raise FileNotFoundError(f"Keine passenden ICS-Dateien in {calendar_dir} für Jahre {sorted(years)} gefunden.")
+        raise StorageMissingError(f"Keine passenden ICS-Dateien in {calendar_dir} für Jahre {sorted(years)} gefunden.")
 
     warnings: list[str] = []
     now_year = date.today().year
@@ -65,28 +68,27 @@ def load_events_from_ics_files(paths: list[Path]) -> tuple[dict[date, str], list
     blocks: list[tuple[str, date, date]] = []
 
     for path in paths:
-        with open(path, encoding="utf-8") as file:
-            start = end = name = None
+        start = end = name = None
 
-            for line in file:
-                line = line.strip()
+        for line in read_text(path).splitlines():
+            line = line.strip()
 
-                if line.startswith("SUMMARY"):
-                    name = line.split(":", 1)[1]
+            if line.startswith("SUMMARY"):
+                name = line.split(":", 1)[1]
 
-                elif line.startswith("DTSTART"):
-                    start = datetime.strptime(line.split(":")[1][:8], "%Y%m%d").date()
+            elif line.startswith("DTSTART"):
+                start = datetime.strptime(line.split(":")[1][:8], "%Y%m%d").date()
 
-                elif line.startswith("DTEND"):
-                    end = datetime.strptime(line.split(":")[1][:8], "%Y%m%d").date()
+            elif line.startswith("DTEND"):
+                end = datetime.strptime(line.split(":")[1][:8], "%Y%m%d").date()
 
-                elif line == "END:VEVENT" and start and end and name:
-                    blocks.append((name, start, end))
-                    current = start
-                    while current < end:
-                        if current not in events:
-                            events[current] = name
-                        current += timedelta(days=1)
-                    start = end = name = None
+            elif line == "END:VEVENT" and start and end and name:
+                blocks.append((name, start, end))
+                current = start
+                while current < end:
+                    if current not in events:
+                        events[current] = name
+                    current += timedelta(days=1)
+                start = end = name = None
 
     return events, blocks

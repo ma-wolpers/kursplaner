@@ -8,6 +8,7 @@ from kursplaner.core.domain.validators import (
     normalize_day_rhythm,
     parse_period_input,
 )
+from kursplaner.core.ports.storage_errors import StorageError
 
 
 def _ask(prompt: str) -> str:
@@ -99,7 +100,7 @@ def main():
             confirm_change=_confirm_fs_change,
         )
 
-    except (ValidationError, FileNotFoundError, RuntimeError) as exc:
+    except (ValidationError, StorageError, RuntimeError) as exc:
         raise SystemExit(f"Fehler: {exc}")
 
     print("Terminplan wurde angehängt.")

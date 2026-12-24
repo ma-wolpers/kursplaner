@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_text
 from kursplaner.core.domain.lesson_files import DEFAULT_LESSON_SUFFIX, is_lesson_file
+from kursplaner.core.ports.storage_errors import StorageExistsError
+from kursplaner.infrastructure.storage import atomic_write_text, delete_file, ensure_dir, move, read_text
 
 
 class FileSystemLessonFileRepository:
@@ -16,13 +16,24 @@ class FileSystemLessonFileRepository:
 
     def ensure_directory(self, path: Path) -> None:
         """Stellt sicher, dass ein Verzeichnis rekursiv existiert."""
-        path.mkdir(parents=True, exist_ok=True)
+        ensure_dir(path)
 
     def move_file(self, source: Path, target: Path) -> Path:
-        """Verschiebt eine Datei und legt Zielordner bei Bedarf an."""
+        """Verschiebt eine Datei und legt Zielordner bei Bedarf an.
+
+        Ein belegtes Ziel wird nie überschrieben (früher ersetzte ``shutil.move`` es unter
+        Windows still).
+
+        GRENZE: nur innerhalb eines Laufwerks (``move``); alle Kurs-, Einheiten- und
+        Archivordner liegen unter dem einen Unterrichtsordner.
+
+        Raises:
+            StorageExistsError: Am Ziel liegt schon eine Datei.
+            StorageError: Verschieben ist gescheitert.
+        """
         self.ensure_directory(target.parent)
         if source.resolve() != target.resolve():
-            shutil.move(str(source), str(target))
+            move(source, target)
         return target
 
     def move_directory(self, source: Path, target: Path) -> Path:
@@ -30,14 +41,14 @@ class FileSystemLessonFileRepository:
         if source.resolve() == target.resolve():
             return target
         if target.exists():
-            raise FileExistsError(f"Zielordner existiert bereits: {target}")
+            raise StorageExistsError(f"Zielordner existiert bereits: {target}")
         self.ensure_directory(target.parent)
-        shutil.move(str(source), str(target))
+        move(source, target)
         return target
 
     def read_file_content(self, path: Path) -> str:
         """Liest den UTF-8-Inhalt einer Datei."""
-        return path.read_text(encoding="utf-8")
+        return read_text(path)
 
     def write_file_content(self, path: Path, content: str) -> None:
         """Schreibt UTF-8-Inhalt in eine Datei und erstellt den Zielordner."""
@@ -45,14 +56,18 @@ class FileSystemLessonFileRepository:
         atomic_write_text(path, content, encoding="utf-8")
 
     def rename_file(self, source: Path, target: Path) -> Path:
-        """Benennt eine Datei um, sofern Quelle und Ziel nicht identisch sind."""
+        """Benennt eine Datei um, sofern Quelle und Ziel nicht identisch sind.
+
+        Raises:
+            StorageExistsError: Am Ziel liegt schon eine Datei (wie ``Path.rename`` unter Windows).
+        """
         if source.resolve() != target.resolve():
-            source.rename(target)
+            move(source, target)
         return target
 
     def delete_file(self, path: Path) -> None:
         """Löscht eine Datei tolerant, falls sie nicht existiert."""
-        path.unlink(missing_ok=True)
+        delete_file(path, missing_ok=True)
 
     def unique_markdown_path(
         self,

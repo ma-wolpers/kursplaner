@@ -8,25 +8,13 @@ Speicherort bewusst außerhalb des Projekt-Repos (Standard ``~/.kursplaner``) un
 :meth:`FileSchoolWideCancellationsStore.change_location` frei wählbar; der gewählte Ort
 steht in den UI-Einstellungen. Pfadauflösung und Migration leben vollständig hier;
 Konsumenten kennen nur den Port ``SchoolWideCancellationsStore``. Dateizugriffe laufen
-über ``bw_gui.files`` (Prinzip F).
+über ``infrastructure/storage`` (``bw_gui.files``, Prinzip F).
 """
 
 from __future__ import annotations
 
 from datetime import date
 from pathlib import Path
-
-from bw_gui.files import (
-    FileServiceError,
-    OnExisting,
-    atomic_write_bytes,
-    atomic_write_json,
-    copy_file,
-    delete_file,
-    ensure_dir,
-    file_entry,
-    read_bytes,
-)
 
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.domain.school_wide_cancellation import (
@@ -36,7 +24,18 @@ from kursplaner.core.domain.school_wide_cancellation import (
     UnitMove,
     UnitReference,
 )
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument
+from kursplaner.infrastructure.storage import (
+    OnExisting,
+    atomic_write_bytes,
+    atomic_write_json,
+    copy_file,
+    delete_file,
+    ensure_dir,
+    file_entry,
+    read_bytes,
+)
 
 STORE_FILE = "schulweite_ausfaelle.json"
 
@@ -136,7 +135,7 @@ class FileSchoolWideCancellationsStore:
                 migrated = True
             else:
                 _probe_writable(new_path)
-        except FileServiceError as exc:
+        except StorageError as exc:
             raise RuntimeError(f"Neuer Speicherort ist nicht nutzbar: {exc}") from exc
 
         if migrated:
@@ -164,7 +163,7 @@ class FileSchoolWideCancellationsStore:
         """Persistiert die vollständige Liste schulweiter Ausfall-Einträge.
 
         Raises:
-            bw_gui.files.FileServiceError: Die Datei konnte nicht geschrieben werden.
+            StorageError: Die Datei konnte nicht geschrieben werden.
         """
         payload: dict[str, object] = {"entries": [_serialize_entry(entry) for entry in entries]}
         atomic_write_json(self._store_path(), payload)

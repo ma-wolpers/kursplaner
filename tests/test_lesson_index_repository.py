@@ -237,3 +237,30 @@ def test_index_snapshot_serializes_paths_workspace_relative(tmp_path):
             assert path_text
             assert ":\\" not in path_text
             assert not path_text.startswith("\\")
+
+
+def test_unreadable_or_broken_lessons_get_empty_metadata_without_crash(tmp_path):
+    """Kaputter Kopf, kein UTF-8: der Index bleibt nutzbar, nur diese Einträge sind leer (Teil 1b)."""
+    root = tmp_path / "Unterricht"
+    stunden = root / "FachA" / "Einheiten"
+    stunden.mkdir(parents=True)
+    create_dummy_lesson(stunden / "gut.md", "Thema Gut")
+    (stunden / "offen.md").write_text("---\nStundenthema: X\n\n# kein Ende\n", encoding="utf-8")
+    (stunden / "binaer.md").write_bytes(b"---\n\xff\xfe\n---\n")
+
+    repo = FileSystemLessonIndexRepository()
+    repo.rebuild_index(root)
+    table = PlanTableData(
+        markdown_path=root / "FachA" / "plan.md",
+        headers=["datum", "inhalt"],
+        rows=[["2026-03-01", "[[gut]]"], ["2026-03-02", "[[offen]]"], ["2026-03-03", "[[binaer]]"]],
+        start_line=0,
+        end_line=0,
+        source_lines=[],
+        had_trailing_newline=False,
+        metadata={},
+    )
+
+    themes = {v.get("Stundenthema", "") for v in repo.load_lessons_metadata_for_all_rows(table).values()}
+    assert "Thema Gut" in themes
+    assert "X" not in themes

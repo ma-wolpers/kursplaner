@@ -9,6 +9,7 @@ from kursplaner.adapters.gui.popup_window import ScrollablePopupWindow
 from kursplaner.adapters.gui.weekday_rhythm_picker import WeekdayRhythmPicker
 from kursplaner.core.config.path_store import CALENDAR_DIR_KEY, UNTERRICHT_DIR_KEY
 from kursplaner.core.domain.course_kc_context import CourseKcContext
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.new_lesson_form_usecase import NewLessonFormData, NewLessonFormUseCase
 from kursplaner.core.usecases.new_lesson_usecase import NewLessonUseCase
 from kursplaner.core.usecases.path_settings_usecase import PathSettingsUseCase
@@ -277,7 +278,7 @@ class NewCourseWindow(ScrollablePopupWindow):
             else:
                 result = self.create_lesson_action(request, self._confirm_fs_change)
 
-        except (ValueError, FileNotFoundError, FileExistsError, RuntimeError) as exc:
+        except (ValueError, StorageError, RuntimeError) as exc:
             messagebox.showerror("Neuer Kurs", str(exc), parent=self)
             return
         except Exception as exc:

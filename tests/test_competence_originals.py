@@ -11,6 +11,7 @@ from kursplaner.core.domain.competence_wording import CompetenceWording
 from kursplaner.core.domain.kompetenzgraph_snapshot_builder import build_kompetenz_graph_snapshot
 from kursplaner.core.domain.sequence_ladder import LadderSide
 from kursplaner.core.domain.sequence_ladder_entries import network_block_text
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.competence_originals import CompetenceOriginalsBuffer
 from kursplaner.core.usecases.kompetenzgraph_load_usecase import LoadKompetenzGraphUseCase
 
@@ -30,7 +31,7 @@ class _CountingRepo:
     def load_snapshot(self, unterricht_dir, subject_folders=None):
         self.calls += 1
         if self.fail:
-            raise OSError("Netzlaufwerk weg")
+            raise StorageError("Netzlaufwerk weg")
         node = make_node("K-31", title=self.title, title_infinitive=self.infinitive)
         return build_kompetenz_graph_snapshot([node], []), (), ("Mathematik",)
 

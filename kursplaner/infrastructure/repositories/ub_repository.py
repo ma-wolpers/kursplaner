@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_text
 from kursplaner.core.domain.unterrichtsbesuch_policy import (
     UB_DEVELOPMENT_FIELDS,
     UB_OVERVIEW_FILE_NAME,
@@ -18,6 +17,7 @@ from kursplaner.core.domain.yaml_registry import (
     parse_yaml_frontmatter,
     render_yaml_frontmatter,
 )
+from kursplaner.infrastructure.storage import atomic_write_text, delete_file, ensure_dir, move, read_text
 
 _UB_SCHEMA = YamlSchema(
     label="UB-Datei",
@@ -49,7 +49,7 @@ class FileSystemUbRepository:
     def ensure_ub_root(self, workspace_root: Path) -> Path:
         """Stellt den zentralen UB-Ordner sicher und liefert ihn zurueck."""
         root = self._ub_root(workspace_root)
-        root.mkdir(parents=True, exist_ok=True)
+        ensure_dir(root)
         return root
 
     def ub_overview_path(self, workspace_root: Path) -> Path:
@@ -93,7 +93,7 @@ class FileSystemUbRepository:
         bestehenden Body durch und ändern nur die Abschnitte, die sie betreffen,
         damit zusätzlicher Text der Nutzerin nie verloren geht.
         """
-        ub_path.parent.mkdir(parents=True, exist_ok=True)
+        ensure_dir(ub_path.parent)
         text = str(body or "").lstrip("\n")
         if text and not text.endswith("\n"):
             text += "\n"
@@ -101,7 +101,7 @@ class FileSystemUbRepository:
 
     def load_ub_markdown(self, ub_path: Path) -> tuple[dict[str, object], str]:
         """Liest UB-Frontmatter plus restlichen Markdown-Body."""
-        text = ub_path.read_text(encoding="utf-8")
+        text = read_text(ub_path)
         yaml_data, raw_text = parse_yaml_frontmatter(text, _UB_SCHEMA, source_label=str(ub_path))
         return yaml_data, body_after_frontmatter(raw_text)
 
@@ -127,19 +127,20 @@ class FileSystemUbRepository:
         path = self.ub_overview_path(workspace_root)
         if not path.exists() or not path.is_file():
             return ""
-        return path.read_text(encoding="utf-8")
+        return read_text(path)
 
     def rename_ub_markdown(self, source: Path, target: Path) -> Path:
         """Benennt eine UB-Datei um und gibt den Zielpfad zurück."""
         source_resolved = source.expanduser().resolve()
         target_resolved = target.expanduser().resolve()
-        target_resolved.parent.mkdir(parents=True, exist_ok=True)
+        ensure_dir(target_resolved.parent)
         if source_resolved == target_resolved:
             return target_resolved
-        return source_resolved.rename(target_resolved)
+        move(source_resolved, target_resolved)
+        return target_resolved
 
     def delete_ub_markdown(self, path: Path) -> None:
         """Löscht eine UB-Datei, falls sie vorhanden ist."""
         target = path.expanduser().resolve()
         if target.exists() and target.is_file():
-            target.unlink()
+            delete_file(target)

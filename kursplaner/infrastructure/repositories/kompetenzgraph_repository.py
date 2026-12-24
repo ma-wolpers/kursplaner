@@ -13,11 +13,13 @@ from kursplaner.core.domain.kompetenzgraph_snapshot import KompetenzGraphSnapsho
 from kursplaner.core.domain.kompetenzgraph_snapshot_builder import build_kompetenz_graph_snapshot
 from kursplaner.core.domain.kompetenzgraph_types import SourceRef
 from kursplaner.core.domain.yaml_registry import body_after_frontmatter, frontmatter_text
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.infrastructure.repositories.kompetenzgraph_repository_cache import (
     CachedFileEntry,
     load_cache_from_disk,
     save_cache_to_disk,
 )
+from kursplaner.infrastructure.storage import read_text
 
 try:
     import yaml  # type: ignore[import-untyped]
@@ -155,8 +157,8 @@ class FileSystemKompetenzGraphRepository:
             return node, (KompetenzFileDiagnostic(path, node_id, issues) if issues else None)
 
         try:
-            raw_text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as error:
+            raw_text = read_text(path)
+        except StorageError as error:  # fehlt, gesperrt oder kein UTF-8
             cache.pop(key, None)
             return None, _unreadable_diagnostic(path, node_id, error)
 
@@ -216,8 +218,8 @@ class FileSystemKompetenzGraphRepository:
             return node, (KompetenzFileDiagnostic(path, node_id, issues) if issues else None)
 
         try:
-            raw_text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError) as error:
+            raw_text = read_text(path)
+        except StorageError as error:  # fehlt, gesperrt oder kein UTF-8
             cache.pop(key, None)
             return None, _unreadable_diagnostic(path, node_id, error)
 
@@ -273,7 +275,7 @@ class FileSystemKompetenzGraphRepository:
 
     def read_body(self, source_path: Path) -> str:
         """Siehe `KompetenzGraphRepository.read_body`."""
-        raw_text = source_path.read_text(encoding="utf-8")
+        raw_text = read_text(source_path)
         return body_after_frontmatter(raw_text)
 
     def invalidate_cache(self, unterricht_dir: Path | None = None, subject_folder: str | None = None) -> None:

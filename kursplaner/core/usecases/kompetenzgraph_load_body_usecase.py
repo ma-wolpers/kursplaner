@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from kursplaner.core.ports.repositories import KompetenzGraphRepository
+from kursplaner.core.ports.storage_errors import StorageError
 
 _UNREADABLE_BODY_PLACEHOLDER = "(Inhalt konnte nicht geladen werden -- Datei nicht lesbar oder verschoben.)"
 
@@ -28,5 +29,5 @@ class LoadKompetenzNodeBodyUseCase:
         """
         try:
             return self.kompetenzgraph_repo.read_body(source_path)
-        except OSError:
+        except StorageError:
             return _UNREADABLE_BODY_PLACEHOLDER

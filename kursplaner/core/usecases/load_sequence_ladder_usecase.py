@@ -28,6 +28,7 @@ from kursplaner.core.domain.sequence_ladder import BlockRef, LadderSide, Sequenc
 from kursplaner.core.domain.sequence_ladder_codec import LadderFormatError
 from kursplaner.core.domain.sequence_ladder_homes import RungKind, rung_kind
 from kursplaner.core.domain.topic_sequence_runs import TopicSequence
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.day_label_format import short_day_label
 from kursplaner.core.usecases.sequence_ladder_source import SequenceLadderSource
 
@@ -189,7 +190,7 @@ class LoadSequenceLadderUseCase:
         except LadderFormatError as exc:
             error = f"{exc} – die Leiter ist schreibgeschützt, bis die Datei korrigiert ist."
             return SequenceLadderView(sequence_path, oberthema, None, rung_infos(days, len(days) + 1), error)
-        except OSError as exc:
+        except StorageError as exc:
             error = f"Sequenzdatei nicht lesbar: {exc}"
             return SequenceLadderView(sequence_path, oberthema, None, rung_infos(days, len(days) + 1), error)
         ladder = snapshot.ladder

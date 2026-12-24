@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_text
 from kursplaner.core.domain.course_subject import normalize_course_subject
 from kursplaner.core.domain.markdown_tables import (
     escape_table_cell,
@@ -23,6 +22,7 @@ from kursplaner.core.domain.markdown_tables import (
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, COLUMN_INHALT, COLUMN_THEMA_AUSFALL, PlanTableData
 from kursplaner.core.domain.yaml_registry import PLAN_METADATA_SCHEMA, parse_yaml_frontmatter
 from kursplaner.infrastructure.repositories.file_signature import file_signature as _file_signature
+from kursplaner.infrastructure.storage import atomic_write_text, read_text
 
 PLAN_DATE_RE = re.compile(r"\d{2}-\d{2}-\d{2}")
 _EXPECTED_HEADERS = [COLUMN_DATUM.lower(), COLUMN_INHALT.lower(), COLUMN_THEMA_AUSFALL.lower()]
@@ -43,7 +43,7 @@ def _validate_plan_rows(rows: list[list[str]], source_label: str) -> None:
 
 
 def _parse_plan_metadata(path: Path) -> dict[str, object]:
-    text = path.read_text(encoding="utf-8")
+    text = read_text(path)
     metadata, _ = parse_yaml_frontmatter(text, PLAN_METADATA_SCHEMA, source_label=str(path))
     normalized: dict[str, object] = {
         key: (value if isinstance(value, list) else str(value)) for key, value in metadata.items()
@@ -97,7 +97,7 @@ def _locate_plan_table_block(lines: list[str], markdown_path: Path) -> tuple[int
 
 
 def load_last_plan_table(markdown_path: Path) -> PlanTableData:
-    text = markdown_path.read_text(encoding="utf-8")
+    text = read_text(markdown_path)
     had_trailing_newline = text.endswith("\n")
     lines = text.splitlines()
 
@@ -168,7 +168,7 @@ def save_plan_table(table: PlanTableData):
     if table.markdown_path.exists():
         current_mtime_ns, current_size = _file_signature(table.markdown_path)
         if (current_mtime_ns, current_size) != (table.source_mtime_ns, table.source_size):
-            fresh_text = table.markdown_path.read_text(encoding="utf-8")
+            fresh_text = read_text(table.markdown_path)
             fresh_lines = fresh_text.splitlines()
             start, end, _headers = _locate_plan_table_block(fresh_lines, table.markdown_path)
             table.source_lines = fresh_lines

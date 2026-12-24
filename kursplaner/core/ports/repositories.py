@@ -602,7 +602,7 @@ class LessonFileRepository(Protocol):
             Tatsächlicher Zielpfad nach der Verschiebung.
 
         Raises:
-            FileExistsError: Wenn am Zielpfad bereits ein Ordner existiert
+            StorageExistsError: Wenn am Zielpfad bereits ein Ordner existiert
                 (Kursordner werden nie automatisch zusammengeführt).
         """
         ...

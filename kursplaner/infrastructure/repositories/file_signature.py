@@ -12,6 +12,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from kursplaner.core.ports.storage_errors import StorageMissingError
+from kursplaner.infrastructure.storage import file_entry
+
 
 def file_signature(path: Path) -> tuple[int, int]:
     """Liefert `(mtime_ns, size)` einer Datei als billig vergleichbare Änderungssignatur.
@@ -22,7 +25,7 @@ def file_signature(path: Path) -> tuple[int, int]:
     eine zusätzlich abweichende Dateigröße erkennt zumindest die häufigste
     Klasse solcher Änderungen (Inhalt kürzer/länger) auch dann, wenn `mtime`
     für sich allein trügt. Kein Ersatz für einen echten Hash — bewusst billig
-    gehalten (ein `Path.stat()`-Aufruf), da dies bei jedem potenziellen
+    gehalten (ein `stat`-Aufruf über `file_entry`), da dies bei jedem potenziellen
     Cache-Hit aufgerufen wird.
 
     Args:
@@ -32,9 +35,11 @@ def file_signature(path: Path) -> tuple[int, int]:
         Tupel aus `(mtime_ns, size)`.
 
     Raises:
-        OSError: Wenn die Datei nicht (mehr) existiert oder nicht lesbar ist
-            (z. B. `FileNotFoundError`) — Aufrufer müssen das als "kein
-            gültiger Cache-Zustand" behandeln, nicht als harten Fehler.
+        StorageMissingError: Die Datei existiert nicht (mehr).
+        StorageError: Die Datei ist nicht prüfbar. Aufrufer behandeln beides
+            als "kein gültiger Cache-Zustand", nicht als harten Fehler.
     """
-    stat = path.stat()
-    return getattr(stat, "st_mtime_ns", int(stat.st_mtime * 1_000_000_000)), stat.st_size
+    entry = file_entry(path)
+    if entry is None:
+        raise StorageMissingError(f"Datei fehlt: {path}")
+    return entry.mtime_ns, entry.size

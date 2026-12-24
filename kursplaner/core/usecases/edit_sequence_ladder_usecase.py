@@ -35,6 +35,7 @@ from kursplaner.core.domain.sequence_ladder_ops import (
 )
 from kursplaner.core.domain.topic_sequence_runs import TopicSequence
 from kursplaner.core.ports.repositories import LessonRepository, SequencePlanRepository
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.load_sequence_ladder_usecase import sequence_term_days
 from kursplaner.core.usecases.sequence_ladder_source import LadderSnapshot, SequenceLadderSource
@@ -100,7 +101,7 @@ class EditSequenceLadderUseCase:
         """
         try:
             snapshot = self._source.read(sequence_path, sequence_term_days(day_columns, sequence))
-        except (LadderFormatError, OSError) as exc:
+        except (LadderFormatError, StorageError) as exc:
             return EditSequenceLadderResult(False, None, str(exc), notes)
         try:
             result = apply_ladder_operation(snapshot.ladder, operation)
@@ -118,7 +119,7 @@ class EditSequenceLadderUseCase:
                 paths=paths,
                 action=lambda: [write.run() for write in writes],
             )
-        except (OSError, RuntimeError, ValueError) as exc:
+        except (StorageError, RuntimeError, ValueError) as exc:
             error = f"Nichts gespeichert – alle Dateien sind unverändert: {exc}"
             return EditSequenceLadderResult(False, snapshot.ladder, error, all_notes)
         return EditSequenceLadderResult(True, result.ladder, None, all_notes, result.focus, tuple(paths))

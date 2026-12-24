@@ -1354,3 +1354,20 @@ Der Parser ist strikt (`LadderFormatError` mit Zeilennummer); bei Fehlern öffne
 **GRENZE:** Plan-Fehler (Rhythmus, Tabelle) brechen weiterhin ab, weil es keine Einheit gibt, die sie tragen könnte. Exporte, Tageslog, LZK-Nummerierung und Sequenzleiter behandeln eine Fehler-Einheit wie eine Zeile ohne Einheit.
 
 **Verboten:** Schreiben im Ladepfad `LoadPlanDetailUseCase`; eigene Fehlerlisten neben `LOAD_ERRORS`; Erkennen von Fehlerarten am Meldungstext.
+
+## 43) Dateizugriff und Port-Fehler (verbindlich)
+
+**Kontext (bw-gui-Plan 4.2, 2026-12-24):** Prinzip F: Kein App-Code greift selbst auf das Dateisystem zu, alles läuft über `bw_gui.files`. Der Kern darf `bw_gui` nie importieren. Fing er weiter `OSError`, würde er sich auf eine technische Ausnahme verlassen, die keine Port-Implementierung mehr wirft, und die Handler wären still tot.
+
+**Entscheidung (Nutzerentscheidung „eigener Port-Fehler“):**
+
+- **Fehlervertrag der Ports:** `core/ports/storage_errors.py`: `StorageError`, `StorageMissingError` (fehlt), `StorageExistsError` (Ziel belegt). Sie erben nicht von `OSError`; die Ursache steht in `__cause__`. Use-Cases, CLI und GUI fangen nur diese Klassen, nie `OSError`/`UnicodeDecodeError`/`FileNotFoundError`/`FileExistsError`.
+- **Eine Übersetzung:** `kursplaner/infrastructure/storage.py` ist die einzige Stelle, die `bw_gui.files` an die Infrastruktur weiterreicht. Jede Funktion übersetzt `FileServiceError` per `port_errors()` (`FileMissingError` → `StorageMissingError`, `FileAlreadyExistsError` → `StorageExistsError`, Rest → `StorageError`). Programmierfehler (`TypeError` usw.) laufen unübersetzt durch. Infrastruktur-Module importieren `bw_gui.files` nie direkt.
+- **Text ohne UTF-8** meldet die Fassade als `StorageError` (aus `FileParseError`), nicht als `ValueError`.
+- **Verschieben/Umbenennen** (`FileSystemLessonFileRepository`) überschreibt nie ein belegtes Ziel (`move` mit `REFUSE`), sondern wirft `StorageExistsError`. Vorher ersetzte `shutil.move` es unter Windows still. Selbst erzeugte Belegt- oder Fehlt-Fälle (`lesson_setup_repository`, `move_directory`, Kalender, Kompetenzkatalog) werfen ebenfalls die Port-Fehler.
+
+**GRENZE:** `move` arbeitet nur innerhalb eines Laufwerks; alle Kurs-, Einheiten- und Archivordner liegen unter dem einen Unterrichtsordner.
+
+**BAUSTELLE (Etappe B, Plan 4.3):** Abfragen (`stat`, `iterdir`, `glob`, `rglob`) laufen in Infrastruktur und Kern noch roh und können `OSError` werfen. `file_signature` geht schon über `file_entry`; die übrigen folgen über `files.query`. Die zwei Kern-Abfragen mit eigenem `except OSError` (`kompetenzgraph_text_search_usecase`, `stat` im Kompetenzgraph-Repository) gehören dazu. Ebenso offen (nächste Kursplaner-Teile): Exporte (`infrastructure/export/*`, `simple_pdf_writer`) über `atomic_output_path`/`ExportService`, gebündelte Dateien über `AssetRoot`, das Tageslog-Archiv (`daily_course_log_usecase`) hinter einem Port.
+
+**Verboten:** `except OSError` um Port-Aufrufe im Kern; `bw_gui.files` direkt in `infrastructure/`-Modulen außer `storage.py`; Rohzugriffe wie `Path.read_text`/`write_text`/`unlink`/`rename`/`open`/`shutil` in der Infrastruktur.

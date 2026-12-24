@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_text
-from bw_libs.safe_read import read_or_default
 from kursplaner.core.domain.lesson_directory import (
     managed_lesson_dir_names,
     resolve_lesson_dir,
@@ -43,6 +41,7 @@ from kursplaner.infrastructure.repositories.plan_table_markdown_io import (
     load_last_plan_table,
     save_plan_table,
 )
+from kursplaner.infrastructure.storage import atomic_write_text, read_text
 
 __all__ = [
     "PLAN_DATE_RE",
@@ -85,7 +84,7 @@ def _resolve_hours_link(plan_path: Path, content: str) -> Path | None:
 
 
 def _parse_yaml_frontmatter(path: Path) -> tuple[dict[str, object], str]:
-    text = path.read_text(encoding="utf-8")
+    text = read_text(path)
     return parse_yaml_frontmatter(text, LESSON_SCHEMA, source_label=str(path))
 
 
@@ -186,7 +185,7 @@ def load_partial_lesson_frontmatter(path: Path) -> dict[str, object]:
     Returns:
         Das rohe Dict; ``{}`` ohne YAML-Kopf oder bei nicht geschlossenem Kopf.
     """
-    text = path.read_text(encoding="utf-8")
+    text = read_text(path)
     try:
         data, _ = parse_yaml_frontmatter(text, LESSON_PARTIAL_SCHEMA, source_label=str(path))
     except (FrontmatterMissingError, FrontmatterUnclosedError):
@@ -218,11 +217,12 @@ def save_linked_lesson_yaml(lesson: LessonYamlData, *, repair_oberthema: bool = 
     body = ""
     on_disk_data: dict[str, object] = {}
     if lesson.lesson_path.exists():
-        raw = lesson.lesson_path.read_text(encoding="utf-8")
+        raw = read_text(lesson.lesson_path)
         body = body_after_frontmatter(raw)
-        parsed = read_or_default(lambda: _parse_yaml_frontmatter(lesson.lesson_path), default=None)
-        if parsed is not None:
-            on_disk_data = parsed[0]
+        try:
+            on_disk_data, _ = parse_yaml_frontmatter(raw, LESSON_SCHEMA, source_label=str(lesson.lesson_path))
+        except RuntimeError:  # ungültiger Kopf: kein Plattenwert für Oberthema/Marker (BAUSTELLE: 39-Rest)
+            on_disk_data = {}
 
     normalized = canonicalize_lesson_yaml(lesson.data)
     ensure_oberthema_write_allowed(

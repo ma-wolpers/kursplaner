@@ -25,6 +25,7 @@ from kursplaner.core.domain.sequence_ladder_homes import (
     unit_content_from_yaml,
 )
 from kursplaner.core.ports.repositories import LessonRepository, SequencePlanRepository
+from kursplaner.core.ports.storage_errors import StorageError
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,7 @@ class SequenceLadderSource:
         """Leiter-relevanter Inhalt einer Einheit (Frontmatter und ``## Ideen``).
 
         Raises:
-            OSError, RuntimeError, TypeError, ValueError: Die Einheit ist nicht lesbar.
+            StorageError, RuntimeError, TypeError, ValueError: Die Einheit ist nicht lesbar.
         """
         data = self._lessons.load_lesson_yaml(lesson_path).data
         return unit_content_from_yaml(data, self._lessons.read_lesson_section(lesson_path, IDEEN_HEADING))
@@ -72,14 +73,14 @@ class SequenceLadderSource:
 
         Raises:
             LadderFormatError: Die Ablage der Sequenzdatei ist nicht im Format.
-            OSError: Die Sequenzdatei ist nicht lesbar.
+            StorageError: Die Sequenzdatei ist nicht lesbar.
         """
         homes = ladder_homes(term_days)
         units: dict[Path, UnitContent] = {}
         for path in homes.unit_paths:
             try:
                 units[path] = self.read_unit(path)
-            except (OSError, RuntimeError, TypeError, ValueError):
+            except (StorageError, RuntimeError, TypeError, ValueError):
                 continue
         ablage = self._sequences.read_ladder_ablage(sequence_path)
         head = self.read_head(sequence_path)
@@ -95,6 +96,6 @@ class SequenceLadderSource:
         """
         try:
             sequenzziel, leitkompetenzen = self._sequences.read_goal_and_focus_competencies(sequence_path)
-        except (OSError, RuntimeError, TypeError, ValueError):
+        except (StorageError, RuntimeError, TypeError, ValueError):
             return None
         return SequenceHeadContent(sequenzziel, tuple(leitkompetenzen))

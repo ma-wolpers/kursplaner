@@ -3,9 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_json
-from bw_libs.safe_read import read_json_or_default
 from kursplaner.core.config.settings import SCRIPT_DIR
+from kursplaner.core.ports.storage_errors import StorageError
+from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
 
 CACHE_FORMAT_VERSION = 1
 """Wird bei jeder Struktur-Änderung des Cache-Eintragsformats hochgezählt.
@@ -84,7 +84,7 @@ def load_cache_from_disk() -> dict[str, CachedFileEntry]:
     keinen Fehler aus -- er führt lediglich dazu, dass jede Datei beim
     nächsten Scan als Cache-Miss behandelt (und danach neu gecacht) wird.
     """
-    payload = read_json_or_default(cache_file_path(), default=None)
+    payload = read_json_or_default(cache_file_path(), None, tolerate=("missing", "unreadable", "invalid"))
     if not isinstance(payload, dict) or payload.get("cache_version") != CACHE_FORMAT_VERSION:
         return {}
 
@@ -123,5 +123,5 @@ def save_cache_to_disk(cache: dict[str, CachedFileEntry]) -> None:
     }
     try:
         atomic_write_json(cache_file_path(), payload)
-    except OSError:
+    except StorageError:  # Cache ist nur Beschleunigung, nie Quelle der Wahrheit
         pass

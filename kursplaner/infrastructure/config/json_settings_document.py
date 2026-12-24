@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_gui.files import atomic_write_json, read_json_or_default
+from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
 
 # Eine Einstellungsdatei, die fehlt, sich nicht lesen lässt oder kaputt ist, ergibt die
 # Defaults (bisheriges Verhalten von ``bw_libs.safe_read``); Programmierfehler laufen durch.
@@ -31,6 +31,6 @@ class JsonSettingsDocument:
         """Ersetzt die Datei atomar.
 
         Raises:
-            bw_gui.files.FileServiceError: Die Datei konnte nicht geschrieben werden.
+            StorageError: Die Datei konnte nicht geschrieben werden.
         """
         atomic_write_json(self.path, payload)

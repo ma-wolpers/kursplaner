@@ -16,6 +16,7 @@ from kursplaner.core.domain.wiki_links import unwrap_wiki_links
 from kursplaner.core.domain.yaml_registry import RawYamlBlock, body_after_frontmatter
 from kursplaner.core.ports.markdown_html import MarkdownHtmlRendererPort
 from kursplaner.core.ports.repositories import LessonFileRepository, LessonRepository
+from kursplaner.core.ports.storage_errors import StorageError
 
 UNREADABLE_UNIT_MESSAGE = "Einheitsdokument konnte nicht gelesen werden (Datei fehlt, verschoben oder gesperrt)."
 
@@ -78,7 +79,7 @@ class LoadUnitPreviewUseCase:
         """
         try:
             raw_text = self.lesson_file_repo.read_file_content(path)
-        except (OSError, UnicodeDecodeError):
+        except StorageError:  # fehlt, gesperrt oder nicht als UTF-8 lesbar
             return UnitPreview(title=path.stem, error=UNREADABLE_UNIT_MESSAGE)
         body_text = unwrap_wiki_links(body_after_frontmatter(raw_text)).strip()
         return UnitPreview(
@@ -96,7 +97,7 @@ class LoadUnitPreviewUseCase:
         """
         try:
             raw = self.lesson_repo.load_raw_lesson_frontmatter(path)
-        except (OSError, RuntimeError, UnicodeDecodeError):
+        except (StorageError, RuntimeError):
             return ()
         fields = ((str(key), _display_values(value)) for key, value in raw.items())
         return tuple((key, values) for key, values in fields if values)

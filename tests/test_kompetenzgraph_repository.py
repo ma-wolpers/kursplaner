@@ -1,5 +1,6 @@
 import pytest
 
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.infrastructure.repositories import kompetenzgraph_repository as module
 from kursplaner.infrastructure.repositories import kompetenzgraph_repository_cache as cache_module
 from kursplaner.infrastructure.repositories.kompetenzgraph_repository import FileSystemKompetenzGraphRepository
@@ -133,21 +134,21 @@ def test_unreadable_file_yields_diagnostic_without_crashing(tmp_path, monkeypatc
     node_path = fachinhalte_root / "Mathematik" / "Mat-AB-1.md"
     repo = _repo_with_fachinhalte_root(monkeypatch, fachinhalte_root)
 
-    original_read_text = module.Path.read_text
+    original_read_text = module.read_text
 
-    def _raise_for_target(self, *args, **kwargs):
-        if self == node_path:
-            raise OSError("simulierter gleichzeitiger Schreibzugriff")
-        return original_read_text(self, *args, **kwargs)
+    def _raise_for_target(path, *args, **kwargs):
+        if path == node_path:
+            raise StorageError("simulierter gleichzeitiger Schreibzugriff")
+        return original_read_text(path, *args, **kwargs)
 
-    monkeypatch.setattr(module.Path, "read_text", _raise_for_target)
+    monkeypatch.setattr(module, "read_text", _raise_for_target)
 
     snapshot, diagnostics, _loaded_subjects = repo.load_snapshot(tmp_path / "Unterricht")
 
     assert "Mat-AB-1" not in snapshot.nodes
     assert any(diag.node_id == "Mat-AB-1" for diag in diagnostics)
 
-    monkeypatch.setattr(module.Path, "read_text", original_read_text)
+    monkeypatch.setattr(module, "read_text", original_read_text)
     snapshot_retry, diagnostics_retry, _loaded_subjects = repo.load_snapshot(tmp_path / "Unterricht")
 
     assert "Mat-AB-1" in snapshot_retry.nodes

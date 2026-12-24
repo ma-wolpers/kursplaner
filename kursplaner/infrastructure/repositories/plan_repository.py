@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from bw_libs.app_paths import atomic_write_text
 from kursplaner.core.domain.course_kc_context import CourseKcContext, kc_context_fields
 from kursplaner.core.domain.course_lifecycle import course_archive_root
 from kursplaner.core.domain.course_rhythm import WeekdayRhythm, format_rhythm
@@ -18,6 +17,7 @@ from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     save_plan_table,
     sync_thema_ausfall_to_plan_row,
 )
+from kursplaner.infrastructure.storage import atomic_write_text, read_text
 
 
 @dataclass(frozen=True)
@@ -171,7 +171,7 @@ class FileSystemPlanRepository:
 
     def load_plan_metadata(self, markdown_path: Path) -> dict[str, str]:
         """Extrahiert YAML-Frontmatter-Metadaten als String-Dictionary."""
-        text = markdown_path.read_text(encoding="utf-8")
+        text = read_text(markdown_path)
         metadata, _ = parse_yaml_frontmatter(text, PLAN_METADATA_SCHEMA, source_label=str(markdown_path))
         return {key: str(value) for key, value in metadata.items()}
 
@@ -217,7 +217,7 @@ class FileSystemPlanRepository:
         try:
             table = load_last_plan_table(markdown_path)
         except RuntimeError:
-            base_text = markdown_path.read_text(encoding="utf-8") if markdown_path.exists() else ""
+            base_text = read_text(markdown_path) if markdown_path.exists() else ""
             prefix = base_text
             if prefix and not prefix.endswith("\n"):
                 prefix += "\n"
@@ -261,7 +261,7 @@ class FileSystemPlanRepository:
         kc_context: CourseKcContext = CourseKcContext(),
     ) -> None:
         """Schreibt/ersetzt den YAML-Frontmatterblock für Plan-Metadaten."""
-        text = markdown_path.read_text(encoding="utf-8") if markdown_path.exists() else ""
+        text = read_text(markdown_path) if markdown_path.exists() else ""
         body = body_after_frontmatter(text)
 
         group_link = build_wiki_link(group_name)
@@ -308,7 +308,7 @@ class FileSystemPlanRepository:
             RuntimeError: Wenn die Datei kein ``Rhythmus``-Feld in der
                 Frontmatter enthaelt (unmigrierte Datei).
         """
-        text = markdown_path.read_text(encoding="utf-8")
+        text = read_text(markdown_path)
         lines = text.splitlines()
         if not lines or lines[0].strip() != "---":
             raise RuntimeError(f"Fehlendes YAML-Frontmatter in Plan-Datei: {markdown_path}")
@@ -358,7 +358,7 @@ class FileSystemPlanRepository:
         Raises:
             RuntimeError: Wenn die Datei kein YAML-Frontmatter hat.
         """
-        text = markdown_path.read_text(encoding="utf-8")
+        text = read_text(markdown_path)
         lines = text.splitlines()
         if not lines or lines[0].strip() != "---" or "---" not in (line.strip() for line in lines[1:]):
             raise RuntimeError(f"Fehlendes YAML-Frontmatter in Plan-Datei: {markdown_path}")

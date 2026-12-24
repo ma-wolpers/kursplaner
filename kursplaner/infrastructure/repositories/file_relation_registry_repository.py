@@ -2,14 +2,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_json
-from bw_libs.safe_read import read_json_or_default
 from kursplaner.core.config.settings import SCRIPT_DIR
 from kursplaner.core.domain.file_relation_registry import (
     CourseFileRelations,
     FileRelationRegistrySnapshot,
     empty_relation_registry,
 )
+from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
 
 
 class FileSystemFileRelationRegistryRepository:
@@ -28,7 +27,7 @@ class FileSystemFileRelationRegistryRepository:
         if not path.exists() or not path.is_file():
             return empty_relation_registry()
 
-        payload = read_json_or_default(path, default=None)
+        payload = read_json_or_default(path, None, tolerate=("missing", "unreadable", "invalid"))
         if not isinstance(payload, dict):
             return empty_relation_registry()
 

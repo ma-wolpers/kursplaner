@@ -3,8 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_json
-from bw_libs.safe_read import read_json_or_default
 from kursplaner.core.config.path_store import (
     BAUKASTEN_DIR_KEY,
     FACHDIDAKTIK_DIR_KEY,
@@ -13,6 +11,7 @@ from kursplaner.core.config.path_store import (
     resolve_fachinhalte_root,
     resolve_path_value,
 )
+from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
 
 
 @dataclass(frozen=True)
@@ -60,7 +59,7 @@ class FileSystemSubjectSourceRepository:
         if not manifest_path.exists() or not manifest_path.is_file():
             return None
 
-        raw = read_json_or_default(manifest_path, default=None)
+        raw = read_json_or_default(manifest_path, None, tolerate=("missing", "unreadable", "invalid"))
         if not isinstance(raw, dict):
             return None
         if raw.get("version") != 1:

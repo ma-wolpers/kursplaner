@@ -40,7 +40,7 @@ class KompetenzFileDiagnostic:
     falls zumindest die ID aus dem Dateinamen ableitbar war), als auch,
     wenn die Datei gar nicht erst gelesen werden konnte (z. B. durch
     gleichzeitigen externen Schreibzugriff eines Sync-Programms --
-    `OSError`/`UnicodeDecodeError`/`yaml.YAMLError`, siehe
+    `OSError` beim `stat`, `StorageError` beim Lesen, `yaml.YAMLError`, siehe
     `kompetenzgraph_repository.py`). In beiden Fällen gilt: die Datei wird
     übersprungen, kein Cache-Eintrag geschrieben (automatischer Retry beim
     nächsten Laden), und der restliche Snapshot wird trotzdem vollständig

@@ -3,10 +3,10 @@ from __future__ import annotations
 from datetime import date
 
 import pytest
-from bw_gui.files import FileAccessError
 
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.domain.school_wide_cancellation import SchoolWideCancellationEntry
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.infrastructure.config import school_wide_cancellations_store as module
 from kursplaner.infrastructure.config.school_wide_cancellations_store import FileSchoolWideCancellationsStore
 from tests.settings_test_support import MemorySettingsDocument
@@ -76,7 +76,7 @@ def test_change_location_keeps_old_path_when_copy_fails(setup, monkeypatch):
     old_default.write_text('{"entries": ["real-data"]}', encoding="utf-8")
 
     def _boom(*_args, **_kwargs):
-        raise FileAccessError("Zugriff verweigert")
+        raise StorageError("Zugriff verweigert")
 
     monkeypatch.setattr(module, "copy_file", _boom)
 

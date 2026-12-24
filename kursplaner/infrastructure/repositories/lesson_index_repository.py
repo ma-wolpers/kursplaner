@@ -7,13 +7,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
 
-from bw_libs.safe_read import read_or_default, read_text_or_default
 from kursplaner.core.config.path_store import serialize_workspace_relative_path
 from kursplaner.core.domain.lesson_directory import managed_lesson_dir_names
 from kursplaner.core.domain.lesson_files import is_lesson_suffix
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.yaml_registry import LESSON_SCHEMA, parse_yaml_frontmatter
 from kursplaner.infrastructure.repositories.plan_table_file_repository import get_row_link_path
+from kursplaner.infrastructure.storage import read_text_or_default
 
 
 @dataclass
@@ -65,14 +65,14 @@ class FileSystemLessonIndexRepository:
         Bei Lesefehlern oder ungültigem Frontmatter wird ein leeres Mapping
         zurückgegeben (best-effort Read-Pfad).
         """
-        text = read_text_or_default(path, default=None)
+        text = read_text_or_default(path, None, tolerate=("missing", "unreadable", "invalid"))
         if text is None:
             return {}
-
-        return read_or_default(
-            lambda: {k: v for k, v in parse_yaml_frontmatter(text, LESSON_SCHEMA, source_label=str(path))[0].items()},
-            default={},
-        )
+        try:
+            data, _ = parse_yaml_frontmatter(text, LESSON_SCHEMA, source_label=str(path))
+        except RuntimeError:  # alle Kopf-Fehler (fehlend, offen, Pflichtfelder, Werte)
+            return {}
+        return dict(data)
 
     def _ensure_index_for_path(self, lesson_path: Path) -> None:
         """Aktualisiert den Cache-Eintrag einer Datei bei fehlendem/veraltetem Zustand."""

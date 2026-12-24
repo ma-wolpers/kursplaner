@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from kursplaner.core.domain.kompetenzgraph_snapshot_builder import build_kompetenz_graph_snapshot
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.kompetenzgraph_load_body_usecase import LoadKompetenzNodeBodyUseCase
 from kursplaner.core.usecases.kompetenzgraph_load_usecase import LoadKompetenzGraphUseCase
 from kursplaner.core.usecases.kompetenzgraph_rebuild_usecase import RebuildKompetenzGraphUseCase
@@ -87,10 +88,10 @@ def test_load_body_usecase_delegates_to_repository():
     assert repo.read_body_calls == [Path("A.md")]
 
 
-def test_load_body_usecase_returns_placeholder_on_os_error():
+def test_load_body_usecase_returns_placeholder_on_storage_error():
     snapshot = build_kompetenz_graph_snapshot([make_node("A")], [])
     repo = _FakeKompetenzGraphRepo(snapshot)
-    repo.body_to_return = OSError("Datei verschoben")
+    repo.body_to_return = StorageError("Datei verschoben")
     usecase = LoadKompetenzNodeBodyUseCase(kompetenzgraph_repo=repo)
 
     body = usecase.execute(Path("A.md"))

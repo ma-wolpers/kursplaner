@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_text
 from kursplaner.core.domain.list_cell_text import raise_on_violation
 from kursplaner.core.domain.markdown_sections import find_heading_line_index
 from kursplaner.core.domain.markdown_tables import is_separator_row, table_blocks
@@ -24,6 +23,7 @@ from kursplaner.core.domain.yaml_scalars import yaml_double_quote
 from kursplaner.core.ports.sequence_export import ExportTableRow
 from kursplaner.infrastructure.export.markdown_text import markdown_table_lines
 from kursplaner.infrastructure.repositories.markdown_section_files import read_body_section, write_body_section
+from kursplaner.infrastructure.storage import atomic_write_text, delete_file, ensure_dir, read_text
 
 _GOAL_KEY = "Sequenzziel"
 _FOCUS_COMPETENCIES_KEY = SEQUENCE_YAML_FOCUS_COMPETENCIES_KEY
@@ -74,7 +74,7 @@ class FileSystemSequencePlanRepository:
     def ensure_sequence_document(self, *, table: PlanTableData, sequence_name: str) -> Path:
         """Create a sequence file if missing and return its path."""
         target_path = self.resolve_sequence_path(table=table, sequence_name=sequence_name).expanduser().resolve()
-        target_path.parent.mkdir(parents=True, exist_ok=True)
+        ensure_dir(target_path.parent)
         if target_path.exists() and target_path.is_file():
             return target_path
 
@@ -117,7 +117,7 @@ class FileSystemSequencePlanRepository:
         `ensure_sequence_document()` erzeugte, schema-konforme Dateien.
         """
         path = sequence_path.expanduser().resolve()
-        text = path.read_text(encoding="utf-8")
+        text = read_text(path)
         data, _ = parse_yaml_frontmatter(text, SEQUENCE_PLAN_SCHEMA, source_label=str(path))
         return self._coerce_frontmatter_text(data.get("Sequenzname", ""))
 
@@ -156,7 +156,7 @@ class FileSystemSequencePlanRepository:
             return
 
         path = sequence_path.expanduser().resolve()
-        original_text = path.read_text(encoding="utf-8")
+        original_text = read_text(path)
         lines = original_text.splitlines()
         blocks = self._table_blocks(lines)
 
@@ -230,7 +230,7 @@ class FileSystemSequencePlanRepository:
             ListFieldViolationError: Bei einem ungültigen ``Leitkompetenzen``-Wert.
         """
         path = sequence_path.expanduser().resolve()
-        text = path.read_text(encoding="utf-8")
+        text = read_text(path)
         data, _ = parse_yaml_frontmatter(text, SEQUENCE_PLAN_SCHEMA, source_label=str(path))
         sequenzziel = self._coerce_frontmatter_text(data.get(_GOAL_KEY, ""))
         leitkompetenzen = raise_on_violation(
@@ -287,7 +287,7 @@ class FileSystemSequencePlanRepository:
         """
         path = sequence_path.expanduser().resolve()
         entries = raise_on_violation(_FOCUS_COMPETENCIES_KEY, list(leitkompetenzen), source_label=str(path))
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = read_text(path).splitlines()
         if not lines or lines[0].strip() != "---":
             raise RuntimeError(f"Fehlendes YAML-Frontmatter in Sequenzdatei: {path}")
 
@@ -353,7 +353,7 @@ class FileSystemSequencePlanRepository:
         sequenzziel, leitkompetenzen = self.read_goal_and_focus_competencies(path)
         if sequenzziel.strip() or leitkompetenzen:
             return False
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = read_text(path).splitlines()
         blocks = self._table_blocks(lines)
         if blocks:
             start, end = blocks[-1]
@@ -372,5 +372,5 @@ class FileSystemSequencePlanRepository:
         """
         if not self.is_trivial(sequence_path):
             return False
-        sequence_path.expanduser().resolve().unlink(missing_ok=True)
+        delete_file(sequence_path.expanduser().resolve(), missing_ok=True)
         return True
