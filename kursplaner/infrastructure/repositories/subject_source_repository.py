@@ -9,7 +9,6 @@ from kursplaner.core.config.path_store import (
     PathValuesStore,
     _find_named_child,
     resolve_fachinhalte_root,
-    resolve_path_value,
 )
 from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
 
@@ -188,13 +187,14 @@ class FileSystemSubjectSourceRepository:
         statt die Auflösungslogik hier ein zweites Mal zu pflegen.
         """
         values = self._path_values.load_values()
-        baukasten_dir = resolve_path_value(values.get(BAUKASTEN_DIR_KEY, ""))
+        workspace = self._path_values.workspace
+        baukasten_dir = workspace.resolve(values.get(BAUKASTEN_DIR_KEY, ""))
         if not baukasten_dir.exists() or not baukasten_dir.is_dir():
             baukasten_dir = unterricht_dir.parent / "30 Baukasten"
 
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, values)
+        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, values, workspace)
 
-        fachdidaktik_candidate = resolve_path_value(values.get(FACHDIDAKTIK_DIR_KEY, ""))
+        fachdidaktik_candidate = workspace.resolve(values.get(FACHDIDAKTIK_DIR_KEY, ""))
         fachdidaktik_root: Path | None
         if fachdidaktik_candidate.exists() and fachdidaktik_candidate.is_dir():
             fachdidaktik_root = fachdidaktik_candidate

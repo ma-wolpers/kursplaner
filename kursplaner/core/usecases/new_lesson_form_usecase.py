@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable
 
+from kursplaner.core.config.workspace_paths import WorkspacePaths
 from kursplaner.core.domain.course_kc_context import BUNDESLAND_KEY, SCHULFORM_KEY, course_kc_context
 from kursplaner.core.domain.course_subject import normalize_course_subject
 from kursplaner.core.domain.kompetenzkatalog import KompetenzkatalogManifestEntry
@@ -63,10 +64,19 @@ class InformatikKompetenzOptionen:
 class NewLessonFormUseCase:
     """Validiert Formulardaten und baut StartRequest/Preview ohne GUI-Abhängigkeit."""
 
-    def __init__(self, calendar_repo: CalendarRepository, kompetenz_repo: KompetenzkatalogRepository):
-        """Bindet Kalender-Repository zur Halbjahresableitung aus Startdatum."""
+    def __init__(
+        self, calendar_repo: CalendarRepository, kompetenz_repo: KompetenzkatalogRepository, workspace: WorkspacePaths
+    ):
+        """Bindet Kalender-Repository zur Halbjahresableitung aus Startdatum.
+
+        Args:
+            calendar_repo: Ferien und Halbjahre aus den ICS-Dateien.
+            kompetenz_repo: Kompetenzkataloge und Manifest.
+            workspace: Bezug relativ eingegebener Ordner (``PathValuesStore.workspace``).
+        """
         self.calendar_repo = calendar_repo
         self.kompetenz_repo = kompetenz_repo
+        self._workspace = workspace
         self._catalog_path_overrides: dict[str, Path] = {}
         self._manifest_path_override: Path | None = None
 
@@ -106,7 +116,7 @@ class NewLessonFormUseCase:
         if not is_date_mode or start_date is None:
             return (1, 1)
 
-        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw)
+        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw, self._workspace)
         starts = self._ferien_starts(start_date, calendar_dir)
         if not starts:
             raise RuntimeError("Ab Startdatum wurden bis zur naechsten Halbjahresgrenze keine Ferienstarts gefunden.")
@@ -119,7 +129,7 @@ class NewLessonFormUseCase:
             return None
 
         horizon = self.parse_vacation_horizon(form.vacation_break_horizon_raw)
-        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw)
+        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw, self._workspace)
         starts = self._ferien_starts(start_date, calendar_dir)
         if horizon > len(starts):
             raise ValueError("Ferienhorizont liegt ausserhalb der naechsten Halbjahresgrenze.")
@@ -130,7 +140,7 @@ class NewLessonFormUseCase:
         course_subject = normalize_course_subject(form.subject_raw)
         subject_short = normalize_subject(course_subject)
         group_name = normalize_group(form.group_raw)
-        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw)
+        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw, self._workspace)
         term, start_date, is_date_mode = parse_period_input(form.period_raw)
 
         if is_date_mode and start_date is not None:
@@ -147,8 +157,8 @@ class NewLessonFormUseCase:
         group_name = normalize_group(form.group_raw)
         grade_level = normalize_grade_level(form.grade_raw)
         rhythm = normalize_day_rhythm(form.day_rhythm_raw)
-        base_dir = normalize_base_dir(form.base_dir_raw)
-        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw)
+        base_dir = normalize_base_dir(form.base_dir_raw, self._workspace)
+        calendar_dir = normalize_calendar_dir(form.calendar_dir_raw, self._workspace)
 
         term, start_date, is_date_mode = parse_period_input(form.period_raw)
 

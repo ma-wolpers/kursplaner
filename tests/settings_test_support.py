@@ -7,10 +7,16 @@ Einstellungsdateien unter ``config/``.
 from __future__ import annotations
 
 import copy
+import tempfile
+from pathlib import Path
 
 from kursplaner.core.config.app_state_store import AppStateStore
 from kursplaner.core.config.path_store import PathValuesStore
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
+from kursplaner.core.config.workspace_paths import WorkspacePaths
+
+TEST_WORKSPACE = WorkspacePaths(Path(tempfile.gettempdir()) / "kursplaner-test-arbeitsbereich")
+"""Synthetischer Arbeitsbereich für Pfad-Stores in Tests (wird nie angelegt)."""
 
 
 class MemorySettingsDocument:
@@ -35,9 +41,11 @@ def memory_preferences(payload: dict[str, object] | None = None) -> UiPreference
     return UiPreferencesStore(MemorySettingsDocument(payload))
 
 
-def memory_path_values(values: dict[str, str] | None = None) -> PathValuesStore:
+def memory_path_values(
+    values: dict[str, str] | None = None, workspace: WorkspacePaths = TEST_WORKSPACE
+) -> PathValuesStore:
     """Pfad-Store über einem Dokument im Speicher (``values`` wie in ``paths.json``)."""
-    return PathValuesStore(MemorySettingsDocument(dict(values or {})))
+    return PathValuesStore(MemorySettingsDocument(dict(values or {})), workspace)
 
 
 def memory_app_state(payload: dict[str, object] | None = None) -> AppStateStore:

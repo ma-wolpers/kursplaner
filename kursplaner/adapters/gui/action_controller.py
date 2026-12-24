@@ -62,7 +62,6 @@ from kursplaner.adapters.gui.ub_mark_dialog import ask_mark_unit_as_ub
 from kursplaner.core.config.path_store import (
     CALENDAR_DIR_KEY,
     infer_workspace_root_from_path,
-    resolve_path_value,
 )
 from kursplaner.core.domain.day_column import DayColumn, single_selection
 from kursplaner.core.domain.kompetenzgraph_filter import build_initial_kompetenz_graph_filter
@@ -770,14 +769,14 @@ class MainWindowActionController:
 
         base_dir_text = str(self.app.base_dir_var.get()).strip()
         if base_dir_text:
-            return self._workspace_root_from_path(resolve_path_value(base_dir_text))
+            return self._workspace_root_from_path(self.app.path_settings_usecase.resolve_value(base_dir_text))
 
         path_settings_usecase = getattr(self.app, "path_settings_usecase", None)
         unterricht_key = getattr(path_settings_usecase, "UNTERRICHT_KEY", "")
         if unterricht_key:
             raw_unterricht = str(self.app.path_values.get(unterricht_key, "")).strip()
             if raw_unterricht:
-                return self._workspace_root_from_path(resolve_path_value(raw_unterricht))
+                return self._workspace_root_from_path(self.app.path_settings_usecase.resolve_value(raw_unterricht))
 
         messagebox.showinfo(
             "UB-Ansicht",
@@ -796,7 +795,7 @@ class MainWindowActionController:
         """
         base_dir_text = str(self.app.base_dir_var.get()).strip()
         if base_dir_text:
-            path = resolve_path_value(base_dir_text)
+            path = self.app.path_settings_usecase.resolve_value(base_dir_text)
             if path.exists() and path.is_dir():
                 return path
         return None
@@ -1923,7 +1922,7 @@ class MainWindowActionController:
             messagebox.showerror("Plan erweitern", "Kein Kalenderordner konfiguriert.", parent=self.app)
             return
 
-        calendar_dir = resolve_path_value(calendar_raw)
+        calendar_dir = self.app.path_settings_usecase.resolve_value(calendar_raw)
 
         def _action():
             result = self._extend_plan_to_next_vacation_uc.execute(
@@ -1968,7 +1967,7 @@ class MainWindowActionController:
             messagebox.showerror("Stundenplanänderung", "Kein Kalenderordner konfiguriert.", parent=self.app)
             return
 
-        calendar_dir = resolve_path_value(calendar_raw)
+        calendar_dir = self.app.path_settings_usecase.resolve_value(calendar_raw)
 
         def _on_accept(date_from, date_to, draft_slots, rhythm_segment):
             try:

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from kursplaner.core.config.path_store import serialize_workspace_relative_path
+from kursplaner.core.config.workspace_paths import WorkspacePaths
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_yaml_policy import LIST_FIELDS
 from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date, read_yaml_oberthema
@@ -46,17 +46,25 @@ class DailyCourseLogUseCase:
     # wie beim Oberthema den Anzeigetext.
     _LINK_DISPLAY_FIELDS: frozenset[str] = frozenset({"Stundenziel", "Kompetenzen"})
 
-    def __init__(self, plan_repo: PlanRepository, lesson_repo: LessonRepository, archive: DailyLogArchive):
+    def __init__(
+        self,
+        plan_repo: PlanRepository,
+        lesson_repo: LessonRepository,
+        archive: DailyLogArchive,
+        workspace: WorkspacePaths,
+    ):
         """Initialisiert den Use Case mit Port-basierten Repositories.
 
         Args:
             plan_repo: Liefert die Pläne des Unterrichtsordners.
             lesson_repo: Liefert die Einheiten-Daten.
             archive: Ablage der Tageslogs (eine Datei pro Tag, nie überschrieben).
+            workspace: Bezug der im Log relativ gespeicherten Pfade.
         """
         self.plan_repo = plan_repo
         self.lesson_repo = lesson_repo
         self._archive = archive
+        self._workspace = workspace
 
     @staticmethod
     def _normalize_value(value: object) -> str | list[str]:
@@ -141,7 +149,7 @@ class DailyCourseLogUseCase:
                     "status": self._status_for_unit(day),
                     "is_ferien": day.is_ferien(),
                     "cells": cells,
-                    "link_path": (serialize_workspace_relative_path(link_path) if isinstance(link_path, Path) else ""),
+                    "link_path": (self._workspace.serialize(link_path) if isinstance(link_path, Path) else ""),
                     "hour_entries": hour_entries,
                 }
             )
@@ -178,7 +186,7 @@ class DailyCourseLogUseCase:
         payload: dict[str, object] = {
             "export_date": export_day.isoformat(),
             "created_at": datetime.now().isoformat(timespec="seconds"),
-            "source_unterricht_dir": serialize_workspace_relative_path(unterricht_dir),
+            "source_unterricht_dir": self._workspace.serialize(unterricht_dir),
             "courses": courses,
         }
         return payload, course_count, unit_count

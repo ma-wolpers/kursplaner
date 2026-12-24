@@ -98,22 +98,28 @@ class FileSystemKompetenzGraphRepository:
     nächsten Laden).
     """
 
-    def __init__(self, path_values: PathValuesStore) -> None:
+    def __init__(self, path_values: PathValuesStore, cache_path: Path) -> None:
         """Initialisiert den In-Memory-Cache (lazy von der Festplatte geladen, siehe `_cache()`).
 
         Args:
             path_values: Gespeicherte Pfade, aus denen der Fachinhalte-Ordner folgt.
+            cache_path: Persistente Cache-Datei (``build_settings_stores``: ``config/kompetenzgraph_cache.json``).
         """
         self._path_values = path_values
+        self.cache_path = cache_path
         self._cache_state: dict[str, CachedFileEntry] | None = None
 
     def _cache(self) -> dict[str, CachedFileEntry]:
         if self._cache_state is None:
-            self._cache_state = load_cache_from_disk()
+            self._cache_state = load_cache_from_disk(self.cache_path)
         return self._cache_state
 
+    def _fachinhalte_root(self, unterricht_dir: Path) -> Path | None:
+        """Fachinhalte-Ordner aus den gespeicherten Pfaden (``resolve_fachinhalte_root``)."""
+        return resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values(), self._path_values.workspace)
+
     def _persist_cache(self) -> None:
-        save_cache_to_disk(self._cache())
+        save_cache_to_disk(self.cache_path, self._cache())
 
     @staticmethod
     def _mtime_ns(stat_result) -> int:
@@ -121,7 +127,7 @@ class FileSystemKompetenzGraphRepository:
 
     def discover_structured_subjects(self, unterricht_dir: Path) -> tuple[str, ...]:
         """Siehe `KompetenzGraphRepository.discover_structured_subjects`."""
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values())
+        fachinhalte_root = self._fachinhalte_root(unterricht_dir)
         if fachinhalte_root is None:
             return ()
 
@@ -234,7 +240,7 @@ class FileSystemKompetenzGraphRepository:
         self, unterricht_dir: Path, subject_folders: Sequence[str] | None = None
     ) -> tuple[KompetenzGraphSnapshot, tuple[KompetenzFileDiagnostic, ...], tuple[str, ...]]:
         """Siehe `KompetenzGraphRepository.load_snapshot`."""
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values())
+        fachinhalte_root = self._fachinhalte_root(unterricht_dir)
         if fachinhalte_root is None:
             return build_kompetenz_graph_snapshot([], []), (), ()
 
@@ -291,7 +297,7 @@ class FileSystemKompetenzGraphRepository:
             self._persist_cache()
             return
 
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values())
+        fachinhalte_root = self._fachinhalte_root(unterricht_dir)
         if fachinhalte_root is None:
             self._cache_state = {}
             self._persist_cache()

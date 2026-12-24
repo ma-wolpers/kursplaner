@@ -5,6 +5,7 @@ import argparse
 from pathlib import Path
 
 from kursplaner.adapters.bootstrap.wiring import build_gui_dependencies
+from tools.program_root import PROGRAM_ROOT
 
 
 def main() -> int:
@@ -17,7 +18,7 @@ def main() -> int:
         print(f"Invalid unterricht_dir: {unterricht_dir}")
         return 2
 
-    deps = build_gui_dependencies()
+    deps = build_gui_dependencies(PROGRAM_ROOT)
     deps.rebuild_lesson_index.execute(unterricht_dir)
     print(f"Lesson index rebuilt: {unterricht_dir}")
     return 0

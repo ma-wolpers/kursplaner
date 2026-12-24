@@ -269,9 +269,7 @@ class GuiDependencies:
 AppDependencies = GuiDependencies
 
 
-def build_gui_dependencies(
-    *, max_history: int = DEFAULT_MAX_HISTORY, config_dir: Path | None = None
-) -> GuiDependencies:
+def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX_HISTORY) -> GuiDependencies:
     """Erzeugt die vollständige GUI-Verdrahtung im Composition Root.
 
     Hier werden konkrete Repository-Implementierungen instanziiert und in
@@ -279,22 +277,26 @@ def build_gui_dependencies(
     für diese Verdrahtung.
 
     Args:
+        program_root: Programmordner, vom Startskript übergeben (``app.py``); darunter
+            ``config/`` (gelesen erst beim ersten Zugriff), zwei Ebenen darüber der
+            Arbeitsbereich der relativ gespeicherten Pfade.
         max_history: Tiefe des Undo-Verlaufs.
-        config_dir: Ordner der Einstellungsdateien; Standard ``<Programmordner>/config``.
-            Gelesen wird erst beim ersten Zugriff.
     """
-    settings = build_settings_stores(config_dir)
+    settings = build_settings_stores(program_root)
     preferences = settings.ui_preferences
+    workspace = settings.path_values.workspace
     plan_repo = FileSystemPlanRepository()
     calendar_repo = FileSystemCalendarRepository()
     lesson_repo = FileSystemLessonRepository()
-    lesson_index_repo = FileSystemLessonIndexRepository()
+    lesson_index_repo = FileSystemLessonIndexRepository(workspace)
     lesson_file_repo = FileSystemLessonFileRepository()
     lesson_setup_repo = FileSystemLessonSetupRepository()
     subject_source_repo = FileSystemSubjectSourceRepository(settings.path_values)
     ub_repo = FileSystemUbRepository()
     kompetenzkatalog_repo = FileSystemKompetenzkatalogRepository(settings.path_values)
-    kompetenzgraph_repo: KompetenzGraphRepository = FileSystemKompetenzGraphRepository(settings.path_values)
+    kompetenzgraph_repo: KompetenzGraphRepository = FileSystemKompetenzGraphRepository(
+        settings.path_values, settings.kompetenzgraph_cache_path
+    )
 
     plan_overview_query = PlanOverviewQueryUseCase(
         lesson_repo=lesson_repo,
@@ -441,6 +443,7 @@ def build_gui_dependencies(
     new_lesson_form_usecase = NewLessonFormUseCase(
         calendar_repo=calendar_repo,
         kompetenz_repo=kompetenzkatalog_repo,
+        workspace=workspace,
     )
     new_lesson_usecase = NewLessonUseCase(
         create_plan_usecase=create_plan_usecase,
@@ -564,6 +567,7 @@ def build_gui_dependencies(
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
         archive=settings.daily_log_archive,
+        workspace=workspace,
     )
     daily_log_state_usecase = DailyLogStateUseCase(settings.app_state)
     mark_unit_as_ub_usecase = MarkUnitAsUbUseCase(
@@ -600,7 +604,7 @@ def build_gui_dependencies(
         plan_repo=plan_repo,
         lesson_file_repo=lesson_file_repo,
     )
-    file_relation_registry_repo = FileSystemFileRelationRegistryRepository()
+    file_relation_registry_repo = FileSystemFileRelationRegistryRepository(settings.file_relation_registry_path)
     rebuild_file_relation_registry_usecase = RebuildFileRelationRegistryUseCase(
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
@@ -703,11 +707,11 @@ def build_gui_dependencies(
     )
 
 
-def build_cli_dependencies(*, config_dir: Path | None = None) -> CliDependencies:
+def build_cli_dependencies(program_root: Path) -> CliDependencies:
     """Erzeugt die CLI-spezifische Verdrahtung im Composition Root.
 
     Args:
-        config_dir: Ordner der Einstellungsdateien; Standard ``<Programmordner>/config``.
+        program_root: Programmordner, vom Startskript übergeben (``planer_cli.py``).
     """
     plan_repo = FileSystemPlanRepository()
     calendar_repo = FileSystemCalendarRepository()
@@ -717,5 +721,5 @@ def build_cli_dependencies(*, config_dir: Path | None = None) -> CliDependencies
             plan_repo=plan_repo,
             calendar_repo=calendar_repo,
         ),
-        path_values=build_settings_stores(config_dir).path_values,
+        path_values=build_settings_stores(program_root).path_values,
     )

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from kursplaner.core.config.settings import SCRIPT_DIR
 from kursplaner.core.domain.file_relation_registry import (
     CourseFileRelations,
     FileRelationRegistrySnapshot,
@@ -14,8 +13,14 @@ from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_de
 class FileSystemFileRelationRegistryRepository:
     """Persist file relation snapshots in one JSON file under config."""
 
-    def __init__(self, registry_path: Path | None = None):
-        self._registry_path = registry_path or (SCRIPT_DIR / "config" / "file_relation_registry.json")
+    def __init__(self, registry_path: Path) -> None:
+        """Bindet das Repository an seine Datei.
+
+        Args:
+            registry_path: JSON-Datei der Dateibeziehungen (``build_settings_stores``:
+                ``config/file_relation_registry.json`` im Programmordner).
+        """
+        self._registry_path = registry_path
 
     def registry_path(self) -> Path:
         """Return the absolute registry file path."""

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
 
-from kursplaner.core.config.path_store import serialize_workspace_relative_path
+from kursplaner.core.config.workspace_paths import WorkspacePaths
 from kursplaner.core.domain.lesson_directory import managed_lesson_dir_names
 from kursplaner.core.domain.lesson_files import is_lesson_suffix
 from kursplaner.core.domain.plan_table import PlanTableData
@@ -34,8 +34,13 @@ class FileSystemLessonIndexRepository:
 
     INDEX_FORMAT_VERSION = 2
 
-    def __init__(self):
-        """Initialisiert den thread-sicheren In-Memory-Cache pro Stundenordner."""
+    def __init__(self, workspace: WorkspacePaths):
+        """Initialisiert den thread-sicheren In-Memory-Cache pro Stundenordner.
+
+        Args:
+            workspace: Bezug der im Index relativ gespeicherten Pfade (``PathValuesStore.workspace``).
+        """
+        self._workspace = workspace
         # key: folder path (str) -> map: file path (str) -> _IndexEntry
         self._cache: Dict[str, Dict[str, _IndexEntry]] = {}
         self._lock = threading.RLock()
@@ -125,7 +130,7 @@ class FileSystemLessonIndexRepository:
         started_at = time.perf_counter()
         scope = "global"
         if unterricht_dir is not None:
-            scope = f"unterricht_dir={serialize_workspace_relative_path(unterricht_dir)}"
+            scope = f"unterricht_dir={self._workspace.serialize(unterricht_dir)}"
         elif subject_folder is not None:
             scope = f"subject_folder={subject_folder}"
 
@@ -197,7 +202,7 @@ class FileSystemLessonIndexRepository:
         self._logger.info(
             "lesson_index.rebuild completed",
             extra={
-                "unterricht_dir": serialize_workspace_relative_path(unterricht_dir),
+                "unterricht_dir": self._workspace.serialize(unterricht_dir),
                 "scanned_files": scanned_files,
                 "updated_entries": updated_entries,
                 "errors": errors,
@@ -213,7 +218,7 @@ class FileSystemLessonIndexRepository:
                 cache_data[folder] = {}
                 for key, entry in entries.items():
                     cache_data[folder][key] = {
-                        "path": serialize_workspace_relative_path(entry.path),
+                        "path": self._workspace.serialize(entry.path),
                         "mtime_ns": entry.mtime_ns,
                         "size": entry.size,
                         "ctime_ns": entry.ctime_ns,

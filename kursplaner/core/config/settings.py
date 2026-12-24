@@ -1,16 +1,8 @@
-from pathlib import Path
+"""Feste Wochentags-Tabellen des Kursplaners.
 
-SCRIPT_DIR = Path(__file__).resolve().parents[3]
-WORKSPACE_ROOT = SCRIPT_DIR.parents[1]
-
-DEFAULT_UNTERRICHT_DIR = WORKSPACE_ROOT / "7thVault" / "Pädagogik" / "1 Unterricht"
-DEFAULT_BAUKASTEN_DIR = WORKSPACE_ROOT / "7thVault" / "Pädagogik" / "30 Baukasten"
-DEFAULT_FACHINHALTE_DIR = DEFAULT_BAUKASTEN_DIR / "34 Fachinhalte"
-DEFAULT_FACHDIDAKTIK_DIR = DEFAULT_BAUKASTEN_DIR / "33 Fachdidaktik"
-DEFAULT_MATERIALIEN_DIR = DEFAULT_BAUKASTEN_DIR / "32 Materialien"
-DEFAULT_KOMPETENZ_MANIFEST_PATH = (
-    SCRIPT_DIR / "kursplaner" / "resources" / "kompetenzkataloge" / "catalog_manifest.json"
-)
+Keine Pfade: Den Programmordner reichen die Startskripte herein (`WorkspacePaths`,
+`build_settings_stores`), Standardpfade gibt es nicht (alle Pfade sind Einstellungen).
+"""
 
 WEEKDAY_MAP = {
     "montag": 0,

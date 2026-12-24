@@ -48,9 +48,13 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
     fachliche Entscheidungen liegen in den injizierten Use Cases/Flows.
     """
 
-    def __init__(self, dependencies: AppDependencies | None = None):
-        """Initialisiert Hauptfenster, Controller und UI-Grundzustand."""
-        self.gui_dependencies = dependencies or build_gui_dependencies()
+    def __init__(self, dependencies: AppDependencies):
+        """Initialisiert Hauptfenster, Controller und UI-Grundzustand.
+
+        Args:
+            dependencies: Fertige Verdrahtung (``build_gui_dependencies(program_root)``).
+        """
+        self.gui_dependencies = dependencies
         self.ui_preferences = self.gui_dependencies.ui_preferences
         persisted_theme = normalize_theme_key(self.ui_preferences.load_theme_key(DEFAULT_THEME))
         self.screen_builder = ScreenBuilder(self)
@@ -370,11 +374,16 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         self.action_controller.open_new_course_window()
 
 
-def main():
-    """Startet die GUI-Anwendung nach interaktivem Pfad-Bootstrap."""
+def main(program_root: pathlib.Path) -> None:
+    """Startet die GUI-Anwendung nach interaktivem Pfad-Bootstrap.
+
+    Args:
+        program_root: Programmordner, vom Startskript ``app.py`` übergeben (Prinzip F:
+            der Kursplaner ermittelt seinen Ort nie selbst).
+    """
     configure_windows_process_identity()
     configure_file_layer()  # Dateischicht zuerst; das Fenster wendet die Export-Einstellungen an
-    dependencies: AppDependencies = build_gui_dependencies()
+    dependencies: AppDependencies = build_gui_dependencies(program_root)
     if not ensure_paths_interactive(path_settings_usecase=dependencies.path_settings_usecase):
         return
 

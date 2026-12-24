@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from datetime import time
+from pathlib import Path
 
 from bw_gui.dialogs import open_tabbed_settings_dialog
 
@@ -125,7 +126,7 @@ def _pick_path_for_issue(
         return None
 
     current = path_settings_usecase.resolve_for_key(current_values, issue_key)
-    initial = current if current.exists() else current.parent
+    initial = path_settings_usecase.suggest_initial_dir(current) if current is not None else str(Path.home())
     if field.kind == "file":
         selected = filedialog.askopenfilename(
             parent=parent,

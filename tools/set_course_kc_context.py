@@ -36,6 +36,7 @@ from kursplaner.core.domain.course_kc_context import (
 from kursplaner.core.domain.yaml_registry import PLAN_METADATA_SCHEMA, parse_yaml_frontmatter
 from kursplaner.infrastructure.config import build_settings_stores
 from kursplaner.infrastructure.repositories.plan_repository import FileSystemPlanRepository
+from tools.program_root import PROGRAM_ROOT
 from tools.vault_courses import iter_course_dirs, resolve_unterricht_dir
 
 
@@ -109,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--unterricht-dir", type=Path, default=None, help="Override des Unterrichtsordners.")
     args = parser.parse_args(argv)
 
-    defaults = build_settings_stores().ui_preferences.load_course_kc_defaults()
+    defaults = build_settings_stores(PROGRAM_ROOT).ui_preferences.load_course_kc_defaults()
     wanted = course_kc_context(
         {BUNDESLAND_KEY: args.bundesland or defaults.bundesland, SCHULFORM_KEY: args.schulform or defaults.schulform}
     )

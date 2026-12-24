@@ -27,6 +27,8 @@ class PathFieldDefinition:
     kind: str
     requires_markdown: bool = False
     help_text: str = ""
+    optional: bool = False
+    """Leer ist gültig (es gilt das Mitgelieferte); sonst fragt die Pfadprüfung nach."""
 
 
 PATH_FIELD_DEFINITIONS: tuple[PathFieldDefinition, ...] = (
@@ -104,8 +106,10 @@ PATH_FIELD_DEFINITIONS: tuple[PathFieldDefinition, ...] = (
         requires_markdown=False,
         help_text=(
             "JSON-Datei, die festlegt, welche Kompetenzkataloge verfügbar sind.\n"
-            "Im Dialog Neuer Kurs werden daraus KC-Profile und Kompetenzlisten geladen."
+            "Im Dialog Neuer Kurs werden daraus KC-Profile und Kompetenzlisten geladen.\n"
+            "Leer: das mitgelieferte Manifest."
         ),
+        optional=True,
     ),
 )
 

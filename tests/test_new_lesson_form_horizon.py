@@ -4,6 +4,7 @@ from datetime import date
 from pathlib import Path
 
 from kursplaner.core.usecases.new_lesson_form_usecase import NewLessonFormData, NewLessonFormUseCase
+from tests.settings_test_support import TEST_WORKSPACE
 
 
 class _CalendarRepoStub:
@@ -44,7 +45,7 @@ def _form(base: Path) -> NewLessonFormData:
 
 
 def test_vacation_horizon_limits_and_preview_date(tmp_path):
-    usecase = NewLessonFormUseCase(_CalendarRepoStub(), _KompetenzRepoStub())
+    usecase = NewLessonFormUseCase(_CalendarRepoStub(), _KompetenzRepoStub(), TEST_WORKSPACE)
     form = _form(tmp_path)
 
     limits = usecase.vacation_horizon_limits(form)
@@ -55,7 +56,7 @@ def test_vacation_horizon_limits_and_preview_date(tmp_path):
 
 
 def test_parse_vacation_horizon_rejects_non_numeric():
-    usecase = NewLessonFormUseCase(_CalendarRepoStub(), _KompetenzRepoStub())
+    usecase = NewLessonFormUseCase(_CalendarRepoStub(), _KompetenzRepoStub(), TEST_WORKSPACE)
 
     try:
         usecase.parse_vacation_horizon("overnext")
@@ -66,7 +67,7 @@ def test_parse_vacation_horizon_rejects_non_numeric():
 
 
 def test_build_start_request_rejects_horizon_beyond_halfyear_boundary(tmp_path):
-    usecase = NewLessonFormUseCase(_CalendarRepoStub(), _KompetenzRepoStub())
+    usecase = NewLessonFormUseCase(_CalendarRepoStub(), _KompetenzRepoStub(), TEST_WORKSPACE)
     form = NewLessonFormData(
         subject_raw="Mathematik",
         group_raw="blau-1",

@@ -104,24 +104,24 @@ def main() -> int:
         errors,
     )
 
-    path_store = _read("kursplaner/core/config/path_store.py")
+    workspace_paths = _read("kursplaner/core/config/workspace_paths.py")
     _require_substring(
-        path_store,
-        "def serialize_workspace_relative_path(path: Path) -> str:",
-        "path_store.py",
+        workspace_paths,
+        "def serialize(self, path: Path) -> str:",
+        "workspace_paths.py",
         errors,
     )
 
     daily_log_uc = _read("kursplaner/core/usecases/daily_course_log_usecase.py")
     _require_substring(
         daily_log_uc,
-        "serialize_workspace_relative_path(unterricht_dir)",
+        "self._workspace.serialize(unterricht_dir)",
         "daily_course_log_usecase.py",
         errors,
     )
     _require_substring(
         daily_log_uc,
-        "serialize_workspace_relative_path(link_path)",
+        "self._workspace.serialize(link_path)",
         "daily_course_log_usecase.py",
         errors,
     )
@@ -129,13 +129,13 @@ def main() -> int:
     lesson_index_repo = _read("kursplaner/infrastructure/repositories/lesson_index_repository.py")
     _require_substring(
         lesson_index_repo,
-        "serialize_workspace_relative_path(unterricht_dir)",
+        "self._workspace.serialize(unterricht_dir)",
         "lesson_index_repository.py",
         errors,
     )
     _require_substring(
         lesson_index_repo,
-        "serialize_workspace_relative_path(entry.path)",
+        "self._workspace.serialize(entry.path)",
         "lesson_index_repository.py",
         errors,
     )

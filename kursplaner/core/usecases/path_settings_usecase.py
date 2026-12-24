@@ -16,8 +16,8 @@ from kursplaner.core.config.path_store import (
     PathFieldDefinition,
     PathIssue,
     PathValuesStore,
+    WorkspacePaths,
     get_managed_paths,
-    normalize_path_value,
     validate_paths,
 )
 
@@ -45,15 +45,22 @@ class PathSettingsUseCase:
         """Persistiert Pfadwerte und gibt die normalisierte Version zurück."""
         return self._path_values.save_values(values)
 
-    @staticmethod
-    def to_managed_paths(values: dict[str, str] | None = None) -> ManagedPaths:
-        """Konvertiert rohe Stringwerte in das typisierte `ManagedPaths`-Modell."""
-        return get_managed_paths(values)
+    @property
+    def workspace(self) -> WorkspacePaths:
+        """Arbeitsbereich, auf den sich die gespeicherten (relativen) Pfadwerte beziehen."""
+        return self._path_values.workspace
 
-    @staticmethod
-    def validate_values(values: dict[str, str]) -> list[PathIssue]:
+    def resolve_value(self, raw: str) -> Path:
+        """Löst einen gespeicherten oder eingegebenen Pfadwert absolut auf (relativ zum Arbeitsbereich)."""
+        return self.workspace.resolve(raw)
+
+    def to_managed_paths(self, values: dict[str, str] | None = None) -> ManagedPaths:
+        """Konvertiert rohe Stringwerte in das typisierte `ManagedPaths`-Modell."""
+        return get_managed_paths(values, self.workspace)
+
+    def validate_values(self, values: dict[str, str]) -> list[PathIssue]:
         """Validiert Pfadwerte und liefert strukturierte Issues zurück."""
-        return validate_paths(get_managed_paths(values), values)
+        return validate_paths(get_managed_paths(values, self.workspace), values)
 
     @staticmethod
     def path_field_definitions() -> tuple[PathFieldDefinition, ...]:
@@ -79,12 +86,11 @@ class PathSettingsUseCase:
             return str(problem_path.parent)
         return str(Path.home())
 
-    @staticmethod
-    def apply_selected_path(values: dict[str, str], key: str, selected: str) -> tuple[dict[str, str], bool]:
+    def apply_selected_path(self, values: dict[str, str], key: str, selected: str) -> tuple[dict[str, str], bool]:
         """Übernimmt eine Nutzerauswahl für bekannte Pfadkeys inkl. Änderungsflag."""
         if key not in PATH_FIELD_BY_KEY:
             return values, False
-        normalized = normalize_path_value(selected)
+        normalized = self.workspace.normalize(selected)
         if not normalized:
             return values, False
         updated = dict(values)
@@ -100,8 +106,8 @@ class PathSettingsUseCase:
         """Liefert den aufgelösten Kalenderpfad aus den gespeicherten Werten."""
         return self.to_managed_paths(values).calendar_dir
 
-    def resolve_for_key(self, values: dict[str, str], key: str) -> Path:
-        """Liefert den aufgelösten Pfad für einen beliebigen bekannten Path-Key."""
+    def resolve_for_key(self, values: dict[str, str], key: str) -> Path | None:
+        """Liefert den aufgelösten Pfad für einen bekannten Path-Key (``None``: leeres Manifest = mitgeliefert)."""
         paths = self.to_managed_paths(values)
         mapping = {
             UNTERRICHT_DIR_KEY: paths.unterricht_dir,

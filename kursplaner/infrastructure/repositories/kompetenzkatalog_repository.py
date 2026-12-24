@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from kursplaner.core.config.path_store import KOMPETENZ_MANIFEST_PATH_KEY, PathValuesStore, resolve_path_value
+from kursplaner.core.config.path_store import KOMPETENZ_MANIFEST_PATH_KEY, PathValuesStore
 from kursplaner.core.domain.kompetenzkatalog import (
     Kompetenzkatalog,
     KompetenzkatalogManifestEntry,
@@ -28,7 +28,7 @@ class FileSystemKompetenzkatalogRepository:
         values = self._path_values.load_values()
         configured = values.get(KOMPETENZ_MANIFEST_PATH_KEY, "")
         if configured:
-            return resolve_path_value(configured)
+            return self._path_values.workspace.resolve(configured)
         return resource_path(self.BUNDLED_MANIFEST)
 
     def default_manifest_path(self) -> Path:

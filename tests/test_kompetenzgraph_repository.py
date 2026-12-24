@@ -1,4 +1,3 @@
-import pytest
 
 from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.infrastructure.repositories import kompetenzgraph_repository as module
@@ -42,15 +41,11 @@ def _build_vault(tmp_path, *, subjects=("Mathematik",)):
     return fachinhalte_root
 
 
-@pytest.fixture(autouse=True)
-def _isolate_cache_file(tmp_path, monkeypatch):
-    """Isoliert den persistenten Cache in einem Temp-Verzeichnis statt der echten Projekt-Config."""
-    monkeypatch.setattr(cache_module, "cache_file_path", lambda: tmp_path / "_cache" / "kompetenzgraph_cache.json")
-
-
-def _repo_with_fachinhalte_root(monkeypatch, fachinhalte_root):
-    repo = FileSystemKompetenzGraphRepository(memory_path_values())
-    monkeypatch.setattr(module, "resolve_fachinhalte_root", lambda unterricht_dir, values: fachinhalte_root)
+def _repo_with_fachinhalte_root(monkeypatch, fachinhalte_root, cache_dir=None):
+    """Repository mit festem Fachinhalte-Ordner; der Cache liegt im Testordner (nie in ``config/``)."""
+    cache_path = (cache_dir or fachinhalte_root.parent) / "_cache" / "kompetenzgraph_cache.json"
+    repo = FileSystemKompetenzGraphRepository(memory_path_values(), cache_path)
+    monkeypatch.setattr(module, "resolve_fachinhalte_root", lambda *_args: fachinhalte_root)
     return repo
 
 
@@ -68,7 +63,7 @@ def test_load_snapshot_reads_nodes_and_bereiche(tmp_path, monkeypatch):
 
 
 def test_missing_fachinhalte_root_returns_empty_snapshot(tmp_path, monkeypatch):
-    repo = _repo_with_fachinhalte_root(monkeypatch, None)
+    repo = _repo_with_fachinhalte_root(monkeypatch, None, tmp_path)
 
     snapshot, diagnostics, loaded_subjects = repo.load_snapshot(tmp_path / "Unterricht")
 
@@ -159,7 +154,7 @@ def test_corrupted_cache_file_triggers_full_rebuild_instead_of_crash(tmp_path, m
     fachinhalte_root = _build_vault(tmp_path)
     repo = _repo_with_fachinhalte_root(monkeypatch, fachinhalte_root)
 
-    cache_path = cache_module.cache_file_path()
+    cache_path = repo.cache_path
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text("{ das ist kein gueltiges JSON", encoding="utf-8")
 
@@ -173,7 +168,7 @@ def test_cache_version_mismatch_triggers_full_rebuild(tmp_path, monkeypatch):
     fachinhalte_root = _build_vault(tmp_path)
     repo = _repo_with_fachinhalte_root(monkeypatch, fachinhalte_root)
 
-    cache_path = cache_module.cache_file_path()
+    cache_path = repo.cache_path
     cache_path.parent.mkdir(parents=True, exist_ok=True)
     cache_path.write_text('{"cache_version": 999, "files": {}}', encoding="utf-8")
 
@@ -203,10 +198,10 @@ def test_invalidate_cache_clears_persisted_state(tmp_path, monkeypatch):
     repo = _repo_with_fachinhalte_root(monkeypatch, fachinhalte_root)
     repo.load_snapshot(tmp_path / "Unterricht")
 
-    assert cache_module.cache_file_path().exists()
+    assert repo.cache_path.exists()
     repo.invalidate_cache()
 
-    persisted = cache_module.load_cache_from_disk()
+    persisted = cache_module.load_cache_from_disk(repo.cache_path)
     assert persisted == {}
 
 

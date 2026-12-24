@@ -1,7 +1,4 @@
 from .settings import (
-    DEFAULT_UNTERRICHT_DIR as DEFAULT_UNTERRICHT_DIR,
-)
-from .settings import (
     WEEKDAY_MAP as WEEKDAY_MAP,
 )
 from .settings import (
@@ -12,7 +9,6 @@ from .settings import (
 )
 
 __all__ = [
-    "DEFAULT_UNTERRICHT_DIR",
     "WEEKDAY_MAP",
     "WEEKDAY_ORDER",
     "WEEKDAY_SHORT_OPTIONS",

@@ -3,6 +3,7 @@ from pathlib import Path
 from kursplaner.core.domain.course_kc_context import CourseKcContext
 from kursplaner.core.domain.kompetenzkatalog import KompetenzAbschnitt, Kompetenzkatalog, KompetenzkatalogManifestEntry
 from kursplaner.core.usecases.new_lesson_form_usecase import NewLessonFormData, NewLessonFormUseCase
+from tests.settings_test_support import TEST_WORKSPACE
 
 
 class _CalendarRepoStub:
@@ -68,6 +69,7 @@ def test_informatik_catalog_options_for_grade_8_include_only_sek1():
     usecase = NewLessonFormUseCase(
         calendar_repo=_CalendarRepoStub(),
         kompetenz_repo=_KompetenzRepoStub(),
+        workspace=TEST_WORKSPACE,
     )
 
     options = usecase.get_informatik_competency_options(8)
@@ -85,6 +87,7 @@ def test_build_start_request_persists_selected_competencies_for_informatik(tmp_p
     usecase = NewLessonFormUseCase(
         calendar_repo=_CalendarRepoStub(),
         kompetenz_repo=_KompetenzRepoStub(),
+        workspace=TEST_WORKSPACE,
     )
     options = usecase.get_informatik_competency_options(8)
     profile_id = "inf-sek1"

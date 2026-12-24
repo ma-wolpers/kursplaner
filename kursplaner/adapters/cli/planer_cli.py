@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from kursplaner.adapters.bootstrap import build_cli_dependencies
-from kursplaner.core.config.path_store import CALENDAR_DIR_KEY, resolve_path_value
+from kursplaner.core.config.path_store import CALENDAR_DIR_KEY
 from kursplaner.core.config.settings import WEEKDAY_SHORT_OPTIONS
 from kursplaner.core.domain.validators import (
     ValidationError,
@@ -49,14 +49,19 @@ def _confirm_fs_change(action: str, details: str = "") -> bool:
     return answer in {"j", "ja", "y", "yes"}
 
 
-def main():
-    """Führt den interaktiven CLI-Flow zum Erstellen eines Terminplans aus."""
+def main(program_root: Path) -> None:
+    """Führt den interaktiven CLI-Flow zum Erstellen eines Terminplans aus.
+
+    Args:
+        program_root: Programmordner, vom Startskript ``planer_cli.py`` übergeben.
+    """
     try:
-        dependencies = build_cli_dependencies()
+        dependencies = build_cli_dependencies(program_root)
+        workspace = dependencies.path_values.workspace
         calendar_repo = dependencies.calendar_repo
         create_plan_usecase = dependencies.create_plan_usecase
         path_values = dependencies.path_values.load_values()
-        default_calendar_dir = resolve_path_value(path_values[CALENDAR_DIR_KEY])
+        default_calendar_dir = workspace.resolve(path_values[CALENDAR_DIR_KEY])
 
         period_raw = _ask("Halbjahr ODER Startdatum (z. B. 26-1 oder 2026-02-20):")
         term, start_date, is_date_mode = parse_period_input(period_raw)
@@ -76,7 +81,7 @@ def main():
         target_markdown = Path(target_file_raw).expanduser().resolve()
 
         calendar_raw = _ask(f"Kalenderordner mit ICS-Dateien (Enter für Default: {default_calendar_dir}):")
-        calendar_dir = resolve_path_value(calendar_raw) if calendar_raw else default_calendar_dir
+        calendar_dir = workspace.resolve(calendar_raw) if calendar_raw else default_calendar_dir
 
         if is_date_mode:
             if start_date is None:

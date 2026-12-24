@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.infrastructure.repositories.lesson_index_repository import FileSystemLessonIndexRepository
+from tests.settings_test_support import TEST_WORKSPACE
 
 
 def create_dummy_lesson(path: Path, title: str, oberthema: str = ""):
@@ -35,7 +36,7 @@ def test_index_build_and_load(tmp_path):
     create_dummy_lesson(a2, "Thema A2")
     create_dummy_lesson(b1, "Thema B1")
 
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
     # rebuild scans both FachA and FachB
     repo.rebuild_index(root)
 
@@ -75,7 +76,7 @@ def test_index_detects_mtime_change(tmp_path):
     a1 = root / "FachA" / "Einheiten" / "stunde-a1.md"
     create_dummy_lesson(a1, "Initial Thema")
 
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
     repo.rebuild_index(root)
 
     table = PlanTableData(
@@ -111,7 +112,7 @@ def test_index_snapshot_v1_migration(tmp_path):
     a1 = root / "FachA" / "Einheiten" / "stunde-a1.md"
     create_dummy_lesson(a1, "Migration Thema")
 
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
     repo.rebuild_index(root)
     snapshot_v2 = repo.export_index_snapshot()
     assert snapshot_v2.get("version") == FileSystemLessonIndexRepository.INDEX_FORMAT_VERSION
@@ -170,7 +171,7 @@ def test_index_rebuild_and_concurrent_access(tmp_path):
         metadata={},
     )
 
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
     repo.rebuild_index(root)
 
     def _worker(_: int) -> int:
@@ -193,7 +194,7 @@ def test_index_logs_rebuild_and_invalidate(tmp_path, caplog):
     (root / "FachA" / "Einheiten").mkdir(parents=True)
     create_dummy_lesson(root / "FachA" / "Einheiten" / "stunde-a1.md", "Thema A1")
 
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
 
     logger_name = "kursplaner.infrastructure.repositories.lesson_index_repository"
     caplog.set_level(logging.INFO, logger=logger_name)
@@ -224,7 +225,7 @@ def test_index_snapshot_serializes_paths_workspace_relative(tmp_path):
     lesson_path = root / "FachA" / "Einheiten" / "stunde-a1.md"
     create_dummy_lesson(lesson_path, "Thema A1")
 
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
     repo.rebuild_index(root)
 
     snapshot = repo.export_index_snapshot()
@@ -248,7 +249,7 @@ def test_unreadable_or_broken_lessons_get_empty_metadata_without_crash(tmp_path)
     (stunden / "offen.md").write_text("---\nStundenthema: X\n\n# kein Ende\n", encoding="utf-8")
     (stunden / "binaer.md").write_bytes(b"---\n\xff\xfe\n---\n")
 
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
     repo.rebuild_index(root)
     table = PlanTableData(
         markdown_path=root / "FachA" / "plan.md",

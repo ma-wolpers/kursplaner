@@ -3,8 +3,8 @@ from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 
-from kursplaner.core.config.path_store import resolve_path_value
 from kursplaner.core.config.settings import WEEKDAY_MAP
+from kursplaner.core.config.workspace_paths import WorkspacePaths
 from kursplaner.core.domain.course_rhythm import WeekdayRhythm, validate_rhythm
 from kursplaner.core.domain.course_subject import short_subject_for_course_subject
 from kursplaner.core.domain.date_parsing import parse_day_date
@@ -145,14 +145,14 @@ def normalize_day_rhythm(
     )
 
 
-def normalize_base_dir(path_raw: str) -> Path:
-    """Normalisiert den Unterrichts-Basisordner auf einen aufgelösten Pfad."""
-    return resolve_path_value(path_raw)
+def normalize_base_dir(path_raw: str, workspace: WorkspacePaths) -> Path:
+    """Normalisiert den Unterrichts-Basisordner auf einen aufgelösten Pfad (relativ zum Arbeitsbereich)."""
+    return workspace.resolve(path_raw)
 
 
-def normalize_calendar_dir(path_raw: str) -> Path:
-    """Normalisiert den Kalenderordner auf einen aufgelösten Pfad."""
-    return resolve_path_value(path_raw)
+def normalize_calendar_dir(path_raw: str, workspace: WorkspacePaths) -> Path:
+    """Normalisiert den Kalenderordner auf einen aufgelösten Pfad (relativ zum Arbeitsbereich)."""
+    return workspace.resolve(path_raw)
 
 
 def normalize_optional_start_date(value: str) -> date | None:

@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.settings import SCRIPT_DIR
 from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
 
@@ -48,11 +47,6 @@ class CachedFileEntry:
     title: str
 
 
-def cache_file_path() -> Path:
-    """Liefert den Pfad der persistenten Kompetenzgraph-Cache-Datei (app-lokal, nicht im Vault)."""
-    return SCRIPT_DIR / "config" / "kompetenzgraph_cache.json"
-
-
 def _deserialize_entry(raw_entry: object) -> CachedFileEntry | None:
     """Baut einen `CachedFileEntry` aus einem rohen JSON-Objekt, oder `None` bei Formatfehlern.
 
@@ -77,14 +71,17 @@ def _deserialize_entry(raw_entry: object) -> CachedFileEntry | None:
         return None
 
 
-def load_cache_from_disk() -> dict[str, CachedFileEntry]:
+def load_cache_from_disk(cache_path: Path) -> dict[str, CachedFileEntry]:
     """Lädt den persistenten Cache; jede Beschädigung/Versions-Abweichung liefert einen leeren Cache.
+
+    Args:
+        cache_path: Cache-Datei (app-lokal unter ``config/``, nie im Vault; aus der Verdrahtung).
 
     Ein leerer Rückgabewert löst in `FileSystemKompetenzGraphRepository`
     keinen Fehler aus -- er führt lediglich dazu, dass jede Datei beim
     nächsten Scan als Cache-Miss behandelt (und danach neu gecacht) wird.
     """
-    payload = read_json_or_default(cache_file_path(), None, tolerate=("missing", "unreadable", "invalid"))
+    payload = read_json_or_default(cache_path, None, tolerate=("missing", "unreadable", "invalid"))
     if not isinstance(payload, dict) or payload.get("cache_version") != CACHE_FORMAT_VERSION:
         return {}
 
@@ -100,7 +97,7 @@ def load_cache_from_disk() -> dict[str, CachedFileEntry]:
     return entries
 
 
-def save_cache_to_disk(cache: dict[str, CachedFileEntry]) -> None:
+def save_cache_to_disk(cache_path: Path, cache: dict[str, CachedFileEntry]) -> None:
     """Persistiert den Cache atomar; ein Schreibfehler propagiert bewusst NICHT.
 
     Der Cache ist reiner Performance-Cache -- ein Schreibfehler (z. B. kein
@@ -122,6 +119,6 @@ def save_cache_to_disk(cache: dict[str, CachedFileEntry]) -> None:
         },
     }
     try:
-        atomic_write_json(cache_file_path(), payload)
+        atomic_write_json(cache_path, payload)
     except StorageError:  # Cache ist nur Beschleunigung, nie Quelle der Wahrheit
         pass

@@ -70,7 +70,7 @@ def check(name: str, ok: bool, detail: object = "") -> None:
     print(("PASS " if ok else "FAIL ") + name + ("" if ok else f"  [{detail}]"), flush=True)
 
 
-app = KursplanerApp(dependencies=build_gui_dependencies())
+app = KursplanerApp(dependencies=build_gui_dependencies(copy_root))
 
 
 def col(stem: str) -> int:

@@ -7,6 +7,12 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Programmordner vom Startskript, keine Standardpfade (2026-12-24, bw-gui-Plan 4.2, Kursplaner Teil 4; Nutzerentscheidungen „Vom Startskript übergeben“ und „Standardpfade leer“).**
+  - `core/config/settings.py` bestimmte `SCRIPT_DIR` per `__file__`; daraus folgten Arbeitsbereich, Standardpfade (persönlicher Vault-Aufbau) und `config/`. Jetzt: `app.py`/`planer_cli.py`/`tools/program_root.py` übergeben den Programmordner; `WorkspacePaths` (Kern, rein) übernimmt `resolve`/`normalize`/`serialize` aus `path_store` (vorher Modulfunktionen gegen eine Modulkonstante). `PathValuesStore(document, workspace)`, `get_managed_paths`/`resolve_fachinhalte_root` mit `workspace`, `PathSettingsUseCase.resolve_value` für die GUI.
+  - `build_settings_stores(program_root)` nennt zusätzlich `file_relation_registry_path` und `kompetenzgraph_cache_path`; Registry-Repository und Kompetenzgraph-Repository bekommen ihren Pfad (vorher je `SCRIPT_DIR / "config" / …`; Tests mussten den Cache per Monkeypatch umbiegen, `test_kompetenzgraph_text_search_usecase` tat es nicht).
+  - `build_gui_dependencies(program_root)`, `build_cli_dependencies(program_root)`, `main(program_root)` in GUI und CLI; `KursplanerApp(dependencies)` ohne stillen Rückfall auf eine Eigenverdrahtung.
+  - Standardpfade alle leer (vorher z. B. `<Arbeitsbereich>/7thVault/Pädagogik/1 Unterricht`, auf diesem Rechner nicht einmal vorhanden). Eine Installation ohne `paths.json` fragt beim Start nach jedem Pflichtordner; vorhandene Einstellungen bleiben unberührt. Kompetenz-Manifest optional: leer = mitgeliefert, ohne Rückfrage.
+  - Guard Etappe A jetzt verbindlich in `tests/test_no_raw_file_io.py` (0 Funde, keine Opt-outs). Neue Tests `tests/test_workspace_paths.py`.
 - [intern] **Gebündelte Programmdateien über `AssetRoot` (2026-12-24, bw-gui-Plan 4.2, Kursplaner Teil 3).**
   - Fassade `infrastructure/storage.py`: `read_resource_bytes`/`read_resource_text`/`resource_path` auf einem `AssetRoot` für `kursplaner/resources` (eine Ortsangabe statt dreier `parents[2]`-Rechnungen), Port-Fehler wie alle Lesezugriffe; reicht außerdem `ExportService`/`bytes_writer` an den Export-Publisher weiter.
   - Eigener Regelbruch aus Teil 2 behoben: `infrastructure/export/export_publisher.py` importierte `bw_gui.files` direkt, §43 erlaubt das nur der Fassade. Neuer Test `tests/test_no_raw_file_io.py` hält die Regel fest.

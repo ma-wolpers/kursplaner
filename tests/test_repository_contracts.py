@@ -3,6 +3,7 @@ from pathlib import Path
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.infrastructure.repositories.lesson_index_repository import FileSystemLessonIndexRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
+from tests.settings_test_support import TEST_WORKSPACE
 
 
 def _create_lesson(path: Path, title: str, oberthema: str = ""):
@@ -72,7 +73,7 @@ def test_lesson_index_repository_contract_keys(tmp_path):
         had_trailing_newline=False,
         metadata={},
     )
-    repo = FileSystemLessonIndexRepository()
+    repo = FileSystemLessonIndexRepository(TEST_WORKSPACE)
     repo.rebuild_index(root)
 
     result = repo.load_lessons_metadata_for_rows(table, [0])

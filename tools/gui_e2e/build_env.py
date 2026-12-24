@@ -1,6 +1,6 @@
 """Baut eine isolierte Kursplaner-Kopie mit dem synthetischen Testkurs für sichtbare GUI-Tests.
 
-Warum eine Kopie: `config/paths.json` liegt neben dem Code (`settings.SCRIPT_DIR`)
+Warum eine Kopie: `config/paths.json` liegt im Programmordner neben dem Code
 und zeigt im Arbeits-Repo auf echte Kurse; der Start verschiebt außerdem
 vergangene Einheiten (Archiv-Abgleich). Ein Fenstertest darf deshalb nie aus dem
 Repo laufen. Die Kopie wird bei jedem Lauf frisch aus dem aktuellen Stand gebaut

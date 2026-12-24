@@ -1,5 +1,11 @@
 """Prinzip F im Kursplaner: Dateizugriffe nur über ``bw_gui.files``, in der Infrastruktur nur über die Fassade.
 
+Etappe A verbindlich seit dem bw-gui-Plan 4.2 (Kursplaner-Block): Handles, Schreiben,
+Prozesse, Temp, Drittbibliotheken, ``__file__`` und ``bw_gui``-Importe im Kern. Keine
+Opt-outs: Den Programmordner reichen die Startskripte (``app.py``, ``planer_cli.py``,
+``tools/program_root.py``) herein, gebündelte Dateien gehen über ``AssetRoot``.
+Abfragen (``exists``, ``stat`` ...) folgen in Etappe B (4.3).
+
 ARCHITEKTUR_KERN §43: ``kursplaner/infrastructure/storage.py`` ist die einzige Stelle der
 Infrastruktur, die ``bw_gui.files`` importiert (und dessen Fehler in Port-Fehler übersetzt).
 """
@@ -8,6 +14,8 @@ from __future__ import annotations
 
 import ast
 from pathlib import Path
+
+from bw_gui.testing.filesystem_guard import RULE, STAGE_A, find_offenders, opt_outs
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 INFRASTRUCTURE = REPO_ROOT / "kursplaner" / "infrastructure"
@@ -42,3 +50,11 @@ def test_the_rule_check_sees_all_import_forms():
     sources = ["from bw_gui.files import read_text", "from bw_gui import files", "import bw_gui.files.assets"]
     assert all(_imports_bw_gui_files(ast.parse(source)) == [1] for source in sources)
     assert _imports_bw_gui_files(ast.parse("from bw_gui.dialogs.export_feedback import export_error_text")) == []
+
+
+def test_package_has_no_raw_file_access_stage_a():
+    assert find_offenders(REPO_ROOT / "kursplaner", STAGE_A, core_dirs=("core",)) == {}, RULE
+
+
+def test_there_are_no_opt_outs():
+    assert opt_outs(REPO_ROOT / "kursplaner") == {}

@@ -1,5 +1,11 @@
+"""Verwaltete Pfade (``config/paths.json``): laden, speichern, auflösen, prüfen.
+
+Es gibt keine Standardpfade: Jeder Ort ist eine Einstellung und beim ersten Start leer
+(die Pfadprüfung fragt dann danach). Gespeichert wird relativ zum Arbeitsbereich
+(:class:`WorkspacePaths`), den die Verdrahtung aus dem Programmordner baut.
+"""
+
 from dataclasses import dataclass
-from os.path import relpath
 from pathlib import Path
 
 from kursplaner.core.ports.settings_document import SettingsDocument
@@ -34,62 +40,7 @@ from .path_field_definitions import (
 from .path_field_definitions import (
     PathFieldDefinition as PathFieldDefinition,
 )
-from .settings import (
-    DEFAULT_BAUKASTEN_DIR,
-    DEFAULT_FACHDIDAKTIK_DIR,
-    DEFAULT_FACHINHALTE_DIR,
-    DEFAULT_KOMPETENZ_MANIFEST_PATH,
-    DEFAULT_MATERIALIEN_DIR,
-    DEFAULT_UNTERRICHT_DIR,
-    WORKSPACE_ROOT,
-)
-
-
-def _resolve_workspace_path(raw: str | Path) -> Path:
-    raw_text = str(raw).strip()
-    if raw_text.startswith("__abs__/"):
-        parts = [part for part in raw_text.split("/") if part]
-        if len(parts) >= 2:
-            drive = parts[1]
-            tail_parts = parts[2:]
-            if len(drive) == 1 and drive.isalpha():
-                if tail_parts:
-                    return Path(f"{drive.upper()}:/", *tail_parts).expanduser().resolve()
-                return Path(f"{drive.upper()}:/").expanduser().resolve()
-
-    path = Path(raw_text).expanduser()
-    if not path.is_absolute():
-        path = WORKSPACE_ROOT / path
-    return path.resolve()
-
-
-def _to_workspace_relative(path: Path) -> str:
-    try:
-        relative = Path(relpath(path, WORKSPACE_ROOT))
-        return relative.as_posix()
-    except ValueError:
-        drive = path.drive.rstrip(":").lower()
-        tail_parts = list(path.parts)
-        if path.drive:
-            tail_parts = tail_parts[1:]
-        if tail_parts and tail_parts[0] in {"\\", "/"}:
-            tail_parts = tail_parts[1:]
-        if len(drive) == 1 and drive.isalpha():
-            if tail_parts:
-                return f"__abs__/{drive}/" + "/".join(tail_parts)
-            return f"__abs__/{drive}"
-        return path.as_posix().lstrip("/")
-
-
-def normalize_path_value(raw: str) -> str:
-    value = raw.strip()
-    if not value:
-        return ""
-    return _to_workspace_relative(_resolve_workspace_path(value))
-
-
-def resolve_path_value(raw: str) -> Path:
-    return _resolve_workspace_path(raw)
+from .workspace_paths import WorkspacePaths as WorkspacePaths
 
 
 def infer_workspace_root_from_path(path: Path) -> Path:
@@ -128,22 +79,11 @@ def infer_obsidian_vault_root(path: Path) -> Path | None:
     return None
 
 
-def serialize_workspace_relative_path(path: Path) -> str:
-    """Serialisiert Pfade konsistent relativ zum konfigurierten Workspace-Stamm."""
-    return _to_workspace_relative(path.expanduser().resolve())
+DEFAULT_PATH_VALUES = {field.key: "" for field in PATH_FIELD_DEFINITIONS}
+"""Keine geratenen Orte: alle Pfade leer, bis sie eingestellt sind (Pfadprüfung beim Start).
 
-
-DEFAULT_PATH_VALUES = {
-    UNTERRICHT_DIR_KEY: normalize_path_value(str(DEFAULT_UNTERRICHT_DIR)),
-    # Kein geratener Default: der Kalenderordner ist rein lokale Konfiguration
-    # (siehe validate_paths) und wird beim ersten Start interaktiv erfragt.
-    CALENDAR_DIR_KEY: "",
-    BAUKASTEN_DIR_KEY: normalize_path_value(str(DEFAULT_BAUKASTEN_DIR)),
-    FACHINHALTE_DIR_KEY: normalize_path_value(str(DEFAULT_FACHINHALTE_DIR)),
-    FACHDIDAKTIK_DIR_KEY: normalize_path_value(str(DEFAULT_FACHDIDAKTIK_DIR)),
-    MATERIALIEN_DIR_KEY: normalize_path_value(str(DEFAULT_MATERIALIEN_DIR)),
-    KOMPETENZ_MANIFEST_PATH_KEY: normalize_path_value(str(DEFAULT_KOMPETENZ_MANIFEST_PATH)),
-}
+Leer heißt beim Kompetenz-Manifest „das mitgelieferte“ (``PathFieldDefinition.optional``).
+"""
 
 
 @dataclass(frozen=True)
@@ -159,7 +99,8 @@ class ManagedPaths:
     fachinhalte_dir: Path
     fachdidaktik_dir: Path
     materialien_dir: Path
-    kompetenz_manifest_path: Path
+    kompetenz_manifest_path: Path | None
+    """``None``: nicht eingestellt, es gilt das mitgelieferte Manifest."""
 
 
 @dataclass(frozen=True)
@@ -176,13 +117,13 @@ class PathIssue:
     pick_title: str
 
 
-def _normalized_values(raw_values: dict[str, object]) -> dict[str, str]:
-    """Defaults, überschrieben von jedem nicht leeren, normalisierbaren Rohwert aus *raw_values*."""
+def _normalized_values(raw_values: dict[str, object], workspace: WorkspacePaths) -> dict[str, str]:
+    """Leere Werte, überschrieben von jedem nicht leeren, normalisierbaren Rohwert aus *raw_values*."""
     values = DEFAULT_PATH_VALUES.copy()
     for key in DEFAULT_PATH_VALUES:
         raw = raw_values.get(key)
         if isinstance(raw, str) and raw.strip():
-            normalized = normalize_path_value(raw)
+            normalized = workspace.normalize(raw)
             if normalized:
                 values[key] = normalized
     return values
@@ -191,14 +132,20 @@ def _normalized_values(raw_values: dict[str, object]) -> dict[str, str]:
 class PathValuesStore:
     """Liest und schreibt die verwalteten Pfade (``config/paths.json``) über ein :class:`SettingsDocument`.
 
-    Gespeichert werden nur workspace-relative Werte (siehe :func:`normalize_path_value`);
+    Gespeichert werden nur Werte relativ zum Arbeitsbereich (:meth:`WorkspacePaths.normalize`);
     die Composition-Root baut genau einen Store und reicht ihn an ``PathSettingsUseCase``
     und die Repositories weiter, die Pfade brauchen.
     """
 
-    def __init__(self, document: SettingsDocument) -> None:
-        """Bindet den Store an sein Dokument."""
+    def __init__(self, document: SettingsDocument, workspace: WorkspacePaths) -> None:
+        """Bindet den Store an sein Dokument und den Arbeitsbereich der gespeicherten Werte.
+
+        Args:
+            document: Die Einstellungsdatei (``config/paths.json``).
+            workspace: Bezug relativer Werte; aus dem Programmordner der Startskripte.
+        """
         self._document = document
+        self.workspace = workspace
 
     def load_values(self) -> dict[str, str]:
         """Lädt Pfadwerte mit Fallback auf die Defaults.
@@ -209,7 +156,7 @@ class PathValuesStore:
         payload = self._document.load()
         if not payload:
             return DEFAULT_PATH_VALUES.copy()
-        values = _normalized_values(payload)
+        values = _normalized_values(payload, self.workspace)
         changed = any(
             isinstance(payload.get(key), str) and str(payload[key]).strip() and values[key] != str(payload[key]).strip()
             for key in DEFAULT_PATH_VALUES
@@ -220,27 +167,36 @@ class PathValuesStore:
 
     def save_values(self, values: dict[str, str]) -> dict[str, str]:
         """Normalisiert und persistiert Pfadwerte; liefert die gespeicherte Fassung."""
-        merged = _normalized_values(dict(values))
+        merged = _normalized_values(dict(values), self.workspace)
         self._document.save(dict(merged))
         return merged
 
 
-def get_managed_paths(values: dict[str, str] | None = None) -> ManagedPaths:
-    """Konvertiert rohe Pfadwerte in ein aufgelöstes `ManagedPaths`-Objekt."""
+def get_managed_paths(values: dict[str, str] | None, workspace: WorkspacePaths) -> ManagedPaths:
+    """Konvertiert rohe Pfadwerte in ein aufgelöstes `ManagedPaths`-Objekt.
+
+    Args:
+        values: Gespeicherte Werte (``PathValuesStore.load_values``); fehlende gelten als leer.
+        workspace: Bezug relativer Werte.
+
+    Ein leerer Ordnerwert löst auf den Arbeitsbereich selbst auf (nicht eingestellt; die
+    Pfadprüfung beim Start lässt so nichts durch). Ein leeres Manifest ergibt ``None``.
+    """
     current = DEFAULT_PATH_VALUES.copy()
     if values:
         for key in DEFAULT_PATH_VALUES:
             raw = values.get(key)
             if isinstance(raw, str) and raw.strip():
                 current[key] = raw.strip()
+    manifest_raw = current[KOMPETENZ_MANIFEST_PATH_KEY]
     return ManagedPaths(
-        unterricht_dir=resolve_path_value(current[UNTERRICHT_DIR_KEY]),
-        calendar_dir=resolve_path_value(current[CALENDAR_DIR_KEY]),
-        baukasten_dir=resolve_path_value(current[BAUKASTEN_DIR_KEY]),
-        fachinhalte_dir=resolve_path_value(current[FACHINHALTE_DIR_KEY]),
-        fachdidaktik_dir=resolve_path_value(current[FACHDIDAKTIK_DIR_KEY]),
-        materialien_dir=resolve_path_value(current[MATERIALIEN_DIR_KEY]),
-        kompetenz_manifest_path=resolve_path_value(current[KOMPETENZ_MANIFEST_PATH_KEY]),
+        unterricht_dir=workspace.resolve(current[UNTERRICHT_DIR_KEY]),
+        calendar_dir=workspace.resolve(current[CALENDAR_DIR_KEY]),
+        baukasten_dir=workspace.resolve(current[BAUKASTEN_DIR_KEY]),
+        fachinhalte_dir=workspace.resolve(current[FACHINHALTE_DIR_KEY]),
+        fachdidaktik_dir=workspace.resolve(current[FACHDIDAKTIK_DIR_KEY]),
+        materialien_dir=workspace.resolve(current[MATERIALIEN_DIR_KEY]),
+        kompetenz_manifest_path=workspace.resolve(manifest_raw) if manifest_raw else None,
     )
 
 
@@ -266,7 +222,7 @@ def _find_named_child(parent: Path, keywords: tuple[str, ...]) -> Path | None:
     return None
 
 
-def resolve_fachinhalte_root(unterricht_dir: Path, values: dict[str, str]) -> Path | None:
+def resolve_fachinhalte_root(unterricht_dir: Path, values: dict[str, str], workspace: WorkspacePaths) -> Path | None:
     """Löst den offiziellen "Fachinhalte"-Wurzelordner auf (z. B. für den Kompetenzgraph).
 
     Zentrale Ablösung der zuvor unabhängig in
@@ -284,10 +240,11 @@ def resolve_fachinhalte_root(unterricht_dir: Path, values: dict[str, str]) -> Pa
         unterricht_dir: Unterrichts-Basisverzeichnis, nur für den
             Baukasten-Fallback relevant.
         values: Die gespeicherten Pfadwerte (``PathValuesStore.load_values``).
+        workspace: Bezug relativer Werte (``PathValuesStore.workspace``).
 
     Ein leerer/nur-Leerzeichen-Rohwert für einen der beiden Settings-Keys
     gilt explizit als "nicht konfiguriert" (nicht als impliziter
-    Arbeitsverzeichnis-Pfad) -- `resolve_path_value("")` würde sonst auf
+    Arbeitsverzeichnis-Pfad) -- `workspace.resolve("")` würde sonst auf
     den Workspace-Wurzelordner auflösen, der zufällig existiert und ein
     Verzeichnis ist, und damit fälschlich als gültiger Treffer durchgehen.
 
@@ -296,13 +253,13 @@ def resolve_fachinhalte_root(unterricht_dir: Path, values: dict[str, str]) -> Pa
         die Konfiguration noch die Fallback-Suche etwas Gültiges liefert.
     """
     baukasten_raw = values.get(BAUKASTEN_DIR_KEY, "").strip()
-    baukasten_dir = resolve_path_value(baukasten_raw) if baukasten_raw else None
+    baukasten_dir = workspace.resolve(baukasten_raw) if baukasten_raw else None
     if baukasten_dir is None or not baukasten_dir.exists() or not baukasten_dir.is_dir():
         baukasten_dir = unterricht_dir.parent / "30 Baukasten"
 
     fachinhalte_raw = values.get(FACHINHALTE_DIR_KEY, "").strip()
     if fachinhalte_raw:
-        fachinhalte_candidate = resolve_path_value(fachinhalte_raw)
+        fachinhalte_candidate = workspace.resolve(fachinhalte_raw)
         if fachinhalte_candidate.exists() and fachinhalte_candidate.is_dir():
             return fachinhalte_candidate
     return _find_named_child(baukasten_dir, ("34 fachinhalte", "34 fachenhalte"))
@@ -330,7 +287,7 @@ def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None
     """
     issues: list[PathIssue] = []
 
-    value_by_key: dict[str, Path] = {
+    value_by_key: dict[str, Path | None] = {
         UNTERRICHT_DIR_KEY: paths.unterricht_dir,
         CALENDAR_DIR_KEY: paths.calendar_dir,
         BAUKASTEN_DIR_KEY: paths.baukasten_dir,
@@ -341,19 +298,21 @@ def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None
     }
 
     for field in PATH_FIELD_DEFINITIONS:
+        path = value_by_key[field.key]
+        if path is None or (field.optional and raw_values is not None and not raw_values.get(field.key, "").strip()):
+            continue  # optionales Feld leer: es gilt das Mitgelieferte
         if raw_values is not None and not raw_values.get(field.key, "").strip():
             issues.append(
                 PathIssue(
                     key=field.key,
                     label=field.label,
-                    path=value_by_key[field.key],
+                    path=path,
                     message=f"{field.label} ist nicht konfiguriert.",
                     pick_title=field.pick_title,
                 )
             )
             continue
 
-        path = value_by_key[field.key]
         if not path.exists():
             issues.append(
                 PathIssue(
