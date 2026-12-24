@@ -41,7 +41,7 @@ from kursplaner.infrastructure.repositories.plan_table_markdown_io import (
     load_last_plan_table,
     save_plan_table,
 )
-from kursplaner.infrastructure.storage import atomic_write_text, read_text
+from kursplaner.infrastructure.storage import atomic_write_text, ensure_dir, read_text
 
 __all__ = [
     "PLAN_DATE_RE",
@@ -274,7 +274,8 @@ def new_lesson_path(plan_dir: Path, suffix: str = ".md") -> Path:
     Returns:
         Kollisionsfreier Pfad im Einheitenverzeichnis.
     """
-    stunden_dir = resolve_lesson_dir(plan_dir, create_if_missing=True)
+    stunden_dir = resolve_lesson_dir(plan_dir)
+    ensure_dir(stunden_dir)
     return stunden_dir / f"{generate_random_lesson_stem(managed_lesson_stems(plan_dir))}{suffix}"
 
 

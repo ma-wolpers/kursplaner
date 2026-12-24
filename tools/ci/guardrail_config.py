@@ -32,7 +32,7 @@ GUARDRAIL_RELEVANT_PATHS = {
     "bw_libs/ui_contract/keybinding.py",
     "bw_libs/ui_contract/hsm.py",
     "bw_libs/ui_contract/laufkern.py",
-    "bw_libs/app_paths.py",
+    "kursplaner/infrastructure/storage.py",
     "tools/ci/check_ai_guardrails.py",
     "tools/ci/guardrail_config.py",
     "tools/ci/guardrail_support.py",
@@ -150,7 +150,7 @@ CHANGELOG_CODEV_RELEVANT_PATHS = {
     "bw_libs/ui_contract/keybinding.py",
     "bw_libs/ui_contract/hsm.py",
     "bw_libs/ui_contract/laufkern.py",
-    "bw_libs/app_paths.py",
+    "kursplaner/infrastructure/storage.py",
 }
 
 

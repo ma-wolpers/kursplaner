@@ -14,6 +14,7 @@ from kursplaner.core.config.app_state_store import AppStateStore
 from kursplaner.core.config.path_store import PathValuesStore
 from kursplaner.core.config.settings import SCRIPT_DIR
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
+from kursplaner.infrastructure.config.daily_log_archive import FileDailyLogArchive
 from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument
 from kursplaner.infrastructure.config.school_wide_cancellations_store import (
     STORE_FILE,
@@ -26,12 +27,13 @@ __all__ = ["SettingsStores", "build_settings_stores", "default_config_dir"]
 
 @dataclass(frozen=True)
 class SettingsStores:
-    """Alle Stores über den Einstellungsdateien eines Programmordners."""
+    """Alle Stores über den Dateien unter ``config/`` eines Programmordners (Einstellungen, Logs)."""
 
     ui_preferences: UiPreferencesStore
     path_values: PathValuesStore
     app_state: AppStateStore
     school_wide_cancellations: FileSchoolWideCancellationsStore
+    daily_log_archive: FileDailyLogArchive
 
 
 def default_config_dir() -> Path:
@@ -58,4 +60,5 @@ def build_settings_stores(config_dir: Path | None = None) -> SettingsStores:
             default_path=default_store_path(),
             legacy_path=config_dir / STORE_FILE,
         ),
+        daily_log_archive=FileDailyLogArchive(config_dir / "logs"),
     )

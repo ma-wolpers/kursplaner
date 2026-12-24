@@ -82,9 +82,10 @@ def is_valid_unterricht_link(link: Path | None) -> bool:
     return is_lesson_dir_name(link.parent.name)
 
 
-def resolve_lesson_dir(plan_dir: Path, *, create_if_missing: bool = False) -> Path:
-    """Resolves the managed lesson directory for a plan (`Einheiten`)."""
-    primary = plan_dir / LESSON_DIR_PRIMARY
-    if create_if_missing:
-        primary.mkdir(parents=True, exist_ok=True)
-    return primary
+def resolve_lesson_dir(plan_dir: Path) -> Path:
+    """Pfad des verwalteten Einheitenordners eines Plans (`Einheiten`), reine Pfadarithmetik.
+
+    Angelegt wird der Ordner nur von der Infrastruktur (``ensure_dir`` beim Erzeugen
+    einer Einheit); der Kern greift nicht auf das Dateisystem zu (Prinzip F).
+    """
+    return plan_dir / LESSON_DIR_PRIMARY

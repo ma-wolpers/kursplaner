@@ -4,9 +4,13 @@ import json
 from datetime import date, timedelta
 from pathlib import Path
 
+import pytest
+
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.ports.repositories import LessonLoadOutcome
+from kursplaner.core.ports.storage_errors import StorageExistsError
 from kursplaner.core.usecases.daily_course_log_usecase import DailyCourseLogUseCase
+from kursplaner.infrastructure.config.daily_log_archive import FileDailyLogArchive
 from tests.day_column_factory import make_day_column
 
 
@@ -93,8 +97,7 @@ def test_daily_export_includes_only_today_and_future_and_expands_hours(tmp_path,
             }
         },
     )
-    usecase = DailyCourseLogUseCase(plan_repo=plan_repo, lesson_repo=lesson_repo)
-    monkeypatch.setattr(DailyCourseLogUseCase, "_log_dir", staticmethod(lambda: tmp_path / "logs"))
+    usecase = DailyCourseLogUseCase(plan_repo=plan_repo, lesson_repo=lesson_repo, archive=FileDailyLogArchive(tmp_path / "logs"))
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
 
@@ -132,8 +135,8 @@ def test_daily_export_writes_max_one_file_per_day(tmp_path, monkeypatch):
             links_by_row={0: lesson_path},
             yaml_by_path={lesson_path: {"Stundentyp": "Unterricht", "Dauer": "1", "Stundenthema": "Test"}},
         ),
+        archive=FileDailyLogArchive(tmp_path / "logs"),
     )
-    monkeypatch.setattr(DailyCourseLogUseCase, "_log_dir", staticmethod(lambda: tmp_path / "logs"))
 
     first = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
     second = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
@@ -159,8 +162,8 @@ def test_daily_export_includes_ausfall_without_lesson_link(tmp_path, monkeypatch
     usecase = DailyCourseLogUseCase(
         plan_repo=_FakePlanRepo([table]),
         lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}),
+        archive=FileDailyLogArchive(tmp_path / "logs"),
     )
-    monkeypatch.setattr(DailyCourseLogUseCase, "_log_dir", staticmethod(lambda: tmp_path / "logs"))
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
 
@@ -189,8 +192,8 @@ def test_daily_export_marks_ferien_rows(tmp_path, monkeypatch):
     usecase = DailyCourseLogUseCase(
         plan_repo=_FakePlanRepo([table]),
         lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}),
+        archive=FileDailyLogArchive(tmp_path / "logs"),
     )
-    monkeypatch.setattr(DailyCourseLogUseCase, "_log_dir", staticmethod(lambda: tmp_path / "logs"))
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
 
@@ -223,8 +226,8 @@ def test_daily_export_serializes_paths_workspace_relative(tmp_path, monkeypatch)
             links_by_row={0: lesson_path},
             yaml_by_path={lesson_path: {"Stundentyp": "Unterricht", "Dauer": "1", "Stundenthema": "Relativ"}},
         ),
+        archive=FileDailyLogArchive(tmp_path / "logs"),
     )
-    monkeypatch.setattr(DailyCourseLogUseCase, "_log_dir", staticmethod(lambda: tmp_path / "logs"))
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
     payload = json.loads(result.log_path.read_text(encoding="utf-8"))
@@ -255,3 +258,58 @@ def test_daily_log_cells_show_title_of_net_linked_goals_and_competences():
     assert cells["Stundenziel"] == "Terme aufstellen"
     assert cells["Kompetenzen"] == ["Algorithmen entwerfen", "K2"]
     assert cells["Material"] == ["[[Material/AB.pdf|AB 1]]"]
+
+
+class _RacingArchive:
+    """Archiv, in dem zwischen Prüfen und Schreiben eine zweite Instanz das Tageslog anlegt."""
+
+    def __init__(self, log_dir):
+        self._inner = FileDailyLogArchive(log_dir)
+        self.writes = 0
+
+    def log_location(self, day):
+        return self._inner.log_location(day)
+
+    def has_log(self, day):
+        return False
+
+    def write_log(self, day, payload):
+        self.writes += 1
+        raise StorageExistsError("schon da")
+
+
+def test_existing_daily_log_is_never_replaced(tmp_path):
+    today = date(2026, 3, 31)
+    archive = FileDailyLogArchive(tmp_path / "logs")
+    target = archive.log_location(today)
+    target.parent.mkdir(parents=True)
+    target.write_text("alt", encoding="utf-8")
+    usecase = DailyCourseLogUseCase(
+        plan_repo=_FakePlanRepo([]), lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}), archive=archive
+    )
+
+    result = usecase.export_for_day(unterricht_dir=tmp_path, export_day=today)
+
+    assert result.created is False
+    assert target.read_text(encoding="utf-8") == "alt"
+    assert target.name == "daily_courses_2026-03-31.json"
+
+
+def test_daily_log_overtaken_by_second_instance_reports_not_created(tmp_path):
+    archive = _RacingArchive(tmp_path / "logs")
+    usecase = DailyCourseLogUseCase(
+        plan_repo=_FakePlanRepo([]), lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}), archive=archive
+    )
+
+    result = usecase.export_for_day(unterricht_dir=tmp_path, export_day=date(2026, 3, 31))
+
+    assert result.created is False
+    assert archive.writes == 1
+
+
+def test_daily_log_bytes_match_previous_format(tmp_path):
+    archive = FileDailyLogArchive(tmp_path / "logs")
+    archive.write_log(date(2026, 3, 31), {"a": "ä", "b": [1]})
+    assert archive.log_location(date(2026, 3, 31)).read_bytes() == '{\n  "a": "ä",\n  "b": [\n    1\n  ]\n}'.encode()
+    with pytest.raises(StorageExistsError):
+        archive.write_log(date(2026, 3, 31), {})

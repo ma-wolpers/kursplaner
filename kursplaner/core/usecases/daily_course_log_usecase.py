@@ -4,14 +4,14 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
-from bw_libs.app_paths import atomic_write_json
 from kursplaner.core.config.path_store import serialize_workspace_relative_path
-from kursplaner.core.config.settings import SCRIPT_DIR
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_yaml_policy import LIST_FIELDS
 from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date, read_yaml_oberthema
 from kursplaner.core.domain.wiki_links import wiki_link_display_text
+from kursplaner.core.ports.daily_log_archive import DailyLogArchive
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository
+from kursplaner.core.ports.storage_errors import StorageExistsError
 
 
 @dataclass(frozen=True)
@@ -28,7 +28,6 @@ class DailyCourseLogResult:
 class DailyCourseLogUseCase:
     """Erzeugt pro Kalendertag einen JSON-Snapshot aller aktuellen Kurse."""
 
-    _LOG_FILENAME_PREFIX = "daily_courses_"
     _FIELDS: tuple[str, ...] = (
         "datum",
         "stunden",
@@ -47,20 +46,17 @@ class DailyCourseLogUseCase:
     # wie beim Oberthema den Anzeigetext.
     _LINK_DISPLAY_FIELDS: frozenset[str] = frozenset({"Stundenziel", "Kompetenzen"})
 
-    def __init__(self, plan_repo: PlanRepository, lesson_repo: LessonRepository):
-        """Initialisiert den Use Case mit Port-basierten Repositories."""
+    def __init__(self, plan_repo: PlanRepository, lesson_repo: LessonRepository, archive: DailyLogArchive):
+        """Initialisiert den Use Case mit Port-basierten Repositories.
+
+        Args:
+            plan_repo: Liefert die Pläne des Unterrichtsordners.
+            lesson_repo: Liefert die Einheiten-Daten.
+            archive: Ablage der Tageslogs (eine Datei pro Tag, nie überschrieben).
+        """
         self.plan_repo = plan_repo
         self.lesson_repo = lesson_repo
-
-    @staticmethod
-    def _log_dir() -> Path:
-        """Liefert den fixen Ablageordner der Daily-Log-Dateien."""
-        return SCRIPT_DIR / "config" / "logs"
-
-    @classmethod
-    def _log_path_for_day(cls, day: date) -> Path:
-        """Liefert den Log-Dateipfad für ein Tagesdatum."""
-        return cls._log_dir() / f"{cls._LOG_FILENAME_PREFIX}{day.isoformat()}.json"
+        self._archive = archive
 
     @staticmethod
     def _normalize_value(value: object) -> str | list[str]:
@@ -188,21 +184,25 @@ class DailyCourseLogUseCase:
         return payload, course_count, unit_count
 
     def export_for_day(self, unterricht_dir: Path, export_day: date | None = None) -> DailyCourseLogResult:
-        """Schreibt das Tageslog für den gegebenen Unterrichtsordner."""
+        """Schreibt das Tageslog für den gegebenen Unterrichtsordner, höchstens einmal pro Tag.
+
+        Gibt es für den Tag schon ein Tageslog (vorher geprüft oder beim Schreiben von
+        einer zweiten Instanz überholt), bleibt es unangetastet: ``created=False``.
+
+        Raises:
+            StorageError: Prüfen oder Schreiben der Ablage ist gescheitert.
+        """
         day = export_day or date.today()
-        log_path = self._log_path_for_day(day)
-        if log_path.exists():
-            return DailyCourseLogResult(
-                export_day=day,
-                log_path=log_path,
-                created=False,
-                course_count=0,
-                unit_count=0,
-            )
+        log_path = self._archive.log_location(day)
+        not_created = DailyCourseLogResult(export_day=day, log_path=log_path, created=False, course_count=0, unit_count=0)
+        if self._archive.has_log(day):
+            return not_created
 
         payload, course_count, unit_count = self._build_payload(unterricht_dir=unterricht_dir, export_day=day)
-        log_path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_json(log_path, payload)
+        try:
+            self._archive.write_log(day, payload)
+        except StorageExistsError:
+            return not_created
 
         return DailyCourseLogResult(
             export_day=day,

@@ -69,7 +69,7 @@ def main() -> int:
     _read("bw_libs/ui_contract/keybinding.py")
     _read("bw_libs/ui_contract/hsm.py")
     _read("bw_libs/ui_contract/laufkern.py")
-    _read("bw_libs/app_paths.py")
+    _read("kursplaner/infrastructure/storage.py")
 
     _check_main_window_intent_delegation(errors)
     _check_lesson_index_observability(errors)

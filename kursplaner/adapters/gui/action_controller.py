@@ -395,7 +395,7 @@ class MainWindowActionController:
         if table is None:
             return []
 
-        lesson_dir = resolve_lesson_dir(table.markdown_path.parent, create_if_missing=False)
+        lesson_dir = resolve_lesson_dir(table.markdown_path.parent)
         if not lesson_dir.exists() or not lesson_dir.is_dir():
             return []
 

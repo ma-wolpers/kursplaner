@@ -549,6 +549,7 @@ def build_gui_dependencies(
     daily_course_log_usecase = DailyCourseLogUseCase(
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
+        archive=settings.daily_log_archive,
     )
     daily_log_state_usecase = DailyLogStateUseCase(settings.app_state)
     mark_unit_as_ub_usecase = MarkUnitAsUbUseCase(
