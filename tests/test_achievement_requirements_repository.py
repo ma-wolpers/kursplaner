@@ -3,6 +3,7 @@ import json
 import pytest
 
 from kursplaner.core.domain.achievement_requirements import AchievementRequirementsParseError, AchievementTargets
+from kursplaner.core.ports.storage_errors import StorageMissingError
 from kursplaner.core.usecases.query_ub_achievements_usecase import QueryUbAchievementsUseCase
 from kursplaner.infrastructure.repositories.achievement_requirements_repository import (
     FileSystemAchievementRequirementsRepository,
@@ -44,23 +45,27 @@ def test_default_resource_file_has_no_grade_groups_for_other_subjects():
         assert requirements[subject].grade_groups == ()
 
 
-def test_load_requirements_reads_and_parses_custom_file(tmp_path, monkeypatch):
-    custom_path = tmp_path / "requirements.json"
-    custom_path.write_text(
-        json.dumps({"Pädagogik": {"targets": {"half": 5, "full": 9}, "grade_groups": []}}),
-        encoding="utf-8",
-    )
-    repo = FileSystemAchievementRequirementsRepository()
-    monkeypatch.setattr(FileSystemAchievementRequirementsRepository, "_RESOURCE_PATH", custom_path)
+def test_load_requirements_reads_and_parses_custom_file():
+    content = json.dumps({"Pädagogik": {"targets": {"half": 5, "full": 9}, "grade_groups": []}})
+    names: list[str] = []
+
+    def read_resource(name: str) -> str:
+        names.append(name)
+        return content
+
+    repo = FileSystemAchievementRequirementsRepository(read_resource)
 
     requirements = repo.load_requirements()
 
     assert requirements["Pädagogik"].targets == AchievementTargets(half=5, full=9, ubplus=None, bub=None)
+    assert names == ["achievements/requirements.json"]
 
 
-def test_load_requirements_raises_when_file_missing(tmp_path, monkeypatch):
-    repo = FileSystemAchievementRequirementsRepository()
-    monkeypatch.setattr(FileSystemAchievementRequirementsRepository, "_RESOURCE_PATH", tmp_path / "missing.json")
+def test_load_requirements_raises_when_file_missing():
+    def read_resource(name: str) -> str:
+        raise StorageMissingError(name)
+
+    repo = FileSystemAchievementRequirementsRepository(read_resource)
 
     with pytest.raises(AchievementRequirementsParseError):
         repo.load_requirements()

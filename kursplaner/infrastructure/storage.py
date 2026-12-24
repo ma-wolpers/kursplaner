@@ -7,6 +7,14 @@ Jede Funktion hier delegiert an die gleichnamige Funktion von ``bw_gui.files`` u
 ``__cause__``). Repositories greifen nur hierüber auf Dateien zu, damit keine Port-Methode
 die Übersetzung vergessen kann. Signaturen und Verhalten sind die von ``bw_gui.files``
 (Contract: bw-gui ``docs/FILE_SERVICE_CONTRACT.md``).
+
+Einzige Stelle der Infrastruktur, die ``bw_gui.files`` importiert: Auch der
+Export-Publisher bekommt ``ExportService``/``bytes_writer`` von hier, und die gebündelten
+Programmdateien unter ``kursplaner/resources`` (Schriften, Kompetenzkataloge,
+Achievement-Vorgaben) liest die Infrastruktur nur über :func:`read_resource_bytes`,
+:func:`read_resource_text` und :func:`resource_path` (``AssetRoot``, Ausnahmeklasse 4 von
+Prinzip F: nur lesend). Die GUI liest ihre eigenen Ressourcen (Icons, Tastenkürzel) über
+eigene ``AssetRoot``-Ordner, weil sie die Infrastruktur nicht importiert.
 """
 
 from __future__ import annotations
@@ -14,20 +22,26 @@ from __future__ import annotations
 import functools
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import ParamSpec, TypeVar
 
 from bw_gui import files
-from bw_gui.files import ExternalOpener, FileAlreadyExistsError, FileMissingError, FileServiceError, OnExisting
+from bw_gui.files import AssetRoot, ExternalOpener, FileAlreadyExistsError, FileMissingError, FileServiceError
+from bw_gui.files import ExportService as ExportService
+from bw_gui.files import OnExisting as OnExisting
+from bw_gui.files import bytes_writer as bytes_writer
 
 from kursplaner.core.ports.storage_errors import StorageError, StorageExistsError, StorageMissingError
 
 __all__ = [
     "APP_ID",
     "EXPORT_KINDS",
+    "ExportService",
     "OnExisting",
     "atomic_write_bytes",
     "atomic_write_json",
     "atomic_write_text",
+    "bytes_writer",
     "configure_file_layer",
     "copy_file",
     "delete_file",
@@ -38,8 +52,11 @@ __all__ = [
     "port_errors",
     "read_bytes",
     "read_json_or_default",
+    "read_resource_bytes",
+    "read_resource_text",
     "read_text",
     "read_text_or_default",
+    "resource_path",
 ]
 
 APP_ID = "Kursplaner"
@@ -102,3 +119,52 @@ delete_file = _translated(files.delete_file)
 delete_tree = _translated(files.delete_tree)
 copy_file = _translated(files.copy_file)
 file_entry = _translated(files.file_entry)
+
+
+_RESOURCES = AssetRoot(__file__, "../resources")
+"""Gebündelte Programmdateien der Infrastruktur (``kursplaner/resources``); einzige Ortsangabe."""
+
+
+def read_resource_bytes(name: str) -> bytes:
+    """Inhalt der gebündelten Datei *name* (relativ zu ``kursplaner/resources``, prozessweit gecacht).
+
+    Args:
+        name: Pfad unterhalb von ``kursplaner/resources``, z. B. ``"fonts/DejaVuSans.ttf"``.
+
+    Returns:
+        Die Bytes der Datei.
+
+    Raises:
+        StorageMissingError: Die Datei gehört zum Programm, fehlt aber (beschädigte Installation).
+        StorageError: Sie ist nicht lesbar.
+        ValueError: *name* verlässt den Ressourcen-Ordner (Programmierfehler).
+    """
+    with port_errors():
+        return _RESOURCES.read_bytes(name)
+
+
+def read_resource_text(name: str) -> str:
+    """Gebündelte Datei *name* als UTF-8-Text (Zeilenenden vereinheitlicht); Fehler wie :func:`read_resource_bytes`.
+
+    Raises:
+        StorageError: Zusätzlich, wenn die Datei kein gültiges UTF-8 ist (Fassaden-Regel aus §43).
+    """
+    with port_errors():
+        try:
+            return _RESOURCES.read_text(name)
+        except UnicodeDecodeError as exc:
+            raise StorageError(f"Die Programmdatei „{name}“ ist kein UTF-8-Text.") from exc
+
+
+def resource_path(name: str) -> Path:
+    """Pfad der vorhandenen gebündelten Datei *name*, wo ein Pfad gebraucht wird.
+
+    Beispiel: das Standard-Kompetenzmanifest, dessen Einträge relativ zu seinem Ordner
+    aufgelöst werden, genau wie bei einem eingestellten Manifest außerhalb des Programms.
+
+    Raises:
+        StorageMissingError: Die Datei fehlt.
+        ValueError: *name* verlässt den Ressourcen-Ordner (Programmierfehler).
+    """
+    with port_errors():
+        return _RESOURCES.path_for_library(name)

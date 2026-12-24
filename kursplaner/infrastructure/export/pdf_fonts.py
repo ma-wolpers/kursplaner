@@ -14,15 +14,23 @@ der Sonderzeichen unbemerkt zerstören würde.
 ``reportlab`` wird erst in `register_pdf_fonts` importiert, damit dieses Modul
 wie die Renderer auch ohne installiertes ``reportlab`` importierbar bleibt
 (Verfügbarkeitsprüfung in ``wiring.py``).
+
+Die Schriftdateien liest das Modul über die Fassade (``read_resource_bytes``, gebündelte
+Programmdateien, Prinzip F) und übergibt sie reportlab aus dem Speicher: kein Pfad,
+kein offener Datei-Handle.
 """
 
 from __future__ import annotations
 
+import io
+from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 
-FONTS_DIR = Path(__file__).resolve().parents[2] / "resources" / "fonts"
-"""Ablageort der gebündelten Schriftdateien (`kursplaner/resources/fonts`)."""
+from kursplaner.core.ports.storage_errors import StorageMissingError
+from kursplaner.infrastructure.storage import read_resource_bytes
+
+FONTS_RESOURCE_DIR = "fonts"
+"""Unterordner der gebündelten Schriftdateien in ``kursplaner/resources``."""
 
 FONT_FAMILY = "DejaVuSans"
 
@@ -52,7 +60,12 @@ class PdfFonts:
     bold_italic: str = "DejaVuSans-BoldOblique"
 
 
-def register_pdf_fonts(fonts_dir: Path = FONTS_DIR) -> PdfFonts:
+def _read_bundled_font(file_name: str) -> bytes:
+    """Bytes der gebündelten Schriftdatei *file_name* (prozessweit gecacht)."""
+    return read_resource_bytes(f"{FONTS_RESOURCE_DIR}/{file_name}")
+
+
+def register_pdf_fonts(read_font: Callable[[str], bytes] = _read_bundled_font) -> PdfFonts:
     """Registriert DejaVu Sans (alle vier Schnitte) bei reportlab, idempotent.
 
     Registriert jede Schrift nur einmal pro Prozess und meldet die Familie per
@@ -60,7 +73,9 @@ def register_pdf_fonts(fonts_dir: Path = FONTS_DIR) -> PdfFonts:
     die DejaVu-Schnitte statt auf Helvetica abgebildet werden.
 
     Args:
-        fonts_dir: Verzeichnis mit den Schriftdateien (für Tests überschreibbar).
+        read_font: Liefert die Bytes einer Schriftdatei zu ihrem Dateinamen und wirft
+            ``StorageMissingError``, wenn sie fehlt (für Tests austauschbar). Alle vier
+            Dateien werden bei jedem Aufruf geprüft; die gebündelten sind gecacht.
 
     Returns:
         Die zu verwendenden Schriftnamen.
@@ -73,10 +88,16 @@ def register_pdf_fonts(fonts_dir: Path = FONTS_DIR) -> PdfFonts:
         fonts = register_pdf_fonts()
         ParagraphStyle("X", fontName=fonts.regular)
     """
-    missing = [name for name in FONT_FILES.values() if not (fonts_dir / name).is_file()]
+    font_bytes: dict[str, bytes] = {}
+    missing: list[str] = []
+    for font_name, file_name in FONT_FILES.items():
+        try:
+            font_bytes[font_name] = read_font(file_name)
+        except StorageMissingError:
+            missing.append(file_name)
     if missing:
         raise RuntimeError(
-            f"PDF-Schriftdateien fehlen in {fonts_dir}: {', '.join(missing)}. "
+            f"PDF-Schriftdateien fehlen in kursplaner/resources/{FONTS_RESOURCE_DIR}: {', '.join(missing)}. "
             "Siehe kursplaner/resources/fonts/SOURCE.md zur Wiederherstellung."
         )
 
@@ -84,9 +105,9 @@ def register_pdf_fonts(fonts_dir: Path = FONTS_DIR) -> PdfFonts:
     from reportlab.pdfbase.ttfonts import TTFont  # type: ignore[import-not-found]
 
     registered = set(pdfmetrics.getRegisteredFontNames())
-    for font_name, file_name in FONT_FILES.items():
+    for font_name in FONT_FILES:
         if font_name not in registered:
-            pdfmetrics.registerFont(TTFont(font_name, str(fonts_dir / file_name)))
+            pdfmetrics.registerFont(TTFont(font_name, io.BytesIO(font_bytes[font_name])))
 
     fonts = PdfFonts()
     pdfmetrics.registerFontFamily(

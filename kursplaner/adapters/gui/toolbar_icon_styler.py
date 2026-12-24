@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from pathlib import Path
+import base64
 
+from bw_gui.files import AssetRoot, FileServiceError
 from bw_gui.runtime import ui
 from bw_gui.theming import icon_button, recolor_photo, recolor_photo_token, retain_icon_override
 
@@ -29,6 +30,10 @@ _ALTERNATE_ICON_STYLE: dict[str, str] = {
 }
 
 
+_TOOLBAR_ICONS = AssetRoot(__file__, "../../../assets/toolbar")
+"""Gebündelte Toolbar-Icons (nur lesend über ``AssetRoot``, Ausnahmeklasse 4 von Prinzip F)."""
+
+
 class ToolbarIconStyler:
     """Manages toolbar icon loading, tinting, and state-based icon overrides.
 
@@ -47,11 +52,6 @@ class ToolbarIconStyler:
         """Store the app reference; icon loading is deferred until first use."""
         self.app = app
         self._base_icons: dict[str, ui.PhotoImage] = {}
-
-    @staticmethod
-    def _icon_dir() -> Path:
-        """Return the absolute path to the toolbar assets directory."""
-        return Path(__file__).resolve().parents[3] / "assets" / "toolbar"
 
     @staticmethod
     def _icon_file_by_action() -> dict[str, str]:
@@ -88,15 +88,15 @@ class ToolbarIconStyler:
         """Load all base (uncolored) PNG icons from disk on first call."""
         if self._base_icons:
             return
-        icon_dir = self._icon_dir()
         for icon_key, filename in self._icon_file_by_action().items():
             if not filename:
                 continue
-            icon_path = icon_dir / filename
-            if not icon_path.exists() or not icon_path.is_file():
+            try:
+                png = _TOOLBAR_ICONS.read_bytes(filename)
+            except FileServiceError:
                 continue
             try:
-                self._base_icons[icon_key] = ui.PhotoImage(file=str(icon_path))
+                self._base_icons[icon_key] = ui.PhotoImage(format="png", data=base64.b64encode(png))
             except ui.TclError:
                 continue
 

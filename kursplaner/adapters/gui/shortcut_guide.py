@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from bw_gui.contracts import KeySpec, Mod
+from bw_gui.files import AssetRoot
 from bw_gui.shortcuts import humanize_shortcut
 
 
@@ -51,17 +51,17 @@ def binding_metadata(payload: Mapping[str, object]) -> dict[str, str]:
     return {str(key): str(value) for key, value in payload.items()}
 
 
-def shortcut_guide_path() -> Path:
-    """Liefert den kanonischen Pfad der Shortcut-Guide-JSON."""
-    return Path(__file__).resolve().parents[2] / "resources" / "shortcuts" / "shortcut_guide.json"
+_SHORTCUT_RESOURCES = AssetRoot(__file__, "../../resources/shortcuts")
+"""Gebündelte Tastenkürzel-Definitionen (nur lesend, Ausnahmeklasse 4 von Prinzip F); einziger Besitzer des Ordners."""
+
+SHORTCUT_GUIDE_NAME = "shortcut_guide.json"
 
 
 def load_shortcut_guide_entries() -> tuple[ShortcutGuideEntry, ...]:
     """Laedt und validiert die Shortcut-Definitionen aus der JSON-Ressource."""
-    path = shortcut_guide_path()
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload = json.loads(_SHORTCUT_RESOURCES.read_text(SHORTCUT_GUIDE_NAME))
     if not isinstance(payload, list):
-        raise ValueError(f"Shortcut-Guide muss eine Liste sein: {path}")
+        raise ValueError(f"Shortcut-Guide muss eine Liste sein: {SHORTCUT_GUIDE_NAME}")
 
     entries: list[ShortcutGuideEntry] = []
     required_fields = (

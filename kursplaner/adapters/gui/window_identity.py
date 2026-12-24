@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from bw_gui.files import AssetRoot, FileServiceError
 from bw_gui.runtime import ui
 
 APP_USER_MODEL_ID = "7thCloud.Kursplaner.2026.03"
@@ -81,14 +82,18 @@ def _apply_taskbar_icon_winapi(window: ui.Misc, icon_path: Path) -> None:
         return
 
 
+_APP_ASSETS = AssetRoot(__file__, "../../../assets")
+"""Gebündelte Programmdateien im Repo-Ordner ``assets`` (nur lesend, Ausnahmeklasse 4 von Prinzip F)."""
+
+APP_ICON_NAME = "app.ico"
+
+
 def _find_icon_path() -> Path | None:
-    """Sucht assets/app.ico robust relativ zur aktuellen Modulposition."""
-    module_path = Path(__file__).resolve()
-    for base in module_path.parents:
-        candidate = base / "assets" / "app.ico"
-        if candidate.exists():
-            return candidate
-    return None
+    """Pfad von ``assets/app.ico`` für Tk/WinAPI (brauchen einen Pfad) oder ``None``, wenn es fehlt."""
+    try:
+        return _APP_ASSETS.path_for_library(APP_ICON_NAME)
+    except FileServiceError:
+        return None
 
 
 def configure_windows_process_identity() -> None:

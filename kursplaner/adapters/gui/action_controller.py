@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import base64
 import pathlib
 from datetime import date
 from typing import Callable
 
 from bw_gui.contracts import EventResult
+from bw_gui.files import AssetRoot, FileServiceError
 from bw_gui.runtime import (
     WidgetShortcutBinder,
     WindowShortcutBinder,
@@ -75,11 +77,15 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
 )
 from kursplaner.core.domain.yaml_registry import parse_stufe
 from kursplaner.core.flows.lesson_transfer_flow import LessonTransferFlowWriteRequest
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.plan_commands_usecase import PINNED_UNITS_HINT
 from kursplaner.core.usecases.query_ub_achievements_usecase import (
     UbAchievementsResult,
     group_achievements_by_domain,
 )
+
+_ACHIEVEMENT_ICONS = AssetRoot(__file__, "../../../assets/achievements")
+"""Gebündelte Achievement-Icons je Fach (nur lesend über ``AssetRoot``, Ausnahmeklasse 4 von Prinzip F)."""
 
 
 class MainWindowActionController:
@@ -153,10 +159,6 @@ class MainWindowActionController:
         return infer_workspace_root_from_path(path)
 
     @staticmethod
-    def _achievement_icon_dir() -> pathlib.Path:
-        return pathlib.Path(__file__).resolve().parents[3] / "assets" / "achievements"
-
-    @staticmethod
     def _achievement_icon_file_by_domain() -> dict[str, str]:
         return {
             "Pädagogik": "ac_paedagogik.png",
@@ -177,12 +179,12 @@ class MainWindowActionController:
         if not filename:
             return None
 
-        icon_path = self._achievement_icon_dir() / filename
-        if not icon_path.exists() or not icon_path.is_file():
-            return None
-
         try:
-            icon = ui.PhotoImage(file=str(icon_path))
+            png = _ACHIEVEMENT_ICONS.read_bytes(filename)
+        except FileServiceError:
+            return None
+        try:
+            icon = ui.PhotoImage(format="png", data=base64.b64encode(png))
         except ui.TclError:
             return None
 
@@ -416,10 +418,10 @@ class MainWindowActionController:
         return shadow_files
 
     def _shadow_preview_text(self, path: pathlib.Path) -> str:
-        """Lädt den vollständigen Markdown-Inhalt einer Schatteneinheit inkl. YAML."""
+        """Lädt den vollständigen Markdown-Inhalt einer Schatteneinheit inkl. YAML (über den Datei-Port)."""
         try:
-            return path.read_text(encoding="utf-8")
-        except Exception as exc:
+            return self._lesson_transfer.read_lesson_content(path)
+        except StorageError as exc:
             return f"Datei konnte nicht gelesen werden:\n{path}\n\n{exc}"
 
     def show_shadow_lessons(self):

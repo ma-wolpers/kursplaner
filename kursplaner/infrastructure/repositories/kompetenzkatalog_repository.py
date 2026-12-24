@@ -11,14 +11,14 @@ from kursplaner.core.domain.kompetenzkatalog import (
     parse_kompetenzkatalog,
 )
 from kursplaner.core.ports.storage_errors import StorageMissingError
-from kursplaner.infrastructure.storage import read_text
+from kursplaner.infrastructure.storage import read_text, resource_path
 
 
 class FileSystemKompetenzkatalogRepository:
     """Laedt Kompetenzkataloge und Manifest aus Ressourcen-JSON-Dateien."""
 
-    _RESOURCE_DIR = Path(__file__).resolve().parents[2] / "resources" / "kompetenzkataloge"
-    _MANIFEST_NAME = "catalog_manifest.json"
+    BUNDLED_MANIFEST = "kompetenzkataloge/catalog_manifest.json"
+    """Gebündeltes Standard-Manifest, relativ zu ``kursplaner/resources``."""
 
     def __init__(self, path_values: PathValuesStore) -> None:
         """Bindet das Repository an die gespeicherten Pfade (konfigurierbares Manifest)."""
@@ -29,7 +29,7 @@ class FileSystemKompetenzkatalogRepository:
         configured = values.get(KOMPETENZ_MANIFEST_PATH_KEY, "")
         if configured:
             return resolve_path_value(configured)
-        return self._RESOURCE_DIR / self._MANIFEST_NAME
+        return resource_path(self.BUNDLED_MANIFEST)
 
     def default_manifest_path(self) -> Path:
         """Liefert den Standardpfad der Manifestdatei."""

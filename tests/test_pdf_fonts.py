@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import hashlib
 import re
-import shutil
-from pathlib import Path
 
 import pytest
 
-from kursplaner.infrastructure.export.pdf_fonts import FONT_FILES, FONTS_DIR, PdfFonts, register_pdf_fonts
+from kursplaner.core.ports.storage_errors import StorageMissingError
+from kursplaner.infrastructure.export.pdf_fonts import FONT_FILES, PdfFonts, register_pdf_fonts
+from kursplaner.infrastructure.storage import read_resource_bytes, resource_path
 
 pytest.importorskip("reportlab")
+
+FONTS_DIR = resource_path("fonts/SOURCE.md").parent
 
 
 def test_font_files_ship_in_the_package_resources():
@@ -43,11 +45,15 @@ def test_registration_is_idempotent_and_registers_family():
     assert tt2ps("DejaVuSans", 0, 1) == "DejaVuSans-Oblique"
 
 
-def test_missing_font_file_fails_loudly(tmp_path: Path):
-    for file_name in list(FONT_FILES.values())[:-1]:
-        shutil.copy(FONTS_DIR / file_name, tmp_path / file_name)
+def test_missing_font_file_fails_loudly():
+    last = list(FONT_FILES.values())[-1]
+
+    def read_font(file_name: str) -> bytes:
+        if file_name == last:
+            raise StorageMissingError(file_name)
+        return read_resource_bytes(f"fonts/{file_name}")
 
     with pytest.raises(RuntimeError) as info:
-        register_pdf_fonts(tmp_path)
+        register_pdf_fonts(read_font)
 
     assert list(FONT_FILES.values())[-1] in str(info.value)

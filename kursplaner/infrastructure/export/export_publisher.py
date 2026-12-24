@@ -9,7 +9,8 @@ Renderer liefern fertige Bytes; dieser Adapter implementiert `ExportPublisher`:
   erst danach (nie eine halbe Datei),
 * nach einem PDF öffnet er es, wenn „PDFs nach dem Export automatisch öffnen“ an ist.
 
-Meldetexte kommen aus ``bw_gui.dialogs.export_feedback`` (alle Programme gleich).
+Meldetexte kommen aus ``bw_gui.dialogs.export_feedback`` (alle Programme gleich); den Dienst selbst
+reicht die Fassade ``infrastructure/storage`` herein (einzige ``bw_gui.files``-Stelle, §43).
 """
 
 from __future__ import annotations
@@ -18,11 +19,10 @@ from collections.abc import Callable
 from pathlib import Path
 
 from bw_gui.dialogs.export_feedback import export_error_text, post_export_error_text, published_elsewhere_text
-from bw_gui.files import ExportService, OnExisting, bytes_writer
 
 from kursplaner.core.ports.export_publisher import PublishedExport
 from kursplaner.core.ports.storage_errors import ExportFailedError
-from kursplaner.infrastructure.storage import ensure_dir
+from kursplaner.infrastructure.storage import ExportService, OnExisting, bytes_writer, ensure_dir
 
 
 class ServiceExportPublisher:

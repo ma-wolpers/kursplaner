@@ -7,6 +7,15 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Gebündelte Programmdateien über `AssetRoot` (2026-12-24, bw-gui-Plan 4.2, Kursplaner Teil 3).**
+  - Fassade `infrastructure/storage.py`: `read_resource_bytes`/`read_resource_text`/`resource_path` auf einem `AssetRoot` für `kursplaner/resources` (eine Ortsangabe statt dreier `parents[2]`-Rechnungen), Port-Fehler wie alle Lesezugriffe; reicht außerdem `ExportService`/`bytes_writer` an den Export-Publisher weiter.
+  - Eigener Regelbruch aus Teil 2 behoben: `infrastructure/export/export_publisher.py` importierte `bw_gui.files` direkt, §43 erlaubt das nur der Fassade. Neuer Test `tests/test_no_raw_file_io.py` hält die Regel fest.
+  - `pdf_fonts.register_pdf_fonts(read_font=...)`: Schriften als Bytes über `io.BytesIO` an `TTFont` (Spike: reportlab bettet sie gleich ein), keine Pfade mehr; `FONTS_DIR` entfällt (Tests über `resource_path`).
+  - `FileSystemAchievementRequirementsRepository(read_resource=...)` statt Klassen-Pfad; Tests reichen einen Leser herein statt `_RESOURCE_PATH` zu patchen. `FileSystemKompetenzkatalogRepository`: Standard-Manifest über `resource_path`.
+  - GUI: `AssetRoot` je Ordner (Toolbar, Achievement-Icons, `app.ico`, Tastenkürzel); PNGs per `PhotoImage(data=base64)`. `_find_icon_path` suchte `assets/app.ico` in allen Elternordnern, jetzt fester Ort.
+  - Schatteneinheiten-Vorschau las Unterrichtsdateien roh in der GUI (`path.read_text`, `except Exception`); jetzt `LessonTransferUseCase.read_lesson_content` (Port, `StorageError`).
+  - bw-gui `15d09c1`/`a527801`: Guard-Fehlalarme an der Quelle behoben (`TTFont(name, BytesIO)` und `ASSETS.read_text(name)` galten als Rohzugriff).
+  - Guard (Etappe A, Bericht): 14 → 1; übrig nur `core/config/settings.py` (`SCRIPT_DIR` per `__file__`, nächster Teil: Programmordner vom Startskript).
 - [intern] **Altfunde: toter PDF-Writer gelöscht, Test-Roots über bw-gui (2026-12-24, Nutzerfreigabe).**
   - `kursplaner/infrastructure/pdf/` (`SimplePdfWriter`, eigener Mini-PDF-Writer aus dem Ur-Commit) war nirgends importiert, auch nicht in Tests; alle PDFs entstehen über die reportlab-Renderer. Paket entfernt; Guard (Etappe A, Bericht) 16 → 14, Rest nur noch Assets.
   - `tests/conftest.py`: eigene Wiederholungs-Kopie `_create_tk_root` (jeder `TclError` galt als Init-Rennen) ersetzt durch `bw_gui.testing.tk_root.create_tk_root` – eine Markerliste fürs Tcl-Init-Rennen wie in Korrektor, Kartograph, Mappenblick, Namenfit; ohne Anzeige wird übersprungen, ein echter Tk-Fehler bleibt sichtbar.
