@@ -8,7 +8,12 @@ from pathlib import Path
 from bw_gui.files import AssetRoot, FileServiceError
 from bw_gui.runtime import ui
 
-APP_USER_MODEL_ID = "7thCloud.Kursplaner.2026.03"
+APP_USER_MODEL_ID = "Kursplaner.Desktop"
+"""Taskleisten-Kennung des Programms (neutral, ohne persönliche Ordner- oder Cloud-Namen).
+
+Eine Änderung trennt angeheftete Taskleisten-Symbole vom laufenden Fenster; dann einmal
+neu anheften (im CHANGELOG vermerkt).
+"""
 
 
 def _apply_taskbar_icon_winapi(window: ui.Misc, icon_path: Path) -> None:
