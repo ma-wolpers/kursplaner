@@ -1,6 +1,7 @@
 from typing import Any, cast
 
 from kursplaner.core.domain.plan_table import PlanTableData
+from kursplaner.core.ports.storage_errors import UB_FOLDER_MISSING_MESSAGE, UbFolderMissingError
 from kursplaner.core.usecases.save_cell_value_usecase import SaveCellValueResult, SaveCellValueUseCase
 
 
@@ -32,9 +33,10 @@ class _RowDisplayModeStub:
 
 
 class _UbSyncStub:
-    def __init__(self, *, save_result=True, has_ub=True):
+    def __init__(self, *, save_result=True, has_ub=True, folder_missing=False):
         self.save_result = bool(save_result)
         self.has_ub = bool(has_ub)
+        self.folder_missing = bool(folder_missing)
         self.save_calls: list[dict[str, object]] = []
         self.focus_calls: list[str] = []
 
@@ -42,15 +44,15 @@ class _UbSyncStub:
         _ = lesson_path
         return self.has_ub
 
-    def save_observation_focus(self, *, workspace_root, lesson_path, text):
-        _ = workspace_root, lesson_path
+    def save_observation_focus(self, *, lesson_path, text):
+        _ = lesson_path
+        if self.folder_missing:
+            raise UbFolderMissingError()
         self.focus_calls.append(text)
         return self.save_result
 
-    def save_list(self, *, workspace_root, lesson_path, field, entries):
-        self.save_calls.append(
-            {"workspace_root": workspace_root, "lesson_path": lesson_path, "field": field, "entries": list(entries)}
-        )
+    def save_list(self, *, lesson_path, field, entries):
+        self.save_calls.append({"lesson_path": lesson_path, "field": field, "entries": list(entries)})
         return self.save_result
 
 
@@ -198,4 +200,16 @@ def test_execute_observation_focus_fails_cleanly_without_ub_file(tmp_path):
 
     assert result.proceed is False
     assert "UB-Synchronisierung fehlgeschlagen" in str(result.error_message)
+    assert lesson_edit.set_lesson_field_calls == 0
+
+
+def test_execute_observation_focus_reports_missing_ub_folder(tmp_path):
+    """Ohne UB-Ordner landet der Weg zur Einstellung in der Meldung; nichts wird geschrieben."""
+    ub_sync = _UbSyncStub(folder_missing=True)
+
+    result, lesson_edit = _save_observation_focus(tmp_path, ub_sync)
+
+    assert not result.proceed
+    assert result.error_message == UB_FOLDER_MISSING_MESSAGE
+    assert ub_sync.focus_calls == []
     assert lesson_edit.set_lesson_field_calls == 0

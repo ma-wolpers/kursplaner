@@ -10,7 +10,7 @@ from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.restore_selected_from_cancel_usecase import RestoreSelectedFromCancelUseCase
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 HEADERS = ["Datum", "Inhalt", "Thema/Ausfall"]
 _UNIT = "---\nStundentyp: Unterricht\nDauer: 2\n---\n"
@@ -54,7 +54,7 @@ def _clear_usecase(plan_repo: _PlanRepo) -> ClearSelectedLessonUseCase:
         plan_commands=PlanCommandsUseCase(lesson_repo),
         lesson_repo=lesson_repo,
         lesson_file_repo=FileSystemLessonFileRepository(),
-        ub_repo=FileSystemUbRepository(),
+        ub_repo=ub_repo_in(None),  # Einheiten ohne UB: kein UB-Ordner nötig
     )
 
 

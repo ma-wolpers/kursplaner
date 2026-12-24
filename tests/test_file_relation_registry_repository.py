@@ -21,7 +21,7 @@ def test_file_relation_registry_roundtrip_persists_snapshot(tmp_path):
     plan_a = (tmp_path / "Unterricht" / "A" / "A.md").resolve()
     plan_b = (tmp_path / "Unterricht" / "B" / "B.md").resolve()
     lesson_path = (tmp_path / "Unterricht" / "A" / "Einheiten" / "A 01.md").resolve()
-    ub_path = (tmp_path / "7thVault" / "UB" / "UB 26-03-10 A.md").resolve()
+    ub_path = (tmp_path / "Arbeitsbereich" / "UBs" / "UB 26-03-10 A.md").resolve()
     sequence_path = (tmp_path / "Unterricht" / "A" / "Sequenzen" / "Seq A 26-2.md").resolve()
 
     snapshot = FileRelationRegistrySnapshot(

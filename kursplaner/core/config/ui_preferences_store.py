@@ -161,7 +161,9 @@ class UiPreferencesStore:
 
     def save_column_visibility_settings(self, settings: ColumnVisibilitySettings) -> None:
         """Persistiert globale Spalten-Sichtbarkeits- und Marker-Einstellungen."""
-        self._update(_COLUMN_VISIBILITY_KEY, {name: bool(getattr(settings, name)) for name in _COLUMN_VISIBILITY_FIELDS})
+        self._update(
+            _COLUMN_VISIBILITY_KEY, {name: bool(getattr(settings, name)) for name in _COLUMN_VISIBILITY_FIELDS}
+        )
 
     def load_ub_past_cutoff_time(self, default: time | None = None) -> time:
         """Lädt die UB-Vergangenheitsgrenze als Uhrzeit (HH:MM, Default 15:00)."""

@@ -7,6 +7,7 @@ from kursplaner.adapters.gui.plan_partial_refresh import refresh_after_write
 from kursplaner.adapters.gui.plan_tracked_write import run_plan_tracked_write
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
+from kursplaner.core.ports.storage_errors import StorageError
 
 
 class MainWindowColumnReorderController:
@@ -94,6 +95,14 @@ class MainWindowColumnReorderController:
             if not self._confirm_ub_sensitive_move():
                 return
 
+        try:  # vor jedem Schreiben: ohne UB-Ordner lässt sich eine UB-Einheit nicht umdatieren
+            ub_before = self._move_selected_columns_uc.ub_paths_before(
+                self.app.current_table, move_plan.row_a, move_plan.row_b
+            )
+        except StorageError as exc:
+            messagebox.showerror("Einheiten verschieben", str(exc), parent=self.app)
+            return
+
         result = self._run_tracked_write(
             label="Einheiten verschieben",
             action=lambda: self._move_selected_columns_uc.execute(
@@ -101,9 +110,7 @@ class MainWindowColumnReorderController:
                 move_plan.row_a,
                 move_plan.row_b,
             ),
-            extra_before=list(
-                self._move_selected_columns_uc.ub_paths_before(self.app.current_table, move_plan.row_a, move_plan.row_b)
-            ),
+            extra_before=list(ub_before),
             extra_after_from_result=lambda item: list(getattr(item, "ub_paths", ())),
         )
         if hasattr(result, "proceed") and not bool(getattr(result, "proceed", True)):

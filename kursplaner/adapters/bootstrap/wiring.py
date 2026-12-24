@@ -292,7 +292,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
     lesson_file_repo = FileSystemLessonFileRepository()
     lesson_setup_repo = FileSystemLessonSetupRepository()
     subject_source_repo = FileSystemSubjectSourceRepository(settings.path_values)
-    ub_repo = FileSystemUbRepository()
+    ub_repo = FileSystemUbRepository(settings.path_values)
     kompetenzkatalog_repo = FileSystemKompetenzkatalogRepository(settings.path_values)
     kompetenzgraph_repo: KompetenzGraphRepository = FileSystemKompetenzGraphRepository(
         settings.path_values, settings.kompetenzgraph_cache_path
@@ -609,6 +609,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
         relation_registry_repo=file_relation_registry_repo,
+        ub_repo=ub_repo,
     )
 
     return GuiDependencies(

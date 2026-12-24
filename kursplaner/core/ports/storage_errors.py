@@ -30,3 +30,21 @@ class ExportFailedError(StorageError):
     Der Text ist schon für die Meldung formuliert (inklusive Ausweg, etwa die
     Einstellung „Gesperrte Zieldatei“); die Ursache steht in ``__cause__``.
     """
+
+
+UB_FOLDER_MISSING_MESSAGE = (
+    "Der UB-Ordner ist nicht eingestellt. Bitte unter Einstellungen → Pfade den UB-Ordner wählen."
+)
+"""Meldetext, wenn eine UB-Aktion den UB-Ordner braucht, er aber nicht eingestellt ist."""
+
+
+class UbFolderMissingError(StorageError):
+    """Eine UB-Aktion braucht den UB-Ordner, das Pfadfeld „UB-Ordner“ ist aber leer.
+
+    Lesende Übersichten prüfen vorher ``UbRepository.has_ub_folder()`` und zeigen dann
+    einfach keine UB-Daten; schreibende Aktionen melden diesen Fehler sichtbar.
+    """
+
+    def __init__(self, message: str = UB_FOLDER_MISSING_MESSAGE) -> None:
+        """Fehler mit dem Standard-Meldetext (Weg zur Einstellung)."""
+        super().__init__(message)

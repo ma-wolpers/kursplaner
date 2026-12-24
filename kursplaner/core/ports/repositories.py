@@ -724,7 +724,7 @@ class KompetenzGraphRepository(Protocol):
     """
 
     def discover_structured_subjects(self, unterricht_dir: Path) -> tuple[str, ...]:
-        """Ermittelt alle Fachordner unter "34 Fachinhalte", die dem Kompetenznetz-Schema folgen.
+        """Ermittelt alle Fachordner im eingestellten Fachinhalte-Ordner, die dem Kompetenznetz-Schema folgen.
 
         Datengetrieben (mindestens eine Kompetenz-Datei nach dem
         `<Kürzel>-<Nummer>`-Muster plus ein `Bereiche/`-Unterordner) --
@@ -738,8 +738,9 @@ class KompetenzGraphRepository(Protocol):
         """Lädt (mit Cache) den Kompetenznetz-Snapshot für die gegebenen Fächer.
 
         Args:
-            unterricht_dir: Unterrichts-Basisverzeichnis (für die
-                Fachinhalte-Pfadauflösung).
+            unterricht_dir: Unterrichts-Basisverzeichnis. BAUSTELLE: ungenutzt, seit
+                der Fachinhalte-Ordner nur noch aus der Einstellung kommt (kein
+                Baukasten-Rückfall mehr); aus diesem Port entfernen.
             subject_folders: Zu ladende Fachordner, oder `None` für alle
                 von `discover_structured_subjects()` gefundenen.
 
@@ -848,21 +849,30 @@ class LessonSetupRepository(Protocol):
 
 
 class UbRepository(Protocol):
-    """Vertrag fuer UB-Markdowndateien und UB-Uebersicht im zentralen Orga-Ordner."""
+    """Vertrag für UB-Markdowndateien und UB-Übersicht im eingestellten UB-Ordner.
 
-    def ensure_ub_root(self, workspace_root: Path) -> Path:
-        """Stellt den zentralen UB-Ordner sicher und liefert seinen Pfad."""
+    Den Ordner kennt die Implementierung aus den Einstellungen (Pfadfeld „UB-Ordner“).
+    Ist er nicht eingestellt, werfen alle Methoden außer :meth:`has_ub_folder`, die ihn
+    brauchen, ``UbFolderMissingError`` (ein ``StorageError`` mit Weg zur Einstellung).
+    """
+
+    def has_ub_folder(self) -> bool:
+        """``True``, wenn ein UB-Ordner eingestellt ist (lesende Übersichten prüfen das vorher)."""
         ...
 
-    def ub_overview_path(self, workspace_root: Path) -> Path:
-        """Liefert den Pfad der UB-Uebersichtsdatei."""
+    def ensure_ub_root(self) -> Path:
+        """Stellt den UB-Ordner sicher und liefert seinen Pfad."""
         ...
 
-    def unique_ub_markdown_path(self, workspace_root: Path, stem: str) -> Path:
-        """Ermittelt einen kollisionsfreien Pfad fuer eine UB-Markdowndatei."""
+    def ub_overview_path(self) -> Path:
+        """Liefert den Pfad der UB-Übersichtsdatei."""
         ...
 
-    def ub_markdown_path(self, workspace_root: Path, stem: str) -> Path:
+    def unique_ub_markdown_path(self, stem: str) -> Path:
+        """Ermittelt einen kollisionsfreien Pfad für eine UB-Markdowndatei."""
+        ...
+
+    def ub_markdown_path(self, stem: str) -> Path:
         """Pfad der UB-Datei zu einem Dateistamm (`ub_link_stem`); einzige Stelle der Namensregel."""
         ...
 
@@ -874,15 +884,15 @@ class UbRepository(Protocol):
         """Liest YAML-Frontmatter und verbleibenden Markdown-Body einer UB-Datei."""
         ...
 
-    def list_ub_markdown_files(self, workspace_root: Path) -> list[Path]:
+    def list_ub_markdown_files(self) -> list[Path]:
         """Listet alle UB-Markdowndateien chronologisch nach Dateinamen."""
         ...
 
-    def save_ub_overview(self, workspace_root: Path, markdown: str) -> Path:
+    def save_ub_overview(self, markdown: str) -> Path:
         """Speichert die UB-Uebersichtsdatei und liefert ihren Pfad zurueck."""
         ...
 
-    def load_ub_overview(self, workspace_root: Path) -> str:
+    def load_ub_overview(self) -> str:
         """Liest die UB-Uebersichtsdatei oder liefert einen leeren String."""
         ...
 

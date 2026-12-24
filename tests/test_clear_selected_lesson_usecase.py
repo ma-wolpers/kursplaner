@@ -6,7 +6,7 @@ from kursplaner.core.usecases.clear_selected_lesson_usecase import ClearSelected
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 class _PlanRepoStub:
@@ -43,7 +43,7 @@ def _build_table(markdown_path: Path, lesson_stem: str) -> PlanTableData:
 
 
 def test_clear_selected_lesson_deletes_lesson_and_ub_when_requested(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
+    workspace_root = tmp_path / "arbeitsbereich"
     plan_dir = workspace_root / "unterricht" / "Kurs A"
     plan_dir.mkdir(parents=True, exist_ok=True)
 
@@ -52,8 +52,8 @@ def test_clear_selected_lesson_deletes_lesson_and_ub_when_requested(tmp_path):
     lesson_path.parent.mkdir(parents=True, exist_ok=True)
     lesson_path.write_text("---\nStundenthema: Thema\n---\n", encoding="utf-8")
 
-    ub_repo = FileSystemUbRepository()
-    ub_path = ub_repo.ensure_ub_root(workspace_root) / "UB 26-04-28 Thema.md"
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    ub_path = ub_repo.ensure_ub_root() / "UB 26-04-28 Thema.md"
     ub_repo.save_ub_markdown(
         ub_path,
         {
@@ -85,7 +85,6 @@ def test_clear_selected_lesson_deletes_lesson_and_ub_when_requested(tmp_path):
     result = usecase.execute(
         table,
         0,
-        workspace_root=workspace_root,
         delete_lesson_markdown=True,
         delete_ub_markdown=True,
     )
@@ -100,7 +99,7 @@ def test_clear_selected_lesson_deletes_lesson_and_ub_when_requested(tmp_path):
 
 
 def test_clear_selected_lesson_can_keep_ub_file(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
+    workspace_root = tmp_path / "arbeitsbereich"
     plan_dir = workspace_root / "unterricht" / "Kurs B"
     plan_dir.mkdir(parents=True, exist_ok=True)
 
@@ -109,8 +108,8 @@ def test_clear_selected_lesson_can_keep_ub_file(tmp_path):
     lesson_path.parent.mkdir(parents=True, exist_ok=True)
     lesson_path.write_text("---\nStundenthema: Thema\n---\n", encoding="utf-8")
 
-    ub_repo = FileSystemUbRepository()
-    ub_path = ub_repo.ensure_ub_root(workspace_root) / "UB 26-04-28 Thema B.md"
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    ub_path = ub_repo.ensure_ub_root() / "UB 26-04-28 Thema B.md"
     ub_repo.save_ub_markdown(
         ub_path,
         {
@@ -142,7 +141,6 @@ def test_clear_selected_lesson_can_keep_ub_file(tmp_path):
     result = usecase.execute(
         table,
         0,
-        workspace_root=workspace_root,
         delete_lesson_markdown=True,
         delete_ub_markdown=False,
     )

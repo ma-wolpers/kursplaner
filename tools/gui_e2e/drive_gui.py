@@ -32,7 +32,7 @@ from kursplaner.adapters.gui.ui_intents import UiIntent  # noqa: E402
 from kursplaner.core.domain.unit_status import UnitStatusLevel  # noqa: E402
 
 UNITS = PLAN.parent / "Einheiten"
-WORKSPACE = copy_root.parent / "7thCloud"
+WORKSPACE = PLAN.parents[2]  # Arbeitsbereich der Umgebung (enthält Unterricht/ und den UB-Ordner)
 STEP_MS = 1500
 UNEXPECTED = "UNERWARTET"
 

@@ -24,14 +24,13 @@ class SyncUbDevelopmentFocusUseCase:
         lesson = self.lesson_repo.load_lesson_yaml(lesson_path)
         return lesson.data if isinstance(lesson.data, dict) else {}
 
-    def save_list(self, *, workspace_root: Path, lesson_path: Path, field: str, entries: Sequence[str]) -> bool:
+    def save_list(self, *, lesson_path: Path, field: str, entries: Sequence[str]) -> bool:
         """Ersetzt eine Entwicklungsliste im Frontmatter der verknüpften UB-Datei.
 
         Die andere Liste, die übrigen Schlüssel und der Body (Reflexion, eigener
         Text) bleiben unverändert.
 
         Args:
-            workspace_root: Workspace-Stamm (für den UB-Ordner).
             lesson_path: Stunden-Datei mit ``Unterrichtsbesuch``-Link.
             field: ``UB_STEPS_FIELD`` oder ``UB_RESOURCES_FIELD``.
             entries: Neue Einträge (bereits über `parse_list_cell` zerlegt).
@@ -40,10 +39,11 @@ class SyncUbDevelopmentFocusUseCase:
             ``False``, wenn die Einheit keine existierende UB-Datei hat.
 
         Raises:
+            UbFolderMissingError: Die Einheit hat einen UB-Link, aber kein UB-Ordner ist eingestellt.
             ValueError: *field* ist keine Entwicklungsliste.
             ListFieldViolationError: Ein Eintrag verletzt die Listen-Invariante.
         """
-        ub_path = existing_ub_path(self.ub_repo, workspace_root, self._lesson_data(lesson_path))
+        ub_path = existing_ub_path(self.ub_repo, self._lesson_data(lesson_path))
         if ub_path is None:
             return False
 
@@ -65,21 +65,23 @@ class SyncUbDevelopmentFocusUseCase:
         """
         return observation_focus_from_ub(self._lesson_data(lesson_path))
 
-    def save_observation_focus(self, *, workspace_root: Path, lesson_path: Path, text: str) -> bool:
+    def save_observation_focus(self, *, lesson_path: Path, text: str) -> bool:
         """Ersetzt den Beobachtungsschwerpunkt im Frontmatter der verknüpften UB-Datei.
 
         Die übrigen Schlüssel (auch die Entwicklungslisten) und der Body bleiben
         unverändert.
 
         Args:
-            workspace_root: Workspace-Stamm (für den UB-Ordner).
             lesson_path: Stunden-Datei mit ``Unterrichtsbesuch``-Link.
             text: Neuer Beobachtungsschwerpunkt (wird getrimmt).
 
         Returns:
             ``False``, wenn die Einheit keine existierende UB-Datei hat.
+
+        Raises:
+            UbFolderMissingError: Die Einheit hat einen UB-Link, aber kein UB-Ordner ist eingestellt.
         """
-        ub_path = existing_ub_path(self.ub_repo, workspace_root, self._lesson_data(lesson_path))
+        ub_path = existing_ub_path(self.ub_repo, self._lesson_data(lesson_path))
         if ub_path is None:
             return False
 

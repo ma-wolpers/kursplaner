@@ -4,7 +4,7 @@ from kursplaner.core.domain.course_rhythm import weekday_token
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.plan_overview_query_usecase import PlanOverviewQueryUseCase
 from kursplaner.infrastructure.repositories.markdown_repositories import FileSystemLessonRepository
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 def test_plan_overview_reads_topic_from_lesson_file(tmp_path):
@@ -53,8 +53,8 @@ def test_plan_overview_reads_topic_from_lesson_file(tmp_path):
 
 
 def test_plan_overview_exposes_next_ub_display(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    root = workspace_root / "7thVault" / "Unterricht" / "FachX"
+    workspace_root = tmp_path / "arbeitsbereich"
+    root = workspace_root / "Unterricht" / "FachX"
     (root / "Einheiten").mkdir(parents=True)
 
     lesson_path = root / "Einheiten" / "stunde-1.md"
@@ -73,7 +73,7 @@ def test_plan_overview_exposes_next_ub_display(tmp_path):
         encoding="utf-8",
     )
 
-    ub_root = workspace_root / "7thVault" / "Pädagogik" / "00 Orga" / "02 UBs"
+    ub_root = workspace_root / "UBs"
     ub_root.mkdir(parents=True)
     ub_path = ub_root / "UB 26-05-18 Funktionen.md"
     ub_path.write_text(
@@ -90,7 +90,7 @@ def test_plan_overview_exposes_next_ub_display(tmp_path):
     )
 
     lesson_repo = FileSystemLessonRepository()
-    ub_repo = FileSystemUbRepository()
+    ub_repo = ub_repo_in(workspace_root / "UBs")
     usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
 
     table = PlanTableData(
@@ -109,8 +109,8 @@ def test_plan_overview_exposes_next_ub_display(tmp_path):
 
 
 def test_plan_overview_next_ub_without_langentwurf_has_no_plus(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    root = workspace_root / "7thVault" / "Unterricht" / "FachX"
+    workspace_root = tmp_path / "arbeitsbereich"
+    root = workspace_root / "Unterricht" / "FachX"
     (root / "Einheiten").mkdir(parents=True)
 
     lesson_path = root / "Einheiten" / "stunde-1.md"
@@ -129,7 +129,7 @@ def test_plan_overview_next_ub_without_langentwurf_has_no_plus(tmp_path):
         encoding="utf-8",
     )
 
-    ub_root = workspace_root / "7thVault" / "Pädagogik" / "00 Orga" / "02 UBs"
+    ub_root = workspace_root / "UBs"
     ub_root.mkdir(parents=True)
     ub_path = ub_root / "UB 26-05-18 Funktionen.md"
     ub_path.write_text(
@@ -146,7 +146,7 @@ def test_plan_overview_next_ub_without_langentwurf_has_no_plus(tmp_path):
     )
 
     lesson_repo = FileSystemLessonRepository()
-    ub_repo = FileSystemUbRepository()
+    ub_repo = ub_repo_in(workspace_root / "UBs")
     usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
 
     table = PlanTableData(
@@ -165,8 +165,8 @@ def test_plan_overview_next_ub_without_langentwurf_has_no_plus(tmp_path):
 
 
 def test_plan_overview_falls_back_to_row_date_when_ub_stem_has_no_date(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    root = workspace_root / "7thVault" / "Unterricht" / "FachX"
+    workspace_root = tmp_path / "arbeitsbereich"
+    root = workspace_root / "Unterricht" / "FachX"
     (root / "Einheiten").mkdir(parents=True)
 
     lesson_path = root / "Einheiten" / "stunde-1.md"
@@ -185,7 +185,7 @@ def test_plan_overview_falls_back_to_row_date_when_ub_stem_has_no_date(tmp_path)
         encoding="utf-8",
     )
 
-    ub_root = workspace_root / "7thVault" / "Pädagogik" / "00 Orga" / "02 UBs"
+    ub_root = workspace_root / "UBs"
     ub_root.mkdir(parents=True)
     ub_path = ub_root / "UB Sonderbesuch.md"
     ub_path.write_text(
@@ -200,7 +200,7 @@ def test_plan_overview_falls_back_to_row_date_when_ub_stem_has_no_date(tmp_path)
     )
 
     lesson_repo = FileSystemLessonRepository()
-    ub_repo = FileSystemUbRepository()
+    ub_repo = ub_repo_in(workspace_root / "UBs")
     usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
 
     table = PlanTableData(
@@ -220,8 +220,8 @@ def test_plan_overview_falls_back_to_row_date_when_ub_stem_has_no_date(tmp_path)
 
 def test_plan_overview_next_ub_uses_start_time_of_ub_date_not_row_date(tmp_path):
     """next_ub's Startzeit-Gate nutzt die Startzeit von ub_date (kann von row_date abweichen)."""
-    workspace_root = tmp_path / "7thCloud"
-    root = workspace_root / "7thVault" / "Unterricht" / "FachX"
+    workspace_root = tmp_path / "arbeitsbereich"
+    root = workspace_root / "Unterricht" / "FachX"
     (root / "Einheiten").mkdir(parents=True)
 
     # row_date liegt in der Zukunft (besteht den Datumsfilter unabhaengig von
@@ -250,7 +250,7 @@ def test_plan_overview_next_ub_uses_start_time_of_ub_date_not_row_date(tmp_path)
         encoding="utf-8",
     )
 
-    ub_root = workspace_root / "7thVault" / "Pädagogik" / "00 Orga" / "02 UBs"
+    ub_root = workspace_root / "UBs"
     ub_root.mkdir(parents=True)
     ub_path = ub_root / f"{ub_stem}.md"
     ub_path.write_text(
@@ -265,7 +265,7 @@ def test_plan_overview_next_ub_uses_start_time_of_ub_date_not_row_date(tmp_path)
     )
 
     lesson_repo = FileSystemLessonRepository()
-    ub_repo = FileSystemUbRepository()
+    ub_repo = ub_repo_in(workspace_root / "UBs")
     usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
 
     # ub_date startet spaet (16:00), row_dates Wochentag frueh (08:00), ist

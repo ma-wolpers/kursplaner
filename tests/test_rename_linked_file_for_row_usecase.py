@@ -5,7 +5,7 @@ from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.rename_linked_file_for_row_usecase import RenameLinkedFileForRowUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 class _StubPlanRepository:
@@ -57,15 +57,15 @@ def _write_lesson(path: Path, ub_link: str) -> None:
 
 
 def test_rename_updates_ub_file_backlink_and_lesson_ub_link(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 Funktionen.md"
     _write_lesson(lesson_path, "[[ub 26-03-31]]")
 
-    ub_repo = FileSystemUbRepository()
-    ub_path = ub_repo.unique_ub_markdown_path(workspace_root, "ub 26-03-31")
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    ub_path = ub_repo.unique_ub_markdown_path("ub 26-03-31")
     ub_repo.save_ub_markdown(
         ub_path,
         {
@@ -110,7 +110,7 @@ def test_rename_updates_ub_file_backlink_and_lesson_ub_link(tmp_path):
     assert result.target_path.name == "gruen-6 03-31 Neue Funktionen.md"
     assert result.target_path.exists()
 
-    expected_ub = ub_repo.ensure_ub_root(workspace_root) / "ub 26-03-31.md"
+    expected_ub = ub_repo.ensure_ub_root() / "ub 26-03-31.md"
     assert expected_ub.exists()
 
     lesson_after = FileSystemLessonRepository().load_lesson_yaml(result.target_path)
@@ -122,7 +122,7 @@ def test_rename_updates_ub_file_backlink_and_lesson_ub_link(tmp_path):
     assert ub_yaml.get("Ressourcen") == ["Ressource 1"]
     assert "Reflexion" in ub_body
 
-    overview = ub_repo.load_ub_overview(workspace_root)
+    overview = ub_repo.load_ub_overview()
     assert "[[ub 26-03-31]]" in overview
 
 

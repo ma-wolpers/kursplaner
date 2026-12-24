@@ -35,6 +35,9 @@ from .path_field_definitions import (
     PATH_FIELD_DEFINITIONS as PATH_FIELD_DEFINITIONS,
 )
 from .path_field_definitions import (
+    UB_DIR_KEY as UB_DIR_KEY,
+)
+from .path_field_definitions import (
     UNTERRICHT_DIR_KEY as UNTERRICHT_DIR_KEY,
 )
 from .path_field_definitions import (
@@ -43,30 +46,11 @@ from .path_field_definitions import (
 from .workspace_paths import WorkspacePaths as WorkspacePaths
 
 
-def infer_workspace_root_from_path(path: Path) -> Path:
-    """Infer workspace root from a file or directory path without folder-name coupling."""
-
-    resolved = path.expanduser().resolve()
-    start = resolved if resolved.is_dir() else resolved.parent
-
-    for candidate in (start, *start.parents):
-        if candidate.name.casefold() == "7thvault":
-            return candidate.parent
-        vault_dir = candidate / "7thVault"
-        if vault_dir.exists() and vault_dir.is_dir():
-            return candidate
-
-    if resolved.anchor:
-        return Path(resolved.anchor)
-    return start
-
-
 def infer_obsidian_vault_root(path: Path) -> Path | None:
     """Findet die Obsidian-Vault-Wurzel (Ordner mit ``.obsidian``) oberhalb eines Pfads.
 
-    Anders als `infer_workspace_root_from_path` (liefert den Ordner *über* dem
-    Vault) ist dies die Basis, relativ zu der Obsidian Pfad-Links wie
-    ``[[Ordner/Datei]]`` auflöst.
+    Das ist die Basis, relativ zu der Obsidian Pfad-Links wie ``[[Ordner/Datei]]``
+    auflöst (erkannt am ``.obsidian``-Ordner, nicht an einem Ordnernamen).
 
     Returns:
         Die Vault-Wurzel oder ``None``, wenn kein Vorfahre einen ``.obsidian``-Ordner hat.
@@ -101,6 +85,8 @@ class ManagedPaths:
     materialien_dir: Path
     kompetenz_manifest_path: Path | None
     """``None``: nicht eingestellt, es gilt das mitgelieferte Manifest."""
+    ub_dir: Path | None = None
+    """``None``: kein UB-Ordner eingestellt (UB-Aktionen melden das)."""
 
 
 @dataclass(frozen=True)
@@ -189,6 +175,7 @@ def get_managed_paths(values: dict[str, str] | None, workspace: WorkspacePaths) 
             if isinstance(raw, str) and raw.strip():
                 current[key] = raw.strip()
     manifest_raw = current[KOMPETENZ_MANIFEST_PATH_KEY]
+    ub_raw = current[UB_DIR_KEY]
     return ManagedPaths(
         unterricht_dir=workspace.resolve(current[UNTERRICHT_DIR_KEY]),
         calendar_dir=workspace.resolve(current[CALENDAR_DIR_KEY]),
@@ -197,72 +184,33 @@ def get_managed_paths(values: dict[str, str] | None, workspace: WorkspacePaths) 
         fachdidaktik_dir=workspace.resolve(current[FACHDIDAKTIK_DIR_KEY]),
         materialien_dir=workspace.resolve(current[MATERIALIEN_DIR_KEY]),
         kompetenz_manifest_path=workspace.resolve(manifest_raw) if manifest_raw else None,
+        ub_dir=workspace.resolve(ub_raw) if ub_raw else None,
     )
 
 
-def _find_named_child(parent: Path, keywords: tuple[str, ...]) -> Path | None:
-    """Findet ein Unterverzeichnis, dessen Name eines der Keywords enthält (case-/leerzeichen-insensitiv).
+def resolve_fachinhalte_root(values: dict[str, str], workspace: WorkspacePaths) -> Path | None:
+    """Löst den eingestellten Fachinhalte-Ordner auf (z. B. für den Kompetenzgraph).
 
-    Zentrale Ablösung der zuvor identisch in
-    `FileSystemSubjectSourceRepository._find_named_child` (Infrastructure-Schicht)
-    implementierten Suchlogik -- lebt hier, da sie von mehr als einer
-    Repository-Klasse benötigt wird und `core/config` die gemeinsame, von
-    `infrastructure` abhängige Schicht darunter ist (nie umgekehrt).
-    """
-    if not parent.exists() or not parent.is_dir():
-        return None
-
-    normalized_keywords = [keyword.lower().replace(" ", "") for keyword in keywords]
-    for child in parent.iterdir():
-        if not child.is_dir():
-            continue
-        token = child.name.lower().replace(" ", "")
-        if any(keyword in token for keyword in normalized_keywords):
-            return child
-    return None
-
-
-def resolve_fachinhalte_root(unterricht_dir: Path, values: dict[str, str], workspace: WorkspacePaths) -> Path | None:
-    """Löst den offiziellen "Fachinhalte"-Wurzelordner auf (z. B. für den Kompetenzgraph).
-
-    Zentrale Ablösung der zuvor unabhängig in
-    `FileSystemSubjectSourceRepository._subject_roots()` implementierten
-    Fachinhalte-Hälfte dieser Logik -- der EINZIGE offizielle Weg, um an
-    den Wurzelordner "34 Fachinhalte" zu gelangen. Erst wird der explizit
-    konfigurierte `FACHINHALTE_DIR_KEY`-Pfad geprüft; existiert er nicht
-    (leer/ungültig), wird unterhalb des Baukasten-Ordners (ebenfalls
-    konfiguriert, mit Fallback auf `<unterricht_dir>/../30 Baukasten`)
-    nach einem Unterordner gesucht, dessen Name "34 fachinhalte" (oder die
-    im Vault vorkommende historische Falschschreibung "34 fachenhalte")
-    enthält.
+    Der einzige offizielle Weg zu diesem Ordner: das Pfadfeld „Fachinhalte“
+    (``FACHINHALTE_DIR_KEY``). Es gibt keine Suche nach Ordnernamen mehr; der
+    Startdialog verlangt ohnehin einen gültigen Wert.
 
     Args:
-        unterricht_dir: Unterrichts-Basisverzeichnis, nur für den
-            Baukasten-Fallback relevant.
         values: Die gespeicherten Pfadwerte (``PathValuesStore.load_values``).
         workspace: Bezug relativer Werte (``PathValuesStore.workspace``).
 
-    Ein leerer/nur-Leerzeichen-Rohwert für einen der beiden Settings-Keys
-    gilt explizit als "nicht konfiguriert" (nicht als impliziter
-    Arbeitsverzeichnis-Pfad) -- `workspace.resolve("")` würde sonst auf
-    den Workspace-Wurzelordner auflösen, der zufällig existiert und ein
-    Verzeichnis ist, und damit fälschlich als gültiger Treffer durchgehen.
+    Ein leerer Rohwert gilt als „nicht eingestellt“ – ``workspace.resolve("")``
+    würde sonst den Arbeitsbereich selbst liefern, der als Ordner existiert und
+    fälschlich als Treffer durchginge.
 
     Returns:
-        Der aufgelöste Fachinhalte-Wurzelordner, oder `None`, wenn weder
-        die Konfiguration noch die Fallback-Suche etwas Gültiges liefert.
+        Der Fachinhalte-Ordner, oder ``None``, wenn nicht eingestellt oder kein Ordner.
     """
-    baukasten_raw = values.get(BAUKASTEN_DIR_KEY, "").strip()
-    baukasten_dir = workspace.resolve(baukasten_raw) if baukasten_raw else None
-    if baukasten_dir is None or not baukasten_dir.exists() or not baukasten_dir.is_dir():
-        baukasten_dir = unterricht_dir.parent / "30 Baukasten"
-
-    fachinhalte_raw = values.get(FACHINHALTE_DIR_KEY, "").strip()
-    if fachinhalte_raw:
-        fachinhalte_candidate = workspace.resolve(fachinhalte_raw)
-        if fachinhalte_candidate.exists() and fachinhalte_candidate.is_dir():
-            return fachinhalte_candidate
-    return _find_named_child(baukasten_dir, ("34 fachinhalte", "34 fachenhalte"))
+    raw = values.get(FACHINHALTE_DIR_KEY, "").strip()
+    if not raw:
+        return None
+    candidate = workspace.resolve(raw)
+    return candidate if candidate.is_dir() else None
 
 
 def _contains_markdown_files(path: Path) -> bool:
@@ -295,6 +243,7 @@ def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None
         FACHDIDAKTIK_DIR_KEY: paths.fachdidaktik_dir,
         MATERIALIEN_DIR_KEY: paths.materialien_dir,
         KOMPETENZ_MANIFEST_PATH_KEY: paths.kompetenz_manifest_path,
+        UB_DIR_KEY: paths.ub_dir,
     }
 
     for field in PATH_FIELD_DEFINITIONS:

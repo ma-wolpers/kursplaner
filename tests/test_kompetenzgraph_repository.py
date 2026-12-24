@@ -30,7 +30,7 @@ def _node_text(*, jahrgang: int = 8, titel: str = "Titel der Kompetenz") -> str:
 
 
 def _build_vault(tmp_path, *, subjects=("Mathematik",)):
-    fachinhalte_root = tmp_path / "34 Fachinhalte"
+    fachinhalte_root = tmp_path / "Fachinhalte"
     for subject in subjects:
         subject_dir = fachinhalte_root / subject
         bereiche_dir = subject_dir / "Bereiche"

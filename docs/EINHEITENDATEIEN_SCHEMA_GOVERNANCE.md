@@ -44,7 +44,7 @@ Regel „Ordner folgt Datum“ `lesson_dir_name_for_date()` (Abgleich in beide R
 `README.md`
 
 6. Vault-Bestandsaufnahme (Ist-Dateien):
-`7thVault/Pädagogik/10 Unterricht/YAML-Tags Einheitendateien.md`
+`<Unterrichtsordner>/YAML-Tags Einheitendateien.md` (eigene Notiz im Vault, nicht im Repo)
 
 ## Verbindliche Regel
 
@@ -65,7 +65,7 @@ Aenderungen an YAML-Schema oder Dateinamen gelten nur dann als fertig, wenn alle
 6. README aktualisieren:
 `README.md`
 7. Vault-Uebersicht aktualisieren:
-`7thVault/Pädagogik/10 Unterricht/YAML-Tags Einheitendateien.md`
+`<Unterrichtsordner>/YAML-Tags Einheitendateien.md` (eigene Notiz im Vault, nicht im Repo)
 8. Migration planen/ausfuehren fuer bestehende Dateien (falls notwendig):
 einmaliges Migrationsskript im jeweiligen Branch (nicht als dauerhafte Projektabhaengigkeit)
 9. Validieren:
@@ -89,7 +89,7 @@ Wenn einer dieser Punkte fehlt, ist die Aenderung nicht done.
 Vor Commit ausfuehren:
 
 ```powershell
-python tools/ci/check_einheiten_schema.py
+python tools/ci/check_einheiten_schema.py <Unterrichtsordner>
 ```
 
 Der Check bricht mit Exit-Code 1 ab, wenn eine Einheitendatei gegen Naming- oder YAML-Regeln verstoesst.

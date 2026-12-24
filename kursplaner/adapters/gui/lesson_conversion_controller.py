@@ -13,7 +13,6 @@ from kursplaner.core.config.path_store import (
     BAUKASTEN_DIR_KEY,
     FACHDIDAKTIK_DIR_KEY,
     FACHINHALTE_DIR_KEY,
-    infer_workspace_root_from_path,
 )
 from kursplaner.core.domain.course_subject import normalize_course_subject
 from kursplaner.core.domain.day_column import DayColumn
@@ -52,11 +51,6 @@ class MainWindowLessonConversionController:
         self._logger = logging.getLogger(__name__)
         self._last_ub_sections_error_hint = ""
 
-    @staticmethod
-    def _workspace_root_from_path(path: pathlib.Path) -> pathlib.Path:
-        """Leitet den Workspace-Stamm robust aus einem Projektpfad ab."""
-        return infer_workspace_root_from_path(path)
-
     def _lesson_builder_ub_sections(self) -> list[tuple[str, list[str]]]:
         """Liefert die zuletzt dokumentierten UB-Impulse für den Builder-Dialog."""
         table = self.app.current_table
@@ -65,12 +59,7 @@ class MainWindowLessonConversionController:
             return []
 
         try:
-            workspace_root = self._workspace_root_from_path(table.markdown_path)
-            subject_name = self.subject_folder_name()
-            insights = self._load_last_ub_insights_uc.execute(
-                workspace_root=workspace_root,
-                subject_name=subject_name,
-            )
+            insights = self._load_last_ub_insights_uc.execute(subject_name=self.subject_folder_name())
         except Exception as exc:
             self._logger.exception("lesson_builder.ub_sections_load_failed")
             self._last_ub_sections_error_hint = (
@@ -125,7 +114,9 @@ class MainWindowLessonConversionController:
             if not baukasten_dir.exists():
                 inhalte_hint = f"Ursache: Baukastenordner fehlt ({baukasten_dir})."
             elif fachinhalte_root is None:
-                inhalte_hint = "Ursache: Fachinhalte-Root (34 Fachinhalte) nicht gefunden."
+                inhalte_hint = (
+                    "Ursache: Fachinhalte-Ordner nicht eingestellt oder nicht vorhanden (Einstellungen → Pfade)."
+                )
             elif inhalte_dir is None or not inhalte_dir.exists():
                 inhalte_hint = f"Ursache: Fachordner für Inhalte fehlt ({fach})."
             else:
@@ -136,7 +127,7 @@ class MainWindowLessonConversionController:
             if not baukasten_dir.exists():
                 methodik_hint = f"Ursache: Baukastenordner fehlt ({baukasten_dir})."
             elif fachdidaktik_root is None:
-                methodik_hint = "Ursache: Fachdidaktik-Root (33 Fachdidaktik) nicht gefunden."
+                methodik_hint = "Ursache: Fachdidaktik-Ordner nicht eingestellt oder nicht vorhanden."
             elif methodik_dir is None or not methodik_dir.exists():
                 methodik_hint = f"Ursache: Fachordner für Methodik fehlt ({fach})."
             else:
@@ -367,7 +358,9 @@ class MainWindowLessonConversionController:
         methodik_refs = list(prefill_values["methodik_initial"])
 
         if should_open_builder:
-            lesson_builder_field_settings = self.app.gui_dependencies.ui_preferences.load_lesson_builder_field_settings()
+            lesson_builder_field_settings = (
+                self.app.gui_dependencies.ui_preferences.load_lesson_builder_field_settings()
+            )
             kompetenzen_options, stundenziel_options, kompetenzen_hint = self.resolve_kompetenz_options()
             inhalte_options, methodik_options, inhalte_hint, methodik_hint = self.resolve_subject_sources()
             ub_sections = self._lesson_builder_ub_sections()

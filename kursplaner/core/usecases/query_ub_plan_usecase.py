@@ -76,11 +76,14 @@ class QueryUbPlanUseCase:
     def _format_display_date(day: date) -> str:
         return f"{day.day:02d}.{day.month:02d}.{str(day.year)[-2:]}"
 
-    def execute(self, *, workspace_root: Path, unterricht_base_dir: Path) -> UbPlanResult:
+    def _ub_files(self) -> list[Path]:
+        """Alle UB-Dateien; ohne eingestellten UB-Ordner keine (die Ansicht bleibt leer)."""
+        return self.ub_repo.list_ub_markdown_files() if self.ub_repo.has_ub_folder() else []
+
+    def execute(self, *, unterricht_base_dir: Path) -> UbPlanResult:
         """Kommende und absolvierte UBs; der Kurs kommt aus `ub_course_lookup.courses_by_lesson_stem`.
 
         Args:
-            workspace_root: Workspace-Stamm (für den UB-Ordner).
             unterricht_base_dir: Unterrichtsordner mit allen Kursen – nicht ein einzelner Kursordner.
 
         Returns:
@@ -93,7 +96,7 @@ class QueryUbPlanUseCase:
         upcoming: list[tuple[date, UbPlanRow]] = []
         past: list[tuple[date, UbPlanRow]] = []
 
-        for ub_path in self.ub_repo.list_ub_markdown_files(workspace_root):
+        for ub_path in self._ub_files():
             ub_date = parse_ub_date_from_stem(ub_path.stem)
             if ub_date is None:
                 continue

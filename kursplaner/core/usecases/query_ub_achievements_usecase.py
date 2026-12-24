@@ -290,7 +290,11 @@ class QueryUbAchievementsUseCase:
 
         return subject_rows
 
-    def execute(self, *, workspace_root: Path, unterricht_base_dir: Path) -> UbAchievementsResult:
+    def _ub_files(self) -> list[Path]:
+        """Alle UB-Dateien; ohne eingestellten UB-Ordner keine (die Ansicht bleibt leer)."""
+        return self.ub_repo.list_ub_markdown_files() if self.ub_repo.has_ub_folder() else []
+
+    def execute(self, *, unterricht_base_dir: Path) -> UbAchievementsResult:
         """Berechnet Teil- und Vollziele für alle Fächer und Pädagogik.
 
         Die Jahrgangsstufe einer UB kommt ausschließlich aus dem Kurs ihrer Einheit
@@ -301,7 +305,7 @@ class QueryUbAchievementsUseCase:
         rows: list[dict[str, object]] = []
         now = self._now()
         cutoff = self._past_cutoff_time()
-        for ub_path in self.ub_repo.list_ub_markdown_files(workspace_root):
+        for ub_path in self._ub_files():
             ub_date = parse_ub_date_from_stem(ub_path.stem)
             if ub_date is None or not ub_date_counts_as_past(
                 ub_date,

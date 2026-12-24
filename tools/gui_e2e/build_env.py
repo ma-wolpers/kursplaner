@@ -11,8 +11,9 @@ Inhalt der Umgebung (unter *target*):
 
 * ``kursplaner/`` – Code-Kopie mit eigener ``config/paths.json``;
 * ``bw-gui/src/`` – Kopie der GUI-Bibliothek (Geschwisterlage, `ensure_bw_gui_on_path`);
-* ``7thCloud/…``, ``Kalender/`` – Kopie der Fixture plus die UB-Datei und
-  UB-Übersicht, die über das UB-Repository erzeugt werden (Format nur dort);
+* ``Arbeitsbereich/…``, ``Kalender/`` – Kopie der Fixture plus die UB-Datei und
+  UB-Übersicht in ``Arbeitsbereich/UBs``, die über das UB-Repository erzeugt
+  werden (Format nur dort);
 * ``appdata/`` – Ziel für ``APPDATA`` beim Start (eigene Einstellungen).
 """
 
@@ -27,7 +28,11 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 FIXTURE_DIR = Path(__file__).resolve().parent / "fixture"
 DEFAULT_TARGET = Path(tempfile.gettempdir()) / "kursplaner_gui_e2e"
-COURSE_PLAN = Path("7thCloud") / "7thVault" / "Unterricht" / "Testkurs 26-2" / "Testkurs 26-2.md"
+WORKSPACE_DIR = Path("Arbeitsbereich")
+"""Arbeitsbereich der Umgebung (Kurse, Baukasten, UB-Ordner) relativ zu *target*."""
+UB_DIR = WORKSPACE_DIR / "UBs"
+"""UB-Ordner der Umgebung (Pfadfeld „UB-Ordner“) relativ zu *target*."""
+COURSE_PLAN = WORKSPACE_DIR / "Unterricht" / "Testkurs 26-2" / "Testkurs 26-2.md"
 """Plandatei des Testkurses relativ zur Umgebung (einzige Angabe; der Treiber bekommt sie übergeben)."""
 
 UB_STEM = "ub 27-01-21"
@@ -41,8 +46,10 @@ from bw_libs.shared_gui_core import ensure_bw_gui_on_path  # noqa: E402
 
 BW_GUI_SRC = ensure_bw_gui_on_path()
 
+from kursplaner.core.config.path_store import UB_DIR_KEY, PathValuesStore, WorkspacePaths  # noqa: E402
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body  # noqa: E402
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown  # noqa: E402
+from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument  # noqa: E402
 from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository  # noqa: E402
 
 
@@ -58,11 +65,19 @@ def _copy_code(copy_root: Path, target: Path) -> None:
     shutil.copytree(BW_GUI_SRC, target / "bw-gui" / "src", ignore=ignore)
 
 
-def _write_ub(workspace: Path) -> None:
-    """Legt die UB-Datei der UB-Einheit und die UB-Übersicht über das UB-Repository an."""
-    ub_repo = FileSystemUbRepository()
+def _write_ub(copy_root: Path) -> None:
+    """Legt die UB-Datei der UB-Einheit und die UB-Übersicht über das UB-Repository an.
+
+    Das Repository liest den UB-Ordner aus der eben geschriebenen ``paths.json`` der
+    Kopie, also genau so wie die App beim Start.
+    """
+    document = JsonSettingsDocument(copy_root / "config" / "paths.json")
+    path_values = PathValuesStore(document, WorkspacePaths.for_program_root(copy_root))
+    if not path_values.load_values().get(UB_DIR_KEY):
+        raise RuntimeError("paths.json der Kopie hat keinen UB-Ordner.")
+    ub_repo = FileSystemUbRepository(path_values)
     ub_repo.save_ub_markdown(
-        ub_repo.ub_markdown_path(workspace, UB_STEM),
+        ub_repo.ub_markdown_path(UB_STEM),
         {
             "Bereich": ["Mathematik"],
             "Langentwurf": False,
@@ -71,15 +86,15 @@ def _write_ub(workspace: Path) -> None:
         },
         new_ub_body(""),
     )
-    ub_repo.save_ub_overview(workspace, build_ub_overview_markdown(ub_repo, workspace))
+    ub_repo.save_ub_overview(build_ub_overview_markdown(ub_repo))
 
 
 def _write_paths(copy_root: Path, target: Path) -> None:
     """Schreibt die `paths.json` der Kopie: alles zeigt in die Umgebung."""
-    vault = target / "7thCloud" / "7thVault"
-    baukasten = vault / "Baukasten"
+    workspace = target / WORKSPACE_DIR
+    baukasten = workspace / "Baukasten"
     values = {
-        "unterricht_dir": vault / "Unterricht",
+        "unterricht_dir": workspace / "Unterricht",
         "calendar_dir": target / "Kalender",
         "baukasten_dir": baukasten,
         "fachinhalte_dir": baukasten / "Fachinhalte",
@@ -90,6 +105,7 @@ def _write_paths(copy_root: Path, target: Path) -> None:
         / "resources"
         / "kompetenzkataloge"
         / "catalog_manifest.json",
+        UB_DIR_KEY: target / UB_DIR,
     }
     config = copy_root / "config"
     config.mkdir(parents=True, exist_ok=True)
@@ -113,8 +129,8 @@ def build(target: Path = DEFAULT_TARGET) -> Path:
     _copy_code(copy_root, target)
     shutil.copytree(FIXTURE_DIR, target, dirs_exist_ok=True)
     (target / "Kalender" / ".gitkeep").unlink(missing_ok=True)
-    _write_ub(target / "7thCloud")
     _write_paths(copy_root, target)
+    _write_ub(copy_root)
     (target / "appdata").mkdir()
     return copy_root
 

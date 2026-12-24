@@ -4,7 +4,6 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.course_rhythm import RHYTHM_YAML_KEY, parse_rhythm
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_directory import is_valid_unterricht_link
@@ -43,10 +42,6 @@ class LoadPlanDetailUseCase:
         self.plan_repo = plan_repo
         self.lesson_repo = lesson_repo
         self.ub_repo = ub_repo
-
-    @staticmethod
-    def _workspace_root_from_table(table: PlanTableData) -> Path:
-        return infer_workspace_root_from_path(table.markdown_path)
 
     @staticmethod
     def _extract_markdown_link_target(text: str) -> str:
@@ -122,7 +117,7 @@ class LoadPlanDetailUseCase:
             load_issue = unit.issue
             yaml_data = unit.lesson.data if unit.lesson is not None else {}
             if self.ub_repo is not None and ub_link_stem(yaml_data):
-                ub_values = load_ub_grid_values(self.ub_repo, self._workspace_root_from_table(table), yaml_data)
+                ub_values = load_ub_grid_values(self.ub_repo, yaml_data)
                 yaml_data = {**yaml_data, **ub_values}
 
         return DayColumn(

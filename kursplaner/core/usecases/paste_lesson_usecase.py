@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import (
     UB_LESSON_KEY,
@@ -13,6 +12,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
 )
 from kursplaner.core.domain.wiki_links import build_wiki_link
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
+from kursplaner.core.ports.storage_errors import UB_FOLDER_MISSING_MESSAGE
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
 from kursplaner.core.usecases.plan_commands_usecase import SHIFT_FROM_CANCEL_ERROR, PlanCommandsUseCase
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
@@ -85,11 +85,6 @@ class PasteLessonUseCase:
         self.lesson_transfer = lesson_transfer
         self.ub_repo = ub_repo
 
-    @staticmethod
-    def _workspace_root_from_markdown(path: Path) -> Path:
-        """Leitet den Workspace-Stamm robust aus einem Projektpfad ab."""
-        return infer_workspace_root_from_path(path)
-
     def _copy_linked_ub_for_created_lesson(
         self,
         *,
@@ -104,8 +99,7 @@ class PasteLessonUseCase:
         if not source_ub_stem:
             return None, None
 
-        workspace_root = self._workspace_root_from_markdown(table.markdown_path)
-        source_ub_path = self.ub_repo.ub_markdown_path(workspace_root, source_ub_stem)
+        source_ub_path = self.ub_repo.ub_markdown_path(source_ub_stem)
         if not source_ub_path.exists() or not source_ub_path.is_file():
             lesson_data[UB_LESSON_KEY] = ""
             lesson.data = lesson_data
@@ -119,7 +113,7 @@ class PasteLessonUseCase:
             date_text = str(table.rows[row_index][date_idx]).strip()
 
         desired_stem = build_ub_stem(date_text)
-        target_ub_path = self.ub_repo.unique_ub_markdown_path(workspace_root, desired_stem)
+        target_ub_path = self.ub_repo.unique_ub_markdown_path(desired_stem)
 
         ub_yaml = dict(ub_yaml)
         ub_yaml[UB_YAML_KEY_EINHEIT] = build_wiki_link(created_path.stem)
@@ -130,8 +124,8 @@ class PasteLessonUseCase:
         lesson.data = lesson_data
         self.lesson_repo.save_lesson_yaml(lesson)
 
-        overview_markdown = build_ub_overview_markdown(self.ub_repo, workspace_root)
-        overview_path = self.ub_repo.save_ub_overview(workspace_root, overview_markdown)
+        overview_markdown = build_ub_overview_markdown(self.ub_repo)
+        overview_path = self.ub_repo.save_ub_overview(overview_markdown)
         return target_ub_path, overview_path
 
     def _cleanup_deleted_target_with_ub(
@@ -150,13 +144,12 @@ class PasteLessonUseCase:
         if not ub_stem:
             return None, None
 
-        workspace_root = self._workspace_root_from_markdown(table.markdown_path)
-        ub_path = self.ub_repo.ub_markdown_path(workspace_root, ub_stem)
+        ub_path = self.ub_repo.ub_markdown_path(ub_stem)
         if ub_path.exists() and ub_path.is_file():
             self.ub_repo.delete_ub_markdown(ub_path)
 
-        overview_markdown = build_ub_overview_markdown(self.ub_repo, workspace_root)
-        overview_path = self.ub_repo.save_ub_overview(workspace_root, overview_markdown)
+        overview_markdown = build_ub_overview_markdown(self.ub_repo)
+        overview_path = self.ub_repo.save_ub_overview(overview_markdown)
         return ub_path, overview_path
 
     @staticmethod
@@ -254,6 +247,8 @@ class PasteLessonUseCase:
             target_path: Zielpfad der einzufügenden Datei.
             content: Inhalt der kopierten Quellstunde (Thema bleibt unverändert).
             ub_copy_mode: ``"copy"`` übernimmt den Unterrichtsbesuch, sonst wird er gelöst.
+                ``"copy"`` nur für eine Quelle mit UB-Link anfordern: ohne eingestellten
+                UB-Ordner bricht `execute` dann vor jedem Schreiben ab.
 
         Returns:
             Pfad der neu angelegten Stunden-Datei.
@@ -299,6 +294,13 @@ class PasteLessonUseCase:
                 proceed=False,
                 shadow_link=resolution.shadow_link,
                 error_message=resolution.error_message,
+            )
+        if (ub_copy_mode or "").strip().lower() == "copy" and not self.ub_repo.has_ub_folder():
+            # Vor jedem Schreiben: ein UB lässt sich ohne UB-Ordner nicht mitkopieren.
+            return PasteWriteResult(
+                proceed=False,
+                shadow_link=resolution.shadow_link,
+                error_message=UB_FOLDER_MISSING_MESSAGE,
             )
 
         deleted_target_path: Path | None = None

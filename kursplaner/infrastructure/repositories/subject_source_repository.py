@@ -4,10 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kursplaner.core.config.path_store import (
-    BAUKASTEN_DIR_KEY,
     FACHDIDAKTIK_DIR_KEY,
     PathValuesStore,
-    _find_named_child,
     resolve_fachinhalte_root,
 )
 from kursplaner.infrastructure.storage import atomic_write_json, read_json_or_default
@@ -178,28 +176,22 @@ class FileSystemSubjectSourceRepository:
         self._write_manifest(folder, updated_files, current_dirs)
         return self._stems_from_files(updated_files), current_root_mtime
 
-    def _subject_roots(self, unterricht_dir: Path) -> tuple[Path | None, Path | None]:
-        """Ermittelt Fachinhalte-/Fachdidaktik-Roots aus Settings mit Fallback.
+    def _subject_roots(self) -> tuple[Path | None, Path | None]:
+        """Fachinhalte- und Fachdidaktik-Ordner aus den Einstellungen (``None``: nicht eingestellt).
 
         Die Fachinhalte-Hälfte delegiert an `resolve_fachinhalte_root()`
-        (`core/config/path_store.py`) -- den zentralen, auch vom
-        Kompetenzgraph-Feature genutzten offiziellen Weg zu diesem Ordner,
-        statt die Auflösungslogik hier ein zweites Mal zu pflegen.
+        (`core/config/path_store.py`), den auch vom Kompetenzgraph genutzten
+        offiziellen Weg; Ordnernamen werden nicht gesucht.
         """
         values = self._path_values.load_values()
         workspace = self._path_values.workspace
-        baukasten_dir = workspace.resolve(values.get(BAUKASTEN_DIR_KEY, ""))
-        if not baukasten_dir.exists() or not baukasten_dir.is_dir():
-            baukasten_dir = unterricht_dir.parent / "30 Baukasten"
+        fachinhalte_root = resolve_fachinhalte_root(values, workspace)
 
-        fachinhalte_root = resolve_fachinhalte_root(unterricht_dir, values, workspace)
-
-        fachdidaktik_candidate = workspace.resolve(values.get(FACHDIDAKTIK_DIR_KEY, ""))
-        fachdidaktik_root: Path | None
-        if fachdidaktik_candidate.exists() and fachdidaktik_candidate.is_dir():
-            fachdidaktik_root = fachdidaktik_candidate
-        else:
-            fachdidaktik_root = _find_named_child(baukasten_dir, ("33 fachdidaktik",))
+        fachdidaktik_raw = values.get(FACHDIDAKTIK_DIR_KEY, "").strip()
+        fachdidaktik_candidate = workspace.resolve(fachdidaktik_raw) if fachdidaktik_raw else None
+        fachdidaktik_root = (
+            fachdidaktik_candidate if fachdidaktik_candidate and fachdidaktik_candidate.is_dir() else None
+        )
         return fachinhalte_root, fachdidaktik_root
 
     def _available_subjects(self, fachinhalte_root: Path | None, fachdidaktik_root: Path | None) -> list[str]:
@@ -219,7 +211,7 @@ class FileSystemSubjectSourceRepository:
         if not resolved_dir.exists() or not resolved_dir.is_dir():
             return 0
 
-        fachinhalte_root, fachdidaktik_root = self._subject_roots(resolved_dir)
+        fachinhalte_root, fachdidaktik_root = self._subject_roots()
         if subject_folder is not None and subject_folder.strip():
             targets = [subject_folder.strip()]
         else:
@@ -245,7 +237,7 @@ class FileSystemSubjectSourceRepository:
         """Liefert Fachquellen (Inhalte/Methodik) für ein Fach mit Cache-Validierung."""
         key = (str(unterricht_dir.expanduser().resolve()).lower(), subject_folder.strip().lower())
 
-        fachinhalte_root, fachdidaktik_root = self._subject_roots(unterricht_dir)
+        fachinhalte_root, fachdidaktik_root = self._subject_roots()
 
         inhalte_dir = (fachinhalte_root / subject_folder) if fachinhalte_root else Path()
         methodik_dir = (fachdidaktik_root / subject_folder) if fachdidaktik_root else Path()

@@ -20,7 +20,7 @@ from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.core.usecases.unit_warnings_usecase import UnitWarningsUseCase
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 HEADERS = ["Datum", "Inhalt", "Thema/Ausfall"]
 _UNIT = '---\nStundentyp: Unterricht\nDauer: 2\nOberthema: "Brüche"\nStundenziel: "Ziel"\n---\n\nBody\n'
@@ -37,8 +37,8 @@ class _Course:
     """Synthetischer Kurs mit Einheiten im Vault-Layout (für die UB-Wurzel)."""
 
     def __init__(self, tmp_path: Path, rows: list[tuple[str, str, str, str | None]]) -> None:
-        self.workspace = tmp_path / "7thCloud"
-        plan_dir = self.workspace / "7thVault" / "Pädagogik" / "10 Unterricht" / "Kurs"
+        self.workspace = tmp_path / "arbeitsbereich"
+        plan_dir = self.workspace / "Unterricht" / "Kurs"
         self.units = plan_dir / "Einheiten"
         self.units.mkdir(parents=True)
         body = []
@@ -48,7 +48,7 @@ class _Course:
             body.append([datum, inhalt, thema])
         self.table = PlanTableData(plan_dir / "Kurs.md", list(HEADERS), body, 0, 0, [], True, {})
         self.lesson_repo = FileSystemLessonRepository()
-        self.ub_repo = FileSystemUbRepository()
+        self.ub_repo = ub_repo_in(self.workspace / "UBs")
         self.usecase = ConvertToAusfallUseCase(
             plan_commands=PlanCommandsUseCase(self.lesson_repo),
             lesson_repo=self.lesson_repo,
@@ -130,7 +130,7 @@ def test_shift_takes_a_pinned_lzk_along_with_warning_but_later_lzk_stays(tmp_pat
 
 def test_shift_of_a_ub_unit_redates_the_ub_file(tmp_path):
     course = _Course(tmp_path, [("03-11-26", "[[ub1111]]", "[[g A]]", _UB), ("05-11-26", "", "", None)])
-    ub_path = course.ub_repo.unique_ub_markdown_path(course.workspace, "ub 26-11-03")
+    ub_path = course.ub_repo.unique_ub_markdown_path("ub 26-11-03")
     course.ub_repo.save_ub_markdown(
         ub_path,
         {"Bereich": ["Mathematik"], "Langentwurf": False, "Beobachtungsschwerpunkt": "", "Einheit": "[[ub1111]]"},

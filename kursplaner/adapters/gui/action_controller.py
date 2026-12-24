@@ -59,10 +59,7 @@ from kursplaner.adapters.gui.toolbar_viewmodel import (
     build_toolbar_view_model,
 )
 from kursplaner.adapters.gui.ub_mark_dialog import ask_mark_unit_as_ub
-from kursplaner.core.config.path_store import (
-    CALENDAR_DIR_KEY,
-    infer_workspace_root_from_path,
-)
+from kursplaner.core.config.path_store import CALENDAR_DIR_KEY
 from kursplaner.core.domain.day_column import DayColumn, single_selection
 from kursplaner.core.domain.kompetenzgraph_filter import build_initial_kompetenz_graph_filter
 from kursplaner.core.domain.lesson_directory import resolve_lesson_dir
@@ -76,7 +73,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
 )
 from kursplaner.core.domain.yaml_registry import parse_stufe
 from kursplaner.core.flows.lesson_transfer_flow import LessonTransferFlowWriteRequest
-from kursplaner.core.ports.storage_errors import StorageError
+from kursplaner.core.ports.storage_errors import UB_FOLDER_MISSING_MESSAGE, StorageError
 from kursplaner.core.usecases.plan_commands_usecase import PINNED_UNITS_HINT
 from kursplaner.core.usecases.query_ub_achievements_usecase import (
     UbAchievementsResult,
@@ -152,10 +149,22 @@ class MainWindowActionController:
         self._apply_school_wide_cancellations_to_new_rows_uc = deps.apply_school_wide_cancellations_to_new_rows_usecase
         self._action_controls_after_id: str | None = None
 
-    @staticmethod
-    def _workspace_root_from_path(path: pathlib.Path) -> pathlib.Path:
-        """Leitet den Workspace-Stamm robust aus einem Projektpfad ab."""
-        return infer_workspace_root_from_path(path)
+    def _ub_repo(self):
+        """UB-Repository der Verdrahtung (hängt am Plan-Detail-Use-Case); ``None`` ohne UB-Unterstützung."""
+        return self.app.gui_dependencies.load_plan_detail_usecase.ub_repo
+
+    def _ensure_ub_folder(self, title: str) -> bool:
+        """``True``, wenn ein UB-Ordner eingestellt ist; sonst Hinweis und die Einstellungen öffnen.
+
+        Args:
+            title: Fenstertitel des Hinweises (Name der UB-Aktion).
+        """
+        ub_repo = self._ub_repo()
+        if ub_repo is not None and ub_repo.has_ub_folder():
+            return True
+        messagebox.showinfo(title, UB_FOLDER_MISSING_MESSAGE, parent=self.app)
+        self.open_settings_window()
+        return False
 
     @staticmethod
     def _achievement_icon_file_by_domain() -> dict[str, str]:
@@ -274,7 +283,7 @@ class MainWindowActionController:
             messagebox.showinfo(
                 "Kompetenznetz nicht verfügbar",
                 "Es wurden keine strukturierten Kompetenzdaten gefunden "
-                "(erwartet unter '34 Fachinhalte' im Baukasten-Ordner).",
+                "(erwartet im Fachinhalte-Ordner, Einstellungen → Pfade).",
                 parent=self.app,
             )
             return
@@ -563,10 +572,11 @@ class MainWindowActionController:
             return
         selected_index, row_index, day = context
 
+        if not self._ensure_ub_folder("Unterrichtsbesuch"):
+            return
+
         lesson_yaml = day.yaml
         ub_link = ub_link_stem(lesson_yaml)
-
-        workspace_root = self._workspace_root_from_path(self.app.current_table.markdown_path)
 
         default_kinds = ("Pädagogik",)
         default_langentwurf = False
@@ -574,7 +584,6 @@ class MainWindowActionController:
         allow_delete = False
         if ub_link and isinstance(lesson_yaml, dict):
             default_kinds, default_langentwurf, default_beobachtung = self._ub_dialog_defaults_for_day(
-                workspace_root=workspace_root,
                 lesson_yaml=lesson_yaml,
             )
             allow_delete = True
@@ -591,18 +600,13 @@ class MainWindowActionController:
             return
 
         if dialog_result.delete_requested:
-            self._remove_selected_ub_link(
-                selected_index=selected_index,
-                row_index=row_index,
-                workspace_root=workspace_root,
-            )
+            self._remove_selected_ub_link(selected_index=selected_index, row_index=row_index)
             return
 
         try:
             result = self._run_tracked_write(
                 label="Unterrichtsbesuch markieren",
                 action=lambda: self._mark_unit_as_ub_uc.execute(
-                    workspace_root=workspace_root,
                     table=self.app.current_table,
                     row_index=row_index,
                     ub_kinds=dialog_result.ub_kinds,
@@ -762,30 +766,6 @@ class MainWindowActionController:
         subject = str(table.metadata.get("Kursfach", "")).strip()
         return subject or "Informatik"
 
-    def _workspace_root_for_ub_view(self) -> pathlib.Path | None:
-        """Ermittelt den Workspace-Stamm für die globale UB-Ansicht."""
-        if self.app.current_table is not None:
-            return self._workspace_root_from_path(self.app.current_table.markdown_path)
-
-        base_dir_text = str(self.app.base_dir_var.get()).strip()
-        if base_dir_text:
-            return self._workspace_root_from_path(self.app.path_settings_usecase.resolve_value(base_dir_text))
-
-        path_settings_usecase = getattr(self.app, "path_settings_usecase", None)
-        unterricht_key = getattr(path_settings_usecase, "UNTERRICHT_KEY", "")
-        if unterricht_key:
-            raw_unterricht = str(self.app.path_values.get(unterricht_key, "")).strip()
-            if raw_unterricht:
-                return self._workspace_root_from_path(self.app.path_settings_usecase.resolve_value(raw_unterricht))
-
-        messagebox.showinfo(
-            "UB-Ansicht",
-            "Kein Unterrichtspfad gefunden. Bitte in den Einstellungen den Kursordner setzen.",
-            parent=self.app,
-        )
-        self.open_settings_window()
-        return None
-
     def _unterricht_base_dir_for_ub_view(self) -> pathlib.Path | None:
         """Liefert den konfigurierten Unterrichtsordner für kursübergreifende UB-Abfragen.
 
@@ -806,21 +786,16 @@ class MainWindowActionController:
             return value
         return str(value or "").strip().lower() in {"true", "1", "ja", "yes"}
 
-    def _ub_dialog_defaults_for_day(
-        self,
-        *,
-        workspace_root: pathlib.Path,
-        lesson_yaml: dict[str, object],
-    ) -> tuple[tuple[str, ...], bool, str]:
-        """Leitet UB-Dialog-Defaults aus bestehender UB-Verknüpfung ab."""
+    def _ub_dialog_defaults_for_day(self, *, lesson_yaml: dict[str, object]) -> tuple[tuple[str, ...], bool, str]:
+        """Leitet UB-Dialog-Defaults aus bestehender UB-Verknüpfung ab (ohne UB-Ordner: Standardwerte)."""
         ub_link = ub_link_stem(lesson_yaml)
         if not ub_link:
             return ("Pädagogik",), False, ""
 
-        ub_root = self.app.gui_dependencies.load_plan_detail_usecase.ub_repo
-        if ub_root is None:
+        ub_root = self._ub_repo()
+        if ub_root is None or not ub_root.has_ub_folder():
             return ("Pädagogik",), False, ""
-        ub_path = ub_root.ub_markdown_path(workspace_root, ub_link)
+        ub_path = ub_root.ub_markdown_path(ub_link)
         if not ub_path.exists() or not ub_path.is_file():
             return ("Pädagogik",), False, ""
 
@@ -846,7 +821,7 @@ class MainWindowActionController:
         beobachtung = ub_observation_focus(ub_yaml)
         return tuple(kinds), langentwurf, beobachtung
 
-    def _remove_selected_ub_link(self, *, selected_index: int, row_index: int, workspace_root: pathlib.Path) -> bool:
+    def _remove_selected_ub_link(self, *, selected_index: int, row_index: int) -> bool:
         """Entfernt die UB-Verknüpfung nach expliziter Nutzeraktion."""
         delete_ub_markdown = messagebox.askyesno(
             "Unterrichtsbesuch-Datei löschen",
@@ -859,7 +834,6 @@ class MainWindowActionController:
             result = self._run_tracked_write(
                 label="Unterrichtsbesuch-Verknüpfung entfernen",
                 action=lambda: self._remove_unit_ub_link_uc.execute(
-                    workspace_root=workspace_root,
                     table=self.app.current_table,
                     row_index=row_index,
                     delete_ub_markdown=delete_ub_markdown,
@@ -899,6 +873,8 @@ class MainWindowActionController:
         ub_link = ub_link_stem(source_data)
         if not ub_link:
             return "none"
+        if not self._ensure_ub_folder("Einfügen"):
+            return None
 
         choice = messagebox.askyesnocancel(
             "Unterrichtsbesuch mitkopieren?",
@@ -967,8 +943,7 @@ class MainWindowActionController:
 
     def show_ub_achievements_view(self):
         """Öffnet die UB-Ansicht mit Tabs für Achievements, UB-Plan und Impulse."""
-        workspace_root = self._workspace_root_for_ub_view()
-        if workspace_root is None:
+        if not self._ensure_ub_folder("UB-Ansicht"):
             return
         unterricht_base_dir = self._unterricht_base_dir_for_ub_view()
         if unterricht_base_dir is None:
@@ -976,18 +951,9 @@ class MainWindowActionController:
             return
 
         try:
-            achievements = self._query_ub_achievements_uc.execute(
-                workspace_root=workspace_root,
-                unterricht_base_dir=unterricht_base_dir,
-            )
-            ub_plan = self._query_ub_plan_uc.execute(
-                workspace_root=workspace_root,
-                unterricht_base_dir=unterricht_base_dir,
-            )
-            insights = self._load_last_ub_insights_uc.execute(
-                workspace_root=workspace_root,
-                subject_name=self._active_subject_name(),
-            )
+            achievements = self._query_ub_achievements_uc.execute(unterricht_base_dir=unterricht_base_dir)
+            ub_plan = self._query_ub_plan_uc.execute(unterricht_base_dir=unterricht_base_dir)
+            insights = self._load_last_ub_insights_uc.execute(subject_name=self._active_subject_name())
         except Exception as exc:
             messagebox.showerror("UB-Ansicht", str(exc), parent=self.app)
             return
@@ -1535,11 +1501,14 @@ class MainWindowActionController:
                 source_data = {}
 
             ub_stem = ub_link_stem(source_data)
-            ub_repo = self.app.gui_dependencies.load_plan_detail_usecase.ub_repo
-            if ub_stem and ub_repo is not None:
-                workspace_root = self._workspace_root_from_path(self.app.current_table.markdown_path)
-                cut_extra_paths.append(ub_repo.ub_markdown_path(workspace_root, ub_stem))
-                cut_extra_paths.append(ub_repo.ub_overview_path(workspace_root))
+            if not ub_stem:
+                ub_copy_mode = "none"  # „copy“ nur mit UB-Link (`PasteLessonUseCase.execute`)
+            elif not self._ensure_ub_folder("Einfügen"):
+                return
+            else:
+                ub_repo = self._ub_repo()
+                cut_extra_paths.append(ub_repo.ub_markdown_path(ub_stem))
+                cut_extra_paths.append(ub_repo.ub_overview_path())
 
         decision = "move"
         allow_delete = False
@@ -1585,7 +1554,6 @@ class MainWindowActionController:
             if not write_result.proceed or not is_cut_move:
                 return write_result
 
-            workspace_root = self._workspace_root_from_path(self.app.current_table.markdown_path)
             for source_row_index in range(len(self.app.current_table.rows)):
                 source_link = self._lesson_transfer.resolve_existing_link(self.app.current_table, source_row_index)
                 if not (isinstance(source_link, pathlib.Path) and source_link.resolve() == copied_resolved):
@@ -1594,7 +1562,6 @@ class MainWindowActionController:
                 self._clear_selected_lesson_uc.execute(
                     self.app.current_table,
                     source_row_index,
-                    workspace_root=workspace_root,
                     delete_lesson_markdown=True,
                     delete_ub_markdown=True,
                 )
@@ -1714,9 +1681,10 @@ class MainWindowActionController:
             return
         selected_index, row_index, day = context
 
-        workspace_root = self._workspace_root_from_path(self.app.current_table.markdown_path)
         lesson_yaml = day.yaml
         ub_link = ub_link_stem(lesson_yaml)
+        if ub_link and not self._ensure_ub_folder("Einheit löschen"):
+            return
 
         confirmed = messagebox.askyesno(
             "Einheit löschen",
@@ -1729,7 +1697,6 @@ class MainWindowActionController:
         delete_ub_markdown = False
         if ub_link:
             default_kinds, default_langentwurf, default_beobachtung = self._ub_dialog_defaults_for_day(
-                workspace_root=workspace_root,
                 lesson_yaml=lesson_yaml if isinstance(lesson_yaml, dict) else {},
             )
             detail_lines = [
@@ -1764,7 +1731,6 @@ class MainWindowActionController:
                 action=lambda: self._clear_selected_lesson_uc.execute(
                     self.app.current_table,
                     row_index,
-                    workspace_root=workspace_root,
                     delete_lesson_markdown=True,
                     delete_ub_markdown=delete_ub_markdown,
                     pull_following=pull_following,

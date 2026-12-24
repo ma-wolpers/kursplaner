@@ -11,9 +11,10 @@ import tempfile
 from pathlib import Path
 
 from kursplaner.core.config.app_state_store import AppStateStore
-from kursplaner.core.config.path_store import PathValuesStore
+from kursplaner.core.config.path_store import UB_DIR_KEY, PathValuesStore
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.config.workspace_paths import WorkspacePaths
+from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
 
 TEST_WORKSPACE = WorkspacePaths(Path(tempfile.gettempdir()) / "kursplaner-test-arbeitsbereich")
 """Synthetischer Arbeitsbereich für Pfad-Stores in Tests (wird nie angelegt)."""
@@ -51,3 +52,8 @@ def memory_path_values(
 def memory_app_state(payload: dict[str, object] | None = None) -> AppStateStore:
     """App-Status über einem Dokument im Speicher."""
     return AppStateStore(MemorySettingsDocument(payload))
+
+
+def ub_repo_in(ub_dir: Path | None) -> FileSystemUbRepository:
+    """UB-Repository mit *ub_dir* als eingestelltem UB-Ordner (``None``: nicht eingestellt)."""
+    return FileSystemUbRepository(memory_path_values({UB_DIR_KEY: str(ub_dir) if ub_dir is not None else ""}))

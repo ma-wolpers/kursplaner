@@ -4,7 +4,6 @@ from datetime import date, datetime, time
 from pathlib import Path
 from typing import Callable, Mapping
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.content_markers import normalize_marker_text
 from kursplaner.core.domain.course_rhythm import RHYTHM_YAML_KEY, hours_for_date, parse_rhythm, start_time_for_date
 from kursplaner.core.domain.date_parsing import parse_day_date
@@ -137,10 +136,6 @@ class PlanOverviewQueryUseCase:
             return value
         return str(value or "").strip().lower() in {"true", "1", "ja", "yes"}
 
-    @staticmethod
-    def _workspace_root_from_table(table: PlanTableData) -> Path:
-        return infer_workspace_root_from_path(table.markdown_path)
-
     @classmethod
     def _format_ub_initials(cls, domains: list[str]) -> str:
         unique_domains = []
@@ -257,8 +252,8 @@ class PlanOverviewQueryUseCase:
             candidate_rows.append(row_index)
 
         lesson_data_by_row = self._lesson_data_by_row(table, candidate_rows, lessons_by_row)
-        workspace_root = self._workspace_root_from_table(table)
-        ub_root = self.ub_repo.ensure_ub_root(workspace_root) if self.ub_repo is not None else None
+        # Ohne eingestellten UB-Ordner zeigt die Übersicht nur das Datum aus dem UB-Link.
+        ub_repo = self.ub_repo if self.ub_repo is not None and self.ub_repo.has_ub_folder() else None
 
         for row_index in candidate_rows:
             content = row_contents.get(row_index, "")
@@ -293,8 +288,8 @@ class PlanOverviewQueryUseCase:
                 continue
 
             ub_path: Path | None = None
-            if ub_root is not None:
-                candidate = ub_root / f"{ub_link}.md"
+            if ub_repo is not None:
+                candidate = ub_repo.ub_markdown_path(ub_link)
                 if candidate.exists() and candidate.is_file():
                     ub_path = candidate
 
@@ -313,9 +308,9 @@ class PlanOverviewQueryUseCase:
 
             ub_domains: list[str] = []
             ub_langentwurf = False
-            if ub_path is not None and self.ub_repo is not None:
+            if ub_path is not None and ub_repo is not None:
                 try:
-                    ub_yaml, _ = self.ub_repo.load_ub_markdown(ub_path)
+                    ub_yaml, _ = ub_repo.load_ub_markdown(ub_path)
                 except Exception:
                     ub_yaml = {}
                 domains_value = ub_yaml.get(UB_YAML_KEY_BEREICH, [])

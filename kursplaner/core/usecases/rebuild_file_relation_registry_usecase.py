@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.file_relation_registry import (
     CourseFileRelations,
     FileRelationRegistrySnapshot,
@@ -11,11 +10,12 @@ from kursplaner.core.domain.file_relation_registry import (
     utc_timestamp,
 )
 from kursplaner.core.domain.sequence_planning import SEQUENCE_DIR_NAME, list_sequence_document_paths
-from kursplaner.core.domain.unterrichtsbesuch_policy import UB_ROOT_RELATIVE_PARTS, ub_link_stem
+from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
 from kursplaner.core.ports.repositories import (
     FileRelationRegistryRepository,
     LessonRepository,
     PlanRepository,
+    UbRepository,
 )
 
 
@@ -39,20 +39,18 @@ class RebuildFileRelationRegistryUseCase:
         plan_repo: PlanRepository,
         lesson_repo: LessonRepository,
         relation_registry_repo: FileRelationRegistryRepository,
+        ub_repo: UbRepository,
     ):
+        """Bindet die Repositories; UB-Pfade kommen aus dem eingestellten UB-Ordner (`UbRepository`)."""
         self._plan_repo = plan_repo
         self._lesson_repo = lesson_repo
         self._relation_registry_repo = relation_registry_repo
+        self._ub_repo = ub_repo
 
     @staticmethod
     def _sequence_paths_for_plan(plan_markdown_path: Path) -> list[Path]:
         sequence_dir = plan_markdown_path.parent / SEQUENCE_DIR_NAME
         return [path.resolve() for path in list_sequence_document_paths(sequence_dir)]
-
-    @staticmethod
-    def _ub_path_from_stem(*, plan_markdown_path: Path, ub_stem: str) -> Path:
-        workspace_root = infer_workspace_root_from_path(plan_markdown_path)
-        return workspace_root.joinpath(*UB_ROOT_RELATIVE_PARTS) / f"{ub_stem}.md"
 
     def execute(self, base_dir: Path) -> RebuildFileRelationRegistryResult:
         """Scan all plans beneath ``base_dir`` and persist an updated registry snapshot."""
@@ -64,6 +62,7 @@ class RebuildFileRelationRegistryUseCase:
         ub_count = 0
         sequence_count = 0
         failed_plan_count = 0
+        has_ub_folder = self._ub_repo.has_ub_folder()  # ohne UB-Ordner: keine UB-Pfade im Register
 
         for plan_path in plan_paths:
             try:
@@ -87,8 +86,8 @@ class RebuildFileRelationRegistryUseCase:
                     continue
 
                 ub_stem = ub_link_stem(lesson_yaml.data)
-                if ub_stem:
-                    ub_paths.append(self._ub_path_from_stem(plan_markdown_path=table.markdown_path, ub_stem=ub_stem))
+                if ub_stem and has_ub_folder:
+                    ub_paths.append(self._ub_repo.ub_markdown_path(ub_stem))
 
             sequence_paths = self._sequence_paths_for_plan(table.markdown_path)
 

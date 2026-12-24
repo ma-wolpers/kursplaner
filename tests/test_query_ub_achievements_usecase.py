@@ -30,7 +30,10 @@ class _FakeUbRepo:
         self._rows = rows
         self.jahrgangsstufen = jahrgangsstufen or [None] * len(rows)
 
-    def list_ub_markdown_files(self, _workspace_root: Path) -> list[Path]:
+    def has_ub_folder(self) -> bool:
+        return True
+
+    def list_ub_markdown_files(self) -> list[Path]:
         return list(self._paths)
 
     def load_ub_markdown(self, ub_path: Path):
@@ -131,7 +134,7 @@ def test_query_ub_achievements_exposes_structured_fields_and_symbols(tmp_path):
     )
     usecase = _usecase(repo)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     sample = next(item for item in result.items if item.key == "Mathematik_ubplus")
     assert sample.domain == "Mathematik"
@@ -151,7 +154,7 @@ def test_query_ub_achievements_applies_domain_rules_for_paedagogik_and_dsp(tmp_p
     )
     usecase = _usecase(repo)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
     keys = {item.key for item in result.items}
 
     assert "paed_bub" in keys
@@ -174,7 +177,7 @@ def test_query_ub_achievements_sorts_fulfilled_then_category_then_domain(tmp_pat
     )
     usecase = _usecase(repo)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     fulfilled_prefix = []
     for item in result.items:
@@ -203,7 +206,7 @@ def test_query_ub_achievements_counts_only_strict_past_dates(tmp_path):
     usecase = _usecase(repo)
     usecase._now = lambda: datetime(2026, 3, 31, 10, 0)  # type: ignore[method-assign]
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     paed_half = next(item for item in result.items if item.key == "paed_half")
     mat_half = next(item for item in result.items if item.key == "Mathematik_half")
@@ -220,7 +223,7 @@ def test_query_ub_achievements_excludes_same_day_before_cutoff(tmp_path):
     usecase = _usecase(repo, past_cutoff_time_provider=lambda: time(hour=15, minute=0))
 
     usecase._now = lambda: datetime(2026, 4, 10, 14, 59)  # type: ignore[method-assign]
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     paed_half = next(item for item in result.items if item.key == "paed_half")
     assert paed_half.current == 0
@@ -235,7 +238,7 @@ def test_query_ub_achievements_includes_same_day_after_cutoff(tmp_path):
     usecase = _usecase(repo, past_cutoff_time_provider=lambda: time(hour=15, minute=0))
 
     usecase._now = lambda: datetime(2026, 4, 10, 15, 0)  # type: ignore[method-assign]
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     paed_half = next(item for item in result.items if item.key == "paed_half")
     assert paed_half.current == 1
@@ -250,7 +253,7 @@ def test_query_ub_achievements_ignores_domainless_zusatzbesuch_entries(tmp_path)
     )
     usecase = _usecase(repo)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     paed_half = next(item for item in result.items if item.key == "paed_half")
     mat_half = next(item for item in result.items if item.key == "Mathematik_half")
@@ -272,7 +275,7 @@ def test_query_ub_achievements_matches_full_production_baseline(tmp_path):
     )
     usecase = _usecase(repo)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
     by_key = {item.key: item for item in result.items}
 
     assert (by_key["paed_half"].current, by_key["paed_half"].target) == (2, 5)
@@ -295,7 +298,7 @@ def test_query_ub_achievements_with_default_requirements_adds_no_grade_items(tmp
     repo = _FakeUbRepo([(["Pädagogik"], False)], jahrgangsstufen=[5])
     usecase = _usecase(repo)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     assert not any("_grade_" in item.key for item in result.items)
 
@@ -320,7 +323,7 @@ def test_query_ub_achievements_reports_configured_grade_group_progress(tmp_path)
     )
     usecase = _usecase(repo, requirements=requirements)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     group_5_6 = next(item for item in result.items if item.key == "Pädagogik_grade_0")
     group_7_10 = next(item for item in result.items if item.key == "Pädagogik_grade_1")
@@ -355,7 +358,7 @@ def test_query_ub_achievements_ubplus_and_bub_are_independently_gated_per_subjec
     )
     usecase = _usecase(repo, requirements=requirements)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
     keys = {item.key for item in result.items}
 
     assert "Darstellendes Spiel_ubplus" not in keys
@@ -376,7 +379,7 @@ def test_query_ub_achievements_derives_jahrgangsstufe_from_course_not_ub(tmp_pat
     )
     usecase = _usecase(repo, requirements=requirements)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     group = next(item for item in result.items if item.key == "Pädagogik_grade_0")
     assert (group.current, group.target, group.is_fulfilled) == (1, 1, True)
@@ -401,7 +404,7 @@ def test_query_ub_achievements_ignores_stray_legacy_jahrgangsstufe_field_on_ub(t
     )
     usecase = _usecase(repo, requirements=requirements)
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+    result = usecase.execute(unterricht_base_dir=tmp_path)
 
     group = next(item for item in result.items if item.key == "Pädagogik_grade_0")
     assert (group.current, group.is_fulfilled) == (1, True)
@@ -419,4 +422,4 @@ def test_query_ub_achievements_raises_on_ambiguous_lesson_to_course_mapping(tmp_
     usecase = _usecase(repo, plan_repo=_FakePlanRepo(tables=conflicting_tables))
 
     with pytest.raises(RuntimeError, match="Uneindeutige Kurszuordnung"):
-        usecase.execute(workspace_root=Path("A:/7thCloud"), unterricht_base_dir=tmp_path)
+        usecase.execute(unterricht_base_dir=tmp_path)

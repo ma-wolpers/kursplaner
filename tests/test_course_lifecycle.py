@@ -60,7 +60,7 @@ def test_is_former_course_false_when_no_dated_rows():
 
 
 def test_course_archive_root_and_path_detection():
-    unterricht_dir = Path("A:/Vault/10 Unterricht")
+    unterricht_dir = Path("A:/Arbeitsbereich/Unterricht")
     archive_root = course_archive_root(unterricht_dir)
     assert archive_root == unterricht_dir / "-ALT"
 

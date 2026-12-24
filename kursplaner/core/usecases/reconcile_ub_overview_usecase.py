@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import UB_LESSON_KEY, ub_link_stem
 from kursplaner.core.domain.wiki_links import build_wiki_link, strip_wiki_link
@@ -66,14 +65,15 @@ class ReconcileUbOverviewUseCase:
                 links.add(stem)
         return links
 
-    @staticmethod
-    def _workspace_root_from_table(table: PlanTableData) -> Path:
-        return infer_workspace_root_from_path(table.markdown_path)
-
     def scan(self, table: PlanTableData) -> UbReconcileScanResult:
-        """Identifiziert UB-Konflikte für den geladenen Plan."""
-        workspace_root = self._workspace_root_from_table(table)
-        overview_links = self._overview_links(self.ub_repo.load_ub_overview(workspace_root))
+        """Identifiziert UB-Konflikte für den geladenen Plan.
+
+        Ohne eingestellten UB-Ordner gibt es nichts abzugleichen: jede verlinkte UB
+        würde sonst als „fehlt“ gemeldet und ließe sich per „Einheit bereinigen“ lösen.
+        """
+        if not self.ub_repo.has_ub_folder():
+            return UbReconcileScanResult(conflicts=[])
+        overview_links = self._overview_links(self.ub_repo.load_ub_overview())
 
         conflicts: list[UbReconcileConflict] = []
         for row_index in range(len(table.rows)):
@@ -90,7 +90,7 @@ class ReconcileUbOverviewUseCase:
             if not ub_stem:
                 continue
 
-            ub_path = self.ub_repo.ub_markdown_path(workspace_root, ub_stem)
+            ub_path = self.ub_repo.ub_markdown_path(ub_stem)
             if not ub_path.exists() or not ub_path.is_file():
                 conflicts.append(
                     UbReconcileConflict(
@@ -157,10 +157,9 @@ class ReconcileUbOverviewUseCase:
         if action == "ignore":
             return UbReconcileApplyResult(proceed=True)
 
-        workspace_root = self._workspace_root_from_table(table)
         if action == "fix_overview":
-            markdown = build_ub_overview_markdown(self.ub_repo, workspace_root)
-            self.ub_repo.save_ub_overview(workspace_root, markdown)
+            markdown = build_ub_overview_markdown(self.ub_repo)
+            self.ub_repo.save_ub_overview(markdown)
             return UbReconcileApplyResult(proceed=True)
 
         if action == "fix_lesson":

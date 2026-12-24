@@ -35,7 +35,7 @@ Root (`wiring.py`), nicht hier -- exakt das bei `ExpectedHorizonPdfRenderer`/
 
 _NODE_ID_PATTERN = re.compile(r"^[A-Z][a-zA-Z]{1,9}-[A-Z]{2,3}-\d+$")
 """Muster `<Fach-Präfix>-<Bereichs-Kürzel>-<Zahl>`, z. B. `Mat-AZ-12`, `Inf-SM-3`
-(siehe `34 Fachinhalte/_Schema.md` §„ID-/Dateiname-Schema"). Vor Einführung
+(siehe `<Fachinhalte>/_Schema.md` §„ID-/Dateiname-Schema"). Vor Einführung
 des Fach-Präfix lautete das Muster `^[A-Z]{2,3}-\\d+$` (kein Präfix, kein
 zweiter Bindestrich) -- dieses ältere Muster existiert im Vault nicht mehr,
 seit alle Mathematik-Dateien umbenannt wurden."""
@@ -114,9 +114,9 @@ class FileSystemKompetenzGraphRepository:
             self._cache_state = load_cache_from_disk(self.cache_path)
         return self._cache_state
 
-    def _fachinhalte_root(self, unterricht_dir: Path) -> Path | None:
+    def _fachinhalte_root(self) -> Path | None:
         """Fachinhalte-Ordner aus den gespeicherten Pfaden (``resolve_fachinhalte_root``)."""
-        return resolve_fachinhalte_root(unterricht_dir, self._path_values.load_values(), self._path_values.workspace)
+        return resolve_fachinhalte_root(self._path_values.load_values(), self._path_values.workspace)
 
     def _persist_cache(self) -> None:
         save_cache_to_disk(self.cache_path, self._cache())
@@ -127,7 +127,7 @@ class FileSystemKompetenzGraphRepository:
 
     def discover_structured_subjects(self, unterricht_dir: Path) -> tuple[str, ...]:
         """Siehe `KompetenzGraphRepository.discover_structured_subjects`."""
-        fachinhalte_root = self._fachinhalte_root(unterricht_dir)
+        fachinhalte_root = self._fachinhalte_root()
         if fachinhalte_root is None:
             return ()
 
@@ -240,7 +240,7 @@ class FileSystemKompetenzGraphRepository:
         self, unterricht_dir: Path, subject_folders: Sequence[str] | None = None
     ) -> tuple[KompetenzGraphSnapshot, tuple[KompetenzFileDiagnostic, ...], tuple[str, ...]]:
         """Siehe `KompetenzGraphRepository.load_snapshot`."""
-        fachinhalte_root = self._fachinhalte_root(unterricht_dir)
+        fachinhalte_root = self._fachinhalte_root()
         if fachinhalte_root is None:
             return build_kompetenz_graph_snapshot([], []), (), ()
 
@@ -297,7 +297,7 @@ class FileSystemKompetenzGraphRepository:
             self._persist_cache()
             return
 
-        fachinhalte_root = self._fachinhalte_root(unterricht_dir)
+        fachinhalte_root = self._fachinhalte_root()
         if fachinhalte_root is None:
             self._cache_state = {}
             self._persist_cache()

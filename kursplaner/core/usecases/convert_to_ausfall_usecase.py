@@ -19,7 +19,6 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.plan_row_payload import PayloadColumns, apply_moves
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, PlanTableData
 from kursplaner.core.ports.repositories import LessonFileRepository, LessonRepository, PlanRepository, UbRepository
@@ -112,8 +111,7 @@ class ConvertToAusfallUseCase:
             return []
         if unit is AusfallUnit.DELETE:
             return [link]
-        root = infer_workspace_root_from_path(table.markdown_path)
-        return [link, *ub_files_of_unit(self.lesson_repo, self.ub_repo, root, link)]
+        return [link, *ub_files_of_unit(self.lesson_repo, self.ub_repo, link)]
 
     @staticmethod
     def _date(table: PlanTableData, row_index: int) -> str:
@@ -138,7 +136,6 @@ class ConvertToAusfallUseCase:
         ub_path = redate_ub_of_unit(
             lesson_repo=self.lesson_repo,
             ub_repo=self.ub_repo,
-            workspace_root=infer_workspace_root_from_path(table.markdown_path),
             lesson_path=link,
             date_text=new_date,
         )

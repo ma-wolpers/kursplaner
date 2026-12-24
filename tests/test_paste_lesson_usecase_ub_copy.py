@@ -6,7 +6,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import ub_development_lists
 from kursplaner.core.usecases.paste_lesson_usecase import PasteLessonUseCase
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 class _PlanRepoStub:
@@ -77,12 +77,12 @@ def _table(markdown_path: Path) -> PlanTableData:
 
 
 def test_paste_usecase_copies_linked_ub_when_requested(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
+    workspace_root = tmp_path / "arbeitsbereich"
     plan_dir = workspace_root / "unterricht" / "Kurs C"
     plan_dir.mkdir(parents=True, exist_ok=True)
 
-    ub_repo = FileSystemUbRepository()
-    source_ub_path = ub_repo.ensure_ub_root(workspace_root) / "UB 26-04-28 Thema.md"
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    source_ub_path = ub_repo.ensure_ub_root() / "UB 26-04-28 Thema.md"
     ub_repo.save_ub_markdown(
         source_ub_path,
         {

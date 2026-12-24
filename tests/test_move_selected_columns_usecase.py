@@ -104,18 +104,18 @@ def test_swap_redates_the_ub_file_and_reports_paths_for_undo(tmp_path):
     from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
     from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
     from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-    from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+    from tests.settings_test_support import ub_repo_in
 
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Kurs"
     units = plan_dir / "Einheiten"
     units.mkdir(parents=True)
     (units / "aa11aa.md").write_text(
         '---\nStundentyp: Unterricht\nDauer: 2\nUnterrichtsbesuch: "[[ub 26-11-03]]"\n---\n', encoding="utf-8"
     )
     (units / "bb22bb.md").write_text("---\nStundentyp: Unterricht\nDauer: 2\n---\n", encoding="utf-8")
-    ub_repo = FileSystemUbRepository()
-    ub_path = ub_repo.unique_ub_markdown_path(workspace_root, "ub 26-11-03")
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    ub_path = ub_repo.unique_ub_markdown_path("ub 26-11-03")
     ub_repo.save_ub_markdown(
         ub_path,
         {"Bereich": ["Mathematik"], "Langentwurf": False, "Beobachtungsschwerpunkt": "", "Einheit": "[[aa11aa]]"},
@@ -143,7 +143,7 @@ def test_swap_redates_the_ub_file_and_reports_paths_for_undo(tmp_path):
     result = usecase.execute(table, 0, 1)
 
     new_ub = ub_path.with_name("ub 26-11-05.md")
-    assert before == (ub_path, ub_repo.ub_overview_path(workspace_root), units / "aa11aa.md")
+    assert before == (ub_path, ub_repo.ub_overview_path(), units / "aa11aa.md")
     assert result.ub_paths == (new_ub,)
     assert new_ub.is_file() and not ub_path.exists()
     assert "[[ub 26-11-05]]" in (units / "aa11aa.md").read_text(encoding="utf-8")

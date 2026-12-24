@@ -6,7 +6,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.query_ub_plan_usecase import QueryUbPlanUseCase
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 @dataclass
@@ -35,9 +35,9 @@ def _write_ub(path: Path, *, domains: list[str], langentwurf: bool, einheit: str
 
 
 def test_query_ub_plan_splits_upcoming_and_past(tmp_path, monkeypatch):
-    workspace_root = tmp_path / "7thCloud"
-    ub_root = workspace_root / "7thVault" / "Pädagogik" / "00 Orga" / "02 UBs"
-    unterricht_root = workspace_root / "7thVault" / "Unterricht"
+    workspace_root = tmp_path / "arbeitsbereich"
+    ub_root = workspace_root / "UBs"
+    unterricht_root = workspace_root / "Unterricht"
     unterricht_root.mkdir(parents=True)
 
     _write_ub(
@@ -54,7 +54,7 @@ def test_query_ub_plan_splits_upcoming_and_past(tmp_path, monkeypatch):
     )
 
     table = PlanTableData(
-        markdown_path=workspace_root / "7thVault" / "Unterricht" / "Inf Kurs" / "Inf Kurs.md",
+        markdown_path=workspace_root / "Unterricht" / "Inf Kurs" / "Inf Kurs.md",
         headers=["Datum", "Stunden", "Inhalt"],
         rows=[
             ["18-05-26", "2", "[[gruen-6 05-18 Funktionen]]"],
@@ -77,11 +77,10 @@ def test_query_ub_plan_splits_upcoming_and_past(tmp_path, monkeypatch):
     monkeypatch.setattr("kursplaner.core.usecases.query_ub_plan_usecase.datetime", _FixedDateTime)
 
     usecase = QueryUbPlanUseCase(
-        ub_repo=FileSystemUbRepository(),
+        ub_repo=ub_repo_in(workspace_root / "UBs"),
         plan_repo=_FakePlanRepo(tables=[table]),
     )
     result = usecase.execute(
-        workspace_root=workspace_root,
         unterricht_base_dir=unterricht_root,
     )
 
@@ -99,9 +98,9 @@ def test_query_ub_plan_uses_configured_cutoff_instead_of_hardcoded_default(tmp_p
     past_cutoff_time_provider -- unabhaengig davon, was der User in den Einstellungen
     hinterlegt hat.
     """
-    workspace_root = tmp_path / "7thCloud"
-    ub_root = workspace_root / "7thVault" / "Pädagogik" / "00 Orga" / "02 UBs"
-    unterricht_root = workspace_root / "7thVault" / "Unterricht"
+    workspace_root = tmp_path / "arbeitsbereich"
+    ub_root = workspace_root / "UBs"
+    unterricht_root = workspace_root / "Unterricht"
     unterricht_root.mkdir(parents=True)
 
     _write_ub(
@@ -121,17 +120,17 @@ def test_query_ub_plan_uses_configured_cutoff_instead_of_hardcoded_default(tmp_p
     monkeypatch.setattr("kursplaner.core.usecases.query_ub_plan_usecase.datetime", _FixedDateTime)
 
     # Hartkodierter Default (15:00): 16:00 liegt danach -> "vergangen".
-    default_usecase = QueryUbPlanUseCase(ub_repo=FileSystemUbRepository(), plan_repo=_FakePlanRepo(tables=[]))
-    default_result = default_usecase.execute(workspace_root=workspace_root, unterricht_base_dir=unterricht_root)
+    default_usecase = QueryUbPlanUseCase(ub_repo=ub_repo_in(workspace_root / "UBs"), plan_repo=_FakePlanRepo(tables=[]))
+    default_result = default_usecase.execute(unterricht_base_dir=unterricht_root)
     assert len(default_result.past_rows) == 1
     assert len(default_result.upcoming_rows) == 0
 
     # Konfigurierter Cutoff 17:00: 16:00 liegt noch davor -> "kommend".
     configured_usecase = QueryUbPlanUseCase(
-        ub_repo=FileSystemUbRepository(),
+        ub_repo=ub_repo_in(workspace_root / "UBs"),
         plan_repo=_FakePlanRepo(tables=[]),
         past_cutoff_time_provider=lambda: time(hour=17, minute=0),
     )
-    configured_result = configured_usecase.execute(workspace_root=workspace_root, unterricht_base_dir=unterricht_root)
+    configured_result = configured_usecase.execute(unterricht_base_dir=unterricht_root)
     assert len(configured_result.upcoming_rows) == 1
     assert len(configured_result.past_rows) == 0

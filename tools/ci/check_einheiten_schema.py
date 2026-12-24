@@ -16,9 +16,9 @@ Aufruf::
 
     python tools/ci/check_einheiten_schema.py [WURZEL]
 
-Ohne ``WURZEL`` wird wie bisher der Ordner ``10 Unterricht`` im benachbarten
-``7thVault`` gesucht; fehlt er (CI, isolierte Umgebung), endet der Check mit
-SKIP und Exit-Code 0. Exit-Code 1 bei Verstößen.
+``WURZEL`` ist dein Unterrichtsordner (oder ein Kursordner). Ohne ``WURZEL``
+oder bei fehlendem Ordner (CI, isolierte Umgebung) endet der Check mit SKIP
+und Exit-Code 0; es wird nicht nach Ordnernamen gesucht. Exit-Code 1 bei Verstößen.
 """
 
 from __future__ import annotations
@@ -38,9 +38,6 @@ from kursplaner.core.domain.lesson_yaml_policy import ALL_LESSON_YAML_KEYS  # no
 from kursplaner.core.domain.unit_status import UNIT_ERROR_KEY  # noqa: E402
 from kursplaner.core.domain.yaml_registry import LESSON_SCHEMA, parse_yaml_frontmatter  # noqa: E402
 
-UNTERRICHT_DIR_NAME = "10 Unterricht"
-"""Name des Vault-Ordners mit allen Kursen (nur für die Standard-Suche ohne Argument)."""
-
 KNOWN_KEYS = ALL_LESSON_YAML_KEYS | {BLATTWERK_MARKER_KEY, UNIT_ERROR_KEY}
 """Alle Felder, die irgendein Stundentyp tragen darf, plus Blattwerk-Marker und Ladefehler-Key.
 
@@ -53,7 +50,7 @@ def lesson_files_under(root: Path) -> list[Path]:
     """Alle Einheiten-Dateien unterhalb von *root* (nur in verwalteten Einheitenordnern).
 
     Args:
-        root: Wurzelverzeichnis (z. B. ``10 Unterricht`` oder ein Testordner).
+        root: Wurzelverzeichnis (z. B. der Unterrichtsordner oder ein Testordner).
 
     Returns:
         Sortierte Liste der Dateien.
@@ -86,19 +83,11 @@ def check_lesson_files(files: Iterable[Path]) -> list[str]:
     return [error for path in files for error in check_lesson_file(path)]
 
 
-def _default_root() -> Path | None:
-    """Sucht ``10 Unterricht`` im benachbarten Vault (wie das frühere Skript)."""
-    for candidate in (ROOT / ".." / ".." / "7thVault", ROOT / ".." / "7thVault", Path.cwd() / "7thVault"):
-        if candidate.is_dir():
-            return next((p for p in candidate.rglob(UNTERRICHT_DIR_NAME) if p.is_dir()), None)
-    return None
-
-
 def main(argv: list[str]) -> int:
-    """Einstieg: prüft *argv[0]* oder den Standardordner; Exit-Code 0/1."""
-    root = Path(argv[0]) if argv else _default_root()
+    """Einstieg: prüft den Ordner *argv[0]*; ohne Argument SKIP. Exit-Code 0/1."""
+    root = Path(argv[0]) if argv else None
     if root is None or not root.is_dir():
-        print("Schema-Check SKIP: Einheiten-Wurzel nicht vorhanden (CI/isolierte Umgebung).")
+        print("Schema-Check SKIP: kein vorhandener Einheiten-Ordner angegeben (CI/isolierte Umgebung).")
         return 0
     files = lesson_files_under(root)
     errors = check_lesson_files(files)

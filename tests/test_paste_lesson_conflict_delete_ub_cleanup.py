@@ -5,7 +5,7 @@ from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.paste_lesson_usecase import PasteLessonUseCase
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 class _PlanRepoStub:
@@ -82,7 +82,7 @@ def _table(markdown_path: Path, target_stem: str) -> PlanTableData:
 
 
 def test_paste_conflict_delete_removes_existing_target_ub_and_updates_overview(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
+    workspace_root = tmp_path / "arbeitsbereich"
     plan_dir = workspace_root / "unterricht" / "Kurs D"
     plan_dir.mkdir(parents=True, exist_ok=True)
 
@@ -90,8 +90,8 @@ def test_paste_conflict_delete_removes_existing_target_ub_and_updates_overview(t
     target_existing.parent.mkdir(parents=True, exist_ok=True)
     target_existing.write_text("---\nStundenthema: Bestand\n---\n", encoding="utf-8")
 
-    ub_repo = FileSystemUbRepository()
-    target_ub = ub_repo.ensure_ub_root(workspace_root) / "UB 26-05-14 Bestand.md"
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    target_ub = ub_repo.ensure_ub_root() / "UB 26-05-14 Bestand.md"
     ub_repo.save_ub_markdown(
         target_ub,
         {
@@ -142,7 +142,7 @@ def test_paste_conflict_delete_removes_existing_target_ub_and_updates_overview(t
 
 
 def test_paste_conflict_delete_is_blocked_without_confirmation(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
+    workspace_root = tmp_path / "arbeitsbereich"
     plan_dir = workspace_root / "unterricht" / "Kurs E"
     plan_dir.mkdir(parents=True, exist_ok=True)
 
@@ -160,7 +160,7 @@ def test_paste_conflict_delete_is_blocked_without_confirmation(tmp_path):
         },
     )
     lesson_transfer = _LessonTransferStub(lesson_repo)
-    ub_repo = FileSystemUbRepository()
+    ub_repo = ub_repo_in(workspace_root / "UBs")
 
     table = _table(plan_dir / "Kurs E.md", target_existing.stem)
     usecase = PasteLessonUseCase(

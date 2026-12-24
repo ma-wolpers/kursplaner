@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, PlanTableData
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
@@ -56,16 +55,14 @@ class MoveSelectedColumnsUseCase:
 
     def ub_paths_before(self, table: PlanTableData, row_a: int, row_b: int) -> tuple[Path, ...]:
         """UB-Dateien, Übersicht und Einheiten, die der Tausch umdatieren kann (Vorher-Stand für Undo)."""
-        root = infer_workspace_root_from_path(table.markdown_path)
         return tuple(
             path
             for _row, link in self._unit_paths(table, (row_a, row_b))
-            for path in ub_files_of_unit(self.lesson_repo, self.ub_repo, root, link)
+            for path in ub_files_of_unit(self.lesson_repo, self.ub_repo, link)
         )
 
     def _redate_ubs(self, table: PlanTableData, rows: tuple[int, ...]) -> tuple[Path, ...]:
         """Datiert die UB-Dateien der Einheiten in *rows* auf deren neuen Termin um."""
-        root = infer_workspace_root_from_path(table.markdown_path)
         idx_datum = table.column_index_optional(COLUMN_DATUM)
         written: list[Path] = []
         for row, link in self._unit_paths(table, rows):
@@ -73,7 +70,6 @@ class MoveSelectedColumnsUseCase:
             ub_path = redate_ub_of_unit(
                 lesson_repo=self.lesson_repo,
                 ub_repo=self.ub_repo,
-                workspace_root=root,
                 lesson_path=link,
                 date_text=date_text,
             )

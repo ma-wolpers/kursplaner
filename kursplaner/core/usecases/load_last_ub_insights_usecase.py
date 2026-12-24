@@ -3,7 +3,6 @@ from __future__ import annotations
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, time
-from pathlib import Path
 from typing import Callable
 
 from kursplaner.core.domain.unterrichtsbesuch_policy import (
@@ -80,15 +79,17 @@ class LoadLastUbInsightsUseCase:
         text = str(value or "").strip()
         return [text] if text else []
 
-    def _past_ub_lists(self, workspace_root: Path) -> Iterator[tuple[list[str], list[str], list[str]]]:
+    def _past_ub_lists(self) -> Iterator[tuple[list[str], list[str], list[str]]]:
         """``(Bereiche, Baustellen, Ressourcen)`` vergangener UBs, neueste zuerst.
 
         Zukünftige UBs (Stichtag + Cutoff-Uhrzeit) und nicht lesbare Dateien werden
-        übersprungen; UBs ohne Bereich auch.
+        übersprungen; UBs ohne Bereich auch. Ohne eingestellten UB-Ordner: keine.
         """
+        if not self.ub_repo.has_ub_folder():
+            return
         now = self._now()
         cutoff = self._past_cutoff_time()
-        for ub_path in reversed(self.ub_repo.list_ub_markdown_files(workspace_root)):
+        for ub_path in reversed(self.ub_repo.list_ub_markdown_files()):
             ub_date = parse_ub_date_from_stem(ub_path.stem)
             if ub_date is not None and not ub_date_counts_as_past(
                 ub_date,
@@ -106,10 +107,10 @@ class LoadLastUbInsightsUseCase:
             if bereiche:
                 yield bereiche, steps, resources
 
-    def _latest_sections(self, workspace_root: Path) -> tuple[UbInsightSection, ...]:
+    def _latest_sections(self) -> tuple[UbInsightSection, ...]:
         """Je Bereich die Listen seiner letzten vergangenen UB; Pädagogik zuletzt."""
         sections_by_domain: dict[str, UbInsightSection] = {}
-        for bereiche, steps, resources in self._past_ub_lists(workspace_root):
+        for bereiche, steps, resources in self._past_ub_lists():
             for domain_name in bereiche:
                 sections_by_domain.setdefault(
                     domain_name, UbInsightSection(domain_name=domain_name, steps=steps, resources=resources)
@@ -119,17 +120,16 @@ class LoadLastUbInsightsUseCase:
             ordered.append(UB_KIND_PAEDAGOGIK)
         return tuple(sections_by_domain[name] for name in ordered)
 
-    def execute(self, *, workspace_root: Path, subject_name: str) -> LastUbInsightsResult:
+    def execute(self, *, subject_name: str) -> LastUbInsightsResult:
         """Liefert letzte Impulse des Fachs, der Pädagogik und aller Bereiche.
 
         Args:
-            workspace_root: Workspace-Stamm (für den UB-Ordner).
             subject_name: Fach des aktuellen Kurses.
 
         Returns:
             `LastUbInsightsResult`; Bereiche ohne vergangene UB haben leere Listen.
         """
-        sections = self._latest_sections(workspace_root)
+        sections = self._latest_sections()
         by_domain = {section.domain_name: section for section in sections}
 
         def section_for(domain_name: str) -> UbInsightSection:

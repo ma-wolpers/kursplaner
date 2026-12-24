@@ -22,7 +22,7 @@ Usage (vom Repo-Wurzelverzeichnis)::
 
     python -m tools.migrate_ub_development_frontmatter [--dry-run] [--ub-dir PFAD]
 
-Ohne ``--ub-dir`` wird der UB-Ordner aus dem konfigurierten Unterrichtsordner abgeleitet.
+Ohne ``--ub-dir`` gilt die Pfad-Einstellung „UB-Ordner“ (wie in der App).
 Exit-Code 0 bei Erfolg, 1 bei Problemen.
 """
 
@@ -33,19 +33,19 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
+from kursplaner.core.config.path_store import get_managed_paths
 from kursplaner.core.domain.list_cell_text import list_field_violations
 from kursplaner.core.domain.markdown_sections import extract_bullet_items, extract_section, replace_section
 from kursplaner.core.domain.unterrichtsbesuch_policy import (
     UB_OVERVIEW_FILE_NAME,
     UB_RESOURCES_FIELD,
-    UB_ROOT_RELATIVE_PARTS,
     UB_STEPS_FIELD,
     ub_development_lists,
     with_ub_development_list,
 )
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
-from tools.vault_courses import resolve_unterricht_dir
+from kursplaner.infrastructure.config import build_settings_stores
+from kursplaner.infrastructure.repositories.ub_repository import UbFileAccess
+from tools.program_root import PROGRAM_ROOT
 
 LEGACY_SECTIONS: dict[str, str] = {
     "Professionalisierungsschritte": UB_STEPS_FIELD,
@@ -71,7 +71,7 @@ class MigrationPlan:
     problem: str = ""
 
 
-def plan_file(repo: FileSystemUbRepository, path: Path) -> MigrationPlan | None:
+def plan_file(repo: UbFileAccess, path: Path) -> MigrationPlan | None:
     """Plant die Migration einer UB-Datei.
 
     Args:
@@ -117,7 +117,7 @@ def plan_file(repo: FileSystemUbRepository, path: Path) -> MigrationPlan | None:
     return MigrationPlan(path=path, lists=lists, body=new_body.rstrip("\n") + "\n")
 
 
-def apply_plan(repo: FileSystemUbRepository, plan: MigrationPlan) -> None:
+def apply_plan(repo: UbFileAccess, plan: MigrationPlan) -> None:
     """Schreibt die Listen ins Frontmatter und den bereinigten Body.
 
     Args:
@@ -138,10 +138,10 @@ def ub_files(ub_dir: Path) -> list[Path]:
     )
 
 
-def default_ub_dir() -> Path:
-    """UB-Ordner aus dem konfigurierten Unterrichtsordner (wie in der App)."""
-    workspace_root = infer_workspace_root_from_path(resolve_unterricht_dir(None))
-    return workspace_root.joinpath(*UB_ROOT_RELATIVE_PARTS)
+def default_ub_dir() -> Path | None:
+    """UB-Ordner aus der Pfad-Einstellung „UB-Ordner“ (wie in der App); ``None``, wenn nicht eingestellt."""
+    path_values = build_settings_stores(PROGRAM_ROOT).path_values
+    return get_managed_paths(path_values.load_values(), path_values.workspace).ub_dir
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -159,11 +159,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     ub_dir = args.ub_dir.expanduser().resolve() if args.ub_dir else default_ub_dir()
+    if ub_dir is None:
+        print("Kein UB-Ordner eingestellt: in der App unter Einstellungen → Pfade wählen oder --ub-dir angeben.")
+        return 1
     if not ub_dir.is_dir():
         print(f"UB-Ordner nicht gefunden: {ub_dir}")
         return 1
 
-    repo = FileSystemUbRepository()
+    repo = UbFileAccess()
     plans = [plan for path in ub_files(ub_dir) if (plan := plan_file(repo, path)) is not None]
     problems = [plan for plan in plans if plan.problem]
     ready = [plan for plan in plans if not plan.problem]

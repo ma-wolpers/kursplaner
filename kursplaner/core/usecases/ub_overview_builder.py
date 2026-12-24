@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
 from kursplaner.core.domain.unterrichtsbesuch_policy import (
     UB_YAML_KEY_BEREICH,
     UB_YAML_KEY_LANGENTWURF,
@@ -23,10 +21,10 @@ def _to_bool(value: object) -> bool:
     return text in {"true", "1", "ja", "yes"}
 
 
-def build_ub_overview_markdown(ub_repo: UbRepository, workspace_root: Path) -> str:
+def build_ub_overview_markdown(ub_repo: UbRepository) -> str:
     """Erstellt die vollständige UB-Übersicht aus den vorhandenen UB-Dateien."""
     entries: list[tuple[str, str, str]] = []
-    for ub_path in ub_repo.list_ub_markdown_files(workspace_root):
+    for ub_path in ub_repo.list_ub_markdown_files():
         try:
             yaml_data, _ = ub_repo.load_ub_markdown(ub_path)
         except Exception:

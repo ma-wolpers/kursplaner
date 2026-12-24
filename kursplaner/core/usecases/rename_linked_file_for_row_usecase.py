@@ -3,11 +3,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.plan_table import PlanTableData, sanitize_hour_title
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
+from kursplaner.core.ports.storage_errors import UbFolderMissingError
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
-from kursplaner.core.usecases.ub_redating import redate_ub_of_unit
+from kursplaner.core.usecases.ub_redating import redate_ub_of_unit, ub_files_of_unit
 
 
 @dataclass(frozen=True)
@@ -46,10 +46,6 @@ class RenameLinkedFileForRowUseCase:
             return ""
         return str(row[idx_datum]).strip()
 
-    @staticmethod
-    def _workspace_root_from_table(table: PlanTableData) -> Path:
-        return infer_workspace_root_from_path(table.markdown_path)
-
     def _sync_ub_after_lesson_rename(self, *, table: PlanTableData, row_index: int, lesson_path: Path) -> None:
         """Gleicht UB-Datei und Verweise nach dem Umbenennen an (`ub_redating.redate_ub_of_unit`)."""
         if self.lesson_repo is None or self.ub_repo is None:
@@ -57,7 +53,6 @@ class RenameLinkedFileForRowUseCase:
         redate_ub_of_unit(
             lesson_repo=self.lesson_repo,
             ub_repo=self.ub_repo,
-            workspace_root=self._workspace_root_from_table(table),
             lesson_path=lesson_path,
             date_text=self._row_date_text(table, row_index),
         )
@@ -93,6 +88,12 @@ class RenameLinkedFileForRowUseCase:
                         proceed=False,
                         error_message=(f"Verschieben abgebrochen: Zielname existiert bereits:\n{target.name}"),
                     )
+
+        if self.lesson_repo is not None and self.ub_repo is not None:
+            try:  # vor dem Umbenennen: die UB-Datei muss mitziehen können
+                ub_files_of_unit(self.lesson_repo, self.ub_repo, link)
+            except UbFolderMissingError as exc:
+                return RenameLinkedFileResult(proceed=False, error_message=str(exc))
 
         if target.resolve() != link.resolve():
             if not allow_rename:

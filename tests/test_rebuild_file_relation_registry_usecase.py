@@ -5,6 +5,7 @@ from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.rebuild_file_relation_registry_usecase import (
     RebuildFileRelationRegistryUseCase,
 )
+from tests.settings_test_support import ub_repo_in
 
 
 class _PlanRepoStub:
@@ -61,9 +62,10 @@ def _build_table(plan_path: Path) -> PlanTableData:
     )
 
 
-def test_rebuild_file_relation_registry_collects_plan_links_and_sequences(tmp_path):
+def _rebuild(tmp_path, ub_dir):
+    """Baut den Synthetik-Kurs und führt den Rebuild mit *ub_dir* als UB-Ordner aus."""
     workspace_root = tmp_path / "workspace"
-    (workspace_root / "7thVault").mkdir(parents=True, exist_ok=True)
+    workspace_root.mkdir(parents=True, exist_ok=True)
 
     plan_path = workspace_root / "Unterricht" / "M GK blau-1 26-2" / "M GK blau-1 26-2.md"
     plan_path.parent.mkdir(parents=True, exist_ok=True)
@@ -105,9 +107,17 @@ def test_rebuild_file_relation_registry_collects_plan_links_and_sequences(tmp_pa
         plan_repo=cast(Any, plan_repo),
         lesson_repo=cast(Any, lesson_repo),
         relation_registry_repo=cast(Any, registry_repo),
+        ub_repo=ub_repo_in(ub_dir),
     )
 
     result = usecase.execute(workspace_root / "Unterricht")
+    return result, registry_repo, plan_path, (lesson_a, lesson_b), (sequence_a, sequence_b)
+
+
+def test_rebuild_file_relation_registry_collects_plan_links_and_sequences(tmp_path):
+    result, registry_repo, plan_path, (lesson_a, lesson_b), (sequence_a, sequence_b) = _rebuild(
+        tmp_path, tmp_path / "workspace" / "UBs"
+    )
 
     assert result.plan_count == 1
     assert result.lesson_count == 2
@@ -124,5 +134,13 @@ def test_rebuild_file_relation_registry_collects_plan_links_and_sequences(tmp_pa
     assert set(entry.lesson_paths) == {lesson_a.resolve(), lesson_b.resolve()}
     assert set(entry.sequence_paths) == {sequence_a.resolve(), sequence_b.resolve()}
 
-    expected_ub = workspace_root / "7thVault" / "Pädagogik" / "00 Orga" / "02 UBs" / "UB 26-03-10 Funktionen.md"
+    expected_ub = tmp_path / "workspace" / "UBs" / "UB 26-03-10 Funktionen.md"
     assert entry.ub_paths == (expected_ub.resolve(),)
+
+
+def test_rebuild_without_ub_folder_records_no_ub_paths(tmp_path):
+    """Ohne eingestellten UB-Ordner kennt das Register keine UB-Dateien (statt geratener Pfade)."""
+    result, registry_repo, *_ = _rebuild(tmp_path, None)
+
+    assert result.ub_count == 0
+    assert registry_repo.saved_snapshot.courses[0].ub_paths == ()

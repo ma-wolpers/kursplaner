@@ -199,8 +199,8 @@ Beim Erstellen einer neuen Stunde über **Stunde erstellen** öffnet sich ein Ba
 
 - Stundenthema
 - Oberthema (aus vorherigen Stunden vorbefüllt, aber editierbar)
-- Inhalte (Mehrfachauswahl aus `30 Baukasten/34 Fachinhalte/<Fach>`)
-- Methodik (Mehrfachauswahl aus `30 Baukasten/33 Fachdidaktik/<Fach>`)
+- Inhalte (Mehrfachauswahl aus `<Fachinhalte-Ordner>/<Fach>`)
+- Methodik (Mehrfachauswahl aus `<Fachdidaktik-Ordner>/<Fach>`)
 
 Ausgewählte Inhalte/Methodiken werden als Wiki-Links unter `## Inhalte` und `## Methodik` in die neue Stunden-Datei geschrieben.
 
@@ -232,7 +232,7 @@ Single Source of Truth im Code:
 
 Empfohlener Pre-Commit-Check:
 
-- `python tools/ci/check_einheiten_schema.py` (Regeln kommen aus dem Code; ohne Argument wird `10 Unterricht` im Vault geprüft)
+- `python tools/ci/check_einheiten_schema.py <Unterrichtsordner>` (Regeln kommen aus dem Code; ohne Ordner: SKIP)
 
 ### Maussteuerung in der Detailtabelle
 

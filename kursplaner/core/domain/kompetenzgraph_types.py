@@ -26,7 +26,7 @@ ANFORDERUNG_FACH_ERWEITERUNGEN: Mapping[str, frozenset[str]] = MappingProxyType(
 
 `_Schema.md` erlaubt sie ausdrücklich („fachspezifische Erweiterung um weitere
 Stufen zulässig, siehe <Fach>\\_Schema.md“). Quelle der Informatik-Stufe:
-`34 Fachinhalte/Informatik/_Schema.md`, Abschnitt „`anforderung`-Wertebereich:
+`<Fachinhalte>/Informatik/_Schema.md`, Abschnitt „`anforderung`-Wertebereich:
 um `ergaenzung-optional` erweitert“ (KC-Spalte „Ergänzung“). Neue Fachstufen
 nur hier eintragen, nachdem sie im jeweiligen Fach-Schema stehen.
 """
@@ -39,7 +39,7 @@ def anforderung_values_for(subject: str) -> frozenset[str]:
 
 EBENE_HAUPT = "haupt"
 EBENE_VALUES: frozenset[str] = frozenset({EBENE_HAUPT})
-"""Zulässige Werte für `kc_zuordnung[].ebene` (siehe `34 Fachinhalte/_Schema.md`).
+"""Zulässige Werte für `kc_zuordnung[].ebene` (siehe `<Fachinhalte>/_Schema.md`).
 
 ``haupt`` markiert eine Hauptkompetenz dieses KCs: eine übergreifende
 Kompetenz, die über viele Einzelkompetenzen hinweg erworben wird (Informatik:

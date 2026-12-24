@@ -11,6 +11,7 @@ from kursplaner.core.config.path_store import (
     MATERIALIEN_DIR_KEY,
     PATH_FIELD_BY_KEY,
     PATH_FIELD_DEFINITIONS,
+    UB_DIR_KEY,
     UNTERRICHT_DIR_KEY,
     ManagedPaths,
     PathFieldDefinition,
@@ -32,6 +33,7 @@ class PathSettingsUseCase:
     FACHDIDAKTIK_KEY = FACHDIDAKTIK_DIR_KEY
     MATERIALIEN_KEY = MATERIALIEN_DIR_KEY
     KOMPETENZ_MANIFEST_KEY = KOMPETENZ_MANIFEST_PATH_KEY
+    UB_KEY = UB_DIR_KEY
 
     def __init__(self, path_values: PathValuesStore) -> None:
         """Bindet den Use Case an den Pfad-Store aus der Composition-Root."""
@@ -107,7 +109,7 @@ class PathSettingsUseCase:
         return self.to_managed_paths(values).calendar_dir
 
     def resolve_for_key(self, values: dict[str, str], key: str) -> Path | None:
-        """Liefert den aufgelösten Pfad für einen bekannten Path-Key (``None``: leeres Manifest = mitgeliefert)."""
+        """Liefert den aufgelösten Pfad für einen bekannten Path-Key (``None``: optionales Feld leer)."""
         paths = self.to_managed_paths(values)
         mapping = {
             UNTERRICHT_DIR_KEY: paths.unterricht_dir,
@@ -117,6 +119,7 @@ class PathSettingsUseCase:
             FACHDIDAKTIK_DIR_KEY: paths.fachdidaktik_dir,
             MATERIALIEN_DIR_KEY: paths.materialien_dir,
             KOMPETENZ_MANIFEST_PATH_KEY: paths.kompetenz_manifest_path,
+            UB_DIR_KEY: paths.ub_dir,
         }
         if key not in mapping:
             raise KeyError(f"Unbekannter Path-Key: {key}")

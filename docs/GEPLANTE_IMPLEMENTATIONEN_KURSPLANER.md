@@ -94,7 +94,7 @@ Keine direkte Fachlogik im Adapter, keine I/O-Logik im Domain-Layer.
 ist eine flache, JSON-basierte Textliste für die Kompetenzauswahl beim Erstellen einer
 Einheit (Informatik heute, Mathematik geplant). Das Kompetenznetz-Graph-Popup liest
 stattdessen das bereits im Vault existierende, verlinkte Markdown-Kompetenznetz unter
-`34 Fachinhalte\<Fach>\` (Ober-/Teilkompetenz- und Fort-/Voraussetzungs-Beziehungen als
+`<Fachinhalte>\<Fach>\` (Ober-/Teilkompetenz- und Fort-/Voraussetzungs-Beziehungen als
 Obsidian-Wikilinks im YAML-Frontmatter) und stellt es zum Nachschlagen/Zitieren als
 interaktiven Graphen dar. Beide Systeme bleiben unabhängig, keine Vereinheitlichung.
 

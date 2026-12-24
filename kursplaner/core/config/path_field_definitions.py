@@ -15,6 +15,7 @@ FACHINHALTE_DIR_KEY = "fachinhalte_dir"
 FACHDIDAKTIK_DIR_KEY = "fachdidaktik_dir"
 MATERIALIEN_DIR_KEY = "materialien_dir"
 KOMPETENZ_MANIFEST_PATH_KEY = "kompetenz_manifest_path"
+UB_DIR_KEY = "ub_dir"
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,18 @@ PATH_FIELD_DEFINITIONS: tuple[PathFieldDefinition, ...] = (
             "JSON-Datei, die festlegt, welche Kompetenzkataloge verfügbar sind.\n"
             "Im Dialog Neuer Kurs werden daraus KC-Profile und Kompetenzlisten geladen.\n"
             "Leer: das mitgelieferte Manifest."
+        ),
+        optional=True,
+    ),
+    PathFieldDefinition(
+        key=UB_DIR_KEY,
+        label="UB-Ordner",
+        pick_title="UB-Ordner auswählen",
+        kind="dir",
+        requires_markdown=False,
+        help_text=(
+            "Ordner für die Dateien deiner Unterrichtsbesuche und die UB-Übersicht.\n"
+            "Leer: UB-Aktionen melden, dass der Ordner fehlt; Übersichten zeigen keine UB-Daten."
         ),
         optional=True,
     ),

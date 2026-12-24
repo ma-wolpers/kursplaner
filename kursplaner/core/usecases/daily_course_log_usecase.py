@@ -202,7 +202,9 @@ class DailyCourseLogUseCase:
         """
         day = export_day or date.today()
         log_path = self._archive.log_location(day)
-        not_created = DailyCourseLogResult(export_day=day, log_path=log_path, created=False, course_count=0, unit_count=0)
+        not_created = DailyCourseLogResult(
+            export_day=day, log_path=log_path, created=False, course_count=0, unit_count=0
+        )
         if self._archive.has_log(day):
             return not_created
 

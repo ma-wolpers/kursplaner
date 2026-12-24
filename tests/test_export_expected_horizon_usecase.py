@@ -31,7 +31,7 @@ class _RendererSpy:
 
 def _table() -> PlanTableData:
     return PlanTableData(
-        markdown_path=Path("A:/7thCloud/Unterricht/INF lila-5 25-2/INF lila-5 25-2.md"),
+        markdown_path=Path("A:/Arbeitsbereich/Unterricht/INF lila-5 25-2/INF lila-5 25-2.md"),
         headers=["Datum", "Stunden", "Inhalt"],
         rows=[],
         start_line=1,
@@ -112,7 +112,7 @@ def test_expected_horizon_exports_only_unterricht_and_flattens_goals(tmp_path):
         raw_day_columns=day_columns,
         oberthemen=["Algorithmen"],
         cutoff=HorizonCutoff.up_to_and_including(date(2099, 1, 1)),
-        output_path=Path("A:/7thCloud/Kompetenzhorizont.pdf"),
+        output_path=Path("A:/Arbeitsbereich/Kompetenzhorizont.pdf"),
         export_date=date(2026, 4, 1),
     )
 
@@ -157,7 +157,7 @@ def test_expected_horizon_appends_sonderziele_after_teilziele_with_sonderziel_ki
         raw_day_columns=day_columns,
         oberthemen=["Algorithmen"],
         cutoff=HorizonCutoff.up_to_and_including(date(2099, 1, 1)),
-        output_path=Path("A:/7thCloud/Kompetenzhorizont.pdf"),
+        output_path=Path("A:/Arbeitsbereich/Kompetenzhorizont.pdf"),
         export_date=date(2026, 4, 1),
     )
 
@@ -206,7 +206,7 @@ def test_expected_horizon_matches_wiki_linked_and_plain_text_oberthema(tmp_path)
         raw_day_columns=day_columns,
         oberthemen=["Algorithmen"],
         cutoff=HorizonCutoff.up_to_and_including(date(2099, 1, 1)),
-        output_path=Path("A:/7thCloud/Kompetenzhorizont.pdf"),
+        output_path=Path("A:/Arbeitsbereich/Kompetenzhorizont.pdf"),
         export_date=date(2026, 4, 1),
     )
 
@@ -236,7 +236,7 @@ def test_expected_horizon_rejects_empty_topic_selection(tmp_path):
             raw_day_columns=day_columns,
             oberthemen=[],
             cutoff=HorizonCutoff.up_to_and_including(date(2099, 1, 1)),
-            output_path=Path("A:/7thCloud/fail.pdf"),
+            output_path=Path("A:/Arbeitsbereich/fail.pdf"),
             export_date=date(2026, 4, 1),
         )
 
@@ -262,7 +262,7 @@ def test_expected_horizon_filters_competency_prefixes_from_goals(tmp_path):
         raw_day_columns=day_columns,
         oberthemen=["Algorithmen"],
         cutoff=HorizonCutoff.up_to_and_including(date(2099, 1, 1)),
-        output_path=Path("A:/7thCloud/Kompetenzhorizont.pdf"),
+        output_path=Path("A:/Arbeitsbereich/Kompetenzhorizont.pdf"),
         export_date=date(2026, 4, 1),
     )
 
@@ -295,7 +295,7 @@ def test_expected_horizon_shows_title_of_net_linked_goals(tmp_path):
         raw_day_columns=day_columns,
         oberthemen=["Algorithmen"],
         cutoff=HorizonCutoff.up_to_and_including(date(2099, 1, 1)),
-        output_path=Path("A:/7thCloud/Kompetenzhorizont.pdf"),
+        output_path=Path("A:/Arbeitsbereich/Kompetenzhorizont.pdf"),
         export_date=date(2026, 4, 1),
     )
 

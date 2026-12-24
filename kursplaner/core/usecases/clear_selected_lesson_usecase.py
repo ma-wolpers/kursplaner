@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
 from kursplaner.core.ports.repositories import LessonFileRepository, LessonRepository, PlanRepository, UbRepository
@@ -40,11 +39,6 @@ class ClearSelectedLessonUseCase:
         self.lesson_file_repo = lesson_file_repo
         self.ub_repo = ub_repo
 
-    @staticmethod
-    def _workspace_root_from_markdown(path: Path) -> Path:
-        """Leitet den Workspace-Stamm robust aus einem Projektpfad ab."""
-        return infer_workspace_root_from_path(path)
-
     def pull_preview(self, table: PlanTableData, row_index: int) -> int:
         """Wie viele Einheiten beim Löschen von *row_index* nachrücken würden (ohne zu schreiben)."""
         return len(self.plan_commands.plan_pull(table, row_index))
@@ -54,7 +48,6 @@ class ClearSelectedLessonUseCase:
         table: PlanTableData,
         row_index: int,
         *,
-        workspace_root: Path | None = None,
         delete_lesson_markdown: bool = False,
         delete_ub_markdown: bool = False,
         pull_following: bool = False,
@@ -83,9 +76,8 @@ class ClearSelectedLessonUseCase:
             lesson_data = lesson.data if isinstance(lesson.data, dict) else {}
             ub_stem = ub_link_stem(lesson_data)
 
-            active_workspace_root = workspace_root or self._workspace_root_from_markdown(table.markdown_path)
             if ub_stem:
-                ub_path = self.ub_repo.ub_markdown_path(active_workspace_root, ub_stem)
+                ub_path = self.ub_repo.ub_markdown_path(ub_stem)
 
         self.plan_repo.save_plan_table(table)
 
@@ -97,9 +89,8 @@ class ClearSelectedLessonUseCase:
 
         overview_path: Path | None = None
         if isinstance(ub_path, Path):
-            active_workspace_root = workspace_root or self._workspace_root_from_markdown(table.markdown_path)
-            overview_markdown = build_ub_overview_markdown(self.ub_repo, active_workspace_root)
-            overview_path = self.ub_repo.save_ub_overview(active_workspace_root, overview_markdown)
+            overview_markdown = build_ub_overview_markdown(self.ub_repo)
+            overview_path = self.ub_repo.save_ub_overview(overview_markdown)
 
         shadow_link = (
             lesson_path if isinstance(lesson_path, Path) and lesson_path.exists() and lesson_path.is_file() else None

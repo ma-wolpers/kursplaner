@@ -58,7 +58,9 @@ def save_export_from_values(preferences: UiPreferencesStore, values: Mapping[str
     Returns:
         Die gespeicherten, normalisierten Einstellungen.
     """
-    normalized = normalize_export_settings({key: values.get(key) for key in (OPEN_AFTER_EXPORT_KEY, LOCKED_TARGET_POLICY_KEY)})
+    normalized = normalize_export_settings(
+        {key: values.get(key) for key in (OPEN_AFTER_EXPORT_KEY, LOCKED_TARGET_POLICY_KEY)}
+    )
     stored = ExportPreferences(
         open_after=bool(normalized[OPEN_AFTER_EXPORT_KEY]),
         locked_target_policy=str(normalized[LOCKED_TARGET_POLICY_KEY]),

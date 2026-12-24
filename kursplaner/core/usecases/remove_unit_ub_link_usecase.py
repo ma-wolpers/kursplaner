@@ -31,7 +31,6 @@ class RemoveUnitUbLinkUseCase:
     def execute(
         self,
         *,
-        workspace_root: Path,
         table: PlanTableData,
         row_index: int,
         delete_ub_markdown: bool,
@@ -57,7 +56,7 @@ class RemoveUnitUbLinkUseCase:
                 error_message="Für die ausgewählte Einheit ist kein Unterrichtsbesuch verlinkt.",
             )
 
-        ub_path = self.ub_repo.ub_markdown_path(workspace_root, ub_stem)
+        ub_path = self.ub_repo.ub_markdown_path(ub_stem)  # ohne UB-Ordner: Fehler vor jedem Schreiben
 
         lesson_data[UB_LESSON_KEY] = ""
         lesson.data = lesson_data
@@ -68,8 +67,8 @@ class RemoveUnitUbLinkUseCase:
             self.ub_repo.delete_ub_markdown(ub_path)
             ub_file_deleted = True
 
-        overview_markdown = build_ub_overview_markdown(self.ub_repo, workspace_root)
-        overview_path = self.ub_repo.save_ub_overview(workspace_root, overview_markdown)
+        overview_markdown = build_ub_overview_markdown(self.ub_repo)
+        overview_path = self.ub_repo.save_ub_overview(overview_markdown)
 
         return RemoveUnitUbLinkResult(
             proceed=True,

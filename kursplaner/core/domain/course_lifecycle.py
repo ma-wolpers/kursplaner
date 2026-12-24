@@ -16,7 +16,7 @@ from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date
 COURSE_ARCHIVE_RELATIVE_PARTS: tuple[str, ...] = ("-ALT",)
 """Relativer Pfad des Kurs-Archivs unterhalb von ``unterricht_dir``.
 
-Entspricht dem real im Vault vorhandenen Ordner (``10 Unterricht/-ALT/<Kurs>``,
+Entspricht dem real im Vault vorhandenen Ordner (``<Unterrichtsordner>/-ALT/<Kurs>``,
 Kurse liegen dort direkt, ohne weitere Verschachtelung).
 """
 

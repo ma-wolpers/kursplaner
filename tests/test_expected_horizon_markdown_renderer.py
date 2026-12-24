@@ -14,7 +14,7 @@ from tests.day_column_factory import make_day_column
 
 def _table() -> PlanTableData:
     return PlanTableData(
-        markdown_path=Path("A:/7thCloud/Unterricht/INF lila-5 25-2/INF lila-5 25-2.md"),
+        markdown_path=Path("A:/Arbeitsbereich/Unterricht/INF lila-5 25-2/INF lila-5 25-2.md"),
         headers=["Datum", "Stunden", "Inhalt"],
         rows=[],
         start_line=1,

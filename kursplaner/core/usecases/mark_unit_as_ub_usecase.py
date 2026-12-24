@@ -19,6 +19,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
 )
 from kursplaner.core.domain.wiki_links import build_wiki_link
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
+from kursplaner.core.ports.storage_errors import UB_FOLDER_MISSING_MESSAGE
 from kursplaner.core.usecases.ub_files import existing_ub_path
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
@@ -46,7 +47,6 @@ class MarkUnitAsUbUseCase:
     def execute(
         self,
         *,
-        workspace_root: Path,
         table: PlanTableData,
         row_index: int,
         ub_kinds: list[str] | tuple[str, ...],
@@ -63,6 +63,8 @@ class MarkUnitAsUbUseCase:
         """
         if row_index < 0 or row_index >= len(table.rows):
             return MarkUnitAsUbResult(proceed=False, error_message="Zeilenindex außerhalb der Planungstabelle.")
+        if not self.ub_repo.has_ub_folder():
+            return MarkUnitAsUbResult(proceed=False, error_message=UB_FOLDER_MISSING_MESSAGE)
 
         try:
             kinds = normalize_ub_kinds(list(ub_kinds))
@@ -89,10 +91,10 @@ class MarkUnitAsUbUseCase:
             course_subject = normalize_course_subject(str(table.metadata.get("Kursfach", "")))
             bereich.append(course_subject)
 
-        ub_path = existing_ub_path(self.ub_repo, workspace_root, lesson_data)
+        ub_path = existing_ub_path(self.ub_repo, lesson_data)
         if ub_path is None:
             desired_stem = build_ub_stem(date_text)
-            ub_path = self.ub_repo.unique_ub_markdown_path(workspace_root, desired_stem)
+            ub_path = self.ub_repo.unique_ub_markdown_path(desired_stem)
 
         # Bestehende UB-Datei: Body wörtlich (Reflexion, eigener Text) und die
         # Entwicklungslisten aus dem Frontmatter behalten. Eine nicht lesbare Datei
@@ -118,8 +120,8 @@ class MarkUnitAsUbUseCase:
         lesson.data = lesson_data
         self.lesson_repo.save_lesson_yaml(lesson)
 
-        overview_markdown = build_ub_overview_markdown(self.ub_repo, workspace_root)
-        overview_path = self.ub_repo.save_ub_overview(workspace_root, overview_markdown)
+        overview_markdown = build_ub_overview_markdown(self.ub_repo)
+        overview_path = self.ub_repo.save_ub_overview(overview_markdown)
 
         return MarkUnitAsUbResult(
             proceed=True,

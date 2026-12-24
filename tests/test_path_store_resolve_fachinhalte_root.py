@@ -1,3 +1,5 @@
+"""`resolve_fachinhalte_root`: nur das Pfadfeld „Fachinhalte“, keine Suche nach Ordnernamen."""
+
 from kursplaner.core.config.path_store import (
     BAUKASTEN_DIR_KEY,
     FACHINHALTE_DIR_KEY,
@@ -6,53 +8,40 @@ from kursplaner.core.config.path_store import (
 from kursplaner.core.config.workspace_paths import WorkspacePaths
 
 
-def test_uses_directly_configured_fachinhalte_path_if_it_exists(tmp_path):
+def test_uses_configured_fachinhalte_path_if_it_exists(tmp_path):
     configured = tmp_path / "Configured-Fachinhalte"
     configured.mkdir()
     values = {FACHINHALTE_DIR_KEY: str(configured), BAUKASTEN_DIR_KEY: ""}
 
-    result = resolve_fachinhalte_root(tmp_path / "Unterricht", values, WorkspacePaths(tmp_path))
+    result = resolve_fachinhalte_root(values, WorkspacePaths(tmp_path))
 
     assert result == configured.resolve()
 
 
-def test_falls_back_to_named_child_search_under_baukasten(tmp_path):
+def test_relative_value_resolves_against_the_workspace(tmp_path):
+    (tmp_path / "Baukasten" / "Fachinhalte").mkdir(parents=True)
+    values = {FACHINHALTE_DIR_KEY: "Baukasten/Fachinhalte"}
+
+    result = resolve_fachinhalte_root(values, WorkspacePaths(tmp_path))
+
+    assert result == (tmp_path / "Baukasten" / "Fachinhalte").resolve()
+
+
+def test_no_search_by_folder_name_under_baukasten(tmp_path):
+    """Früher wurde unter dem Baukasten nach einem Fachinhalte-Ordner gesucht; das ist weg."""
     baukasten = tmp_path / "Baukasten"
-    fachinhalte = baukasten / "34 Fachinhalte"
-    fachinhalte.mkdir(parents=True)
+    (baukasten / "Fachinhalte").mkdir(parents=True)
     values = {FACHINHALTE_DIR_KEY: "", BAUKASTEN_DIR_KEY: str(baukasten)}
 
-    result = resolve_fachinhalte_root(tmp_path / "Unterricht", values, WorkspacePaths(tmp_path))
-
-    assert result == fachinhalte.resolve()
+    assert resolve_fachinhalte_root(values, WorkspacePaths(tmp_path)) is None
 
 
-def test_falls_back_to_historical_misspelling_fachenhalte(tmp_path):
-    baukasten = tmp_path / "Baukasten"
-    fachinhalte = baukasten / "34 Fachenhalte"
-    fachinhalte.mkdir(parents=True)
-    values = {FACHINHALTE_DIR_KEY: "", BAUKASTEN_DIR_KEY: str(baukasten)}
-
-    result = resolve_fachinhalte_root(tmp_path / "Unterricht", values, WorkspacePaths(tmp_path))
-
-    assert result == fachinhalte.resolve()
+def test_empty_value_is_not_the_workspace_root(tmp_path):
+    """Ein leerer Wert gilt als nicht eingestellt, obwohl der Arbeitsbereich ein Ordner ist."""
+    assert resolve_fachinhalte_root({FACHINHALTE_DIR_KEY: "  "}, WorkspacePaths(tmp_path)) is None
 
 
-def test_falls_back_to_baukasten_next_to_unterricht_dir_when_not_configured(tmp_path):
-    unterricht_dir = tmp_path / "Unterricht"
-    unterricht_dir.mkdir()
-    fachinhalte = tmp_path / "30 Baukasten" / "34 Fachinhalte"
-    fachinhalte.mkdir(parents=True)
-    values = {FACHINHALTE_DIR_KEY: "", BAUKASTEN_DIR_KEY: ""}
+def test_missing_folder_gives_none(tmp_path):
+    values = {FACHINHALTE_DIR_KEY: str(tmp_path / "fehlt")}
 
-    result = resolve_fachinhalte_root(unterricht_dir, values, WorkspacePaths(tmp_path))
-
-    assert result == fachinhalte.resolve()
-
-
-def test_returns_none_when_nothing_resolves(tmp_path):
-    values = {FACHINHALTE_DIR_KEY: "", BAUKASTEN_DIR_KEY: ""}
-
-    result = resolve_fachinhalte_root(tmp_path / "Unterricht", values, WorkspacePaths(tmp_path))
-
-    assert result is None
+    assert resolve_fachinhalte_root(values, WorkspacePaths(tmp_path)) is None

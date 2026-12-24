@@ -3,7 +3,7 @@ from pathlib import Path
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.mark_unit_as_ub_usecase import MarkUnitAsUbUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 def _write_unterricht_lesson(path: Path, title: str = "Funktionen"):
@@ -38,8 +38,8 @@ def _table(plan_path: Path, lesson_stem: str) -> PlanTableData:
 
 
 def test_mark_unit_as_ub_creates_ub_file_updates_lesson_and_overview(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 Funktionen.md"
@@ -49,11 +49,10 @@ def test_mark_unit_as_ub_creates_ub_file_updates_lesson_and_overview(tmp_path):
 
     usecase = MarkUnitAsUbUseCase(
         lesson_repo=FileSystemLessonRepository(),
-        ub_repo=FileSystemUbRepository(),
+        ub_repo=ub_repo_in(workspace_root / "UBs"),
     )
 
     result = usecase.execute(
-        workspace_root=workspace_root,
         table=table,
         row_index=0,
         ub_kinds=["Pädagogik", "Fach"],
@@ -81,17 +80,16 @@ def test_mark_unit_as_ub_creates_ub_file_updates_lesson_and_overview(tmp_path):
 
 def test_mark_unit_as_ub_writes_no_jahrgangsstufe_field(tmp_path):
     """UB-Dateien tragen keine eigene Jahrgangsstufe mehr (Single Source of Truth: Kurs-`Stufe`)."""
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 Funktionen.md"
     _write_unterricht_lesson(lesson_path)
     table = _table(plan_dir / "Mathe Kurs.md", lesson_path.stem)
 
-    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), FileSystemUbRepository())
+    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), ub_repo_in(workspace_root / "UBs"))
     result = usecase.execute(
-        workspace_root=workspace_root,
         table=table,
         row_index=0,
         ub_kinds=["Pädagogik"],
@@ -110,8 +108,8 @@ def test_mark_unit_as_ub_writes_no_jahrgangsstufe_field(tmp_path):
 
 
 def test_mark_unit_as_ub_rejects_non_unterricht(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 LZK.md"
@@ -122,10 +120,9 @@ def test_mark_unit_as_ub_rejects_non_unterricht(tmp_path):
     )
 
     table = _table(plan_dir / "Mathe Kurs.md", lesson_path.stem)
-    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), FileSystemUbRepository())
+    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), ub_repo_in(workspace_root / "UBs"))
 
     result = usecase.execute(
-        workspace_root=workspace_root,
         table=table,
         row_index=0,
         ub_kinds=["Fach"],
@@ -138,8 +135,8 @@ def test_mark_unit_as_ub_rejects_non_unterricht(tmp_path):
 
 
 def test_mark_unit_as_ub_uses_lesson_file_title_for_ub_stem(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 02-06 Fach-Diagnose.md"
@@ -155,9 +152,8 @@ def test_mark_unit_as_ub_uses_lesson_file_title_for_ub_stem(tmp_path):
         metadata={"Kursfach": "Mathematik", "Lerngruppe": "[[gruen-6]]"},
     )
 
-    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), FileSystemUbRepository())
+    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), ub_repo_in(workspace_root / "UBs"))
     result = usecase.execute(
-        workspace_root=workspace_root,
         table=table,
         row_index=0,
         ub_kinds=["Fach"],
@@ -171,8 +167,8 @@ def test_mark_unit_as_ub_uses_lesson_file_title_for_ub_stem(tmp_path):
 
 
 def test_mark_unit_as_ub_allows_zusatzbesuch_without_domain_selection(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 Zusatzbesuch.md"
@@ -188,9 +184,8 @@ def test_mark_unit_as_ub_allows_zusatzbesuch_without_domain_selection(tmp_path):
         metadata={"Kursfach": "KeinStandardfach", "Lerngruppe": "[[gruen-6]]"},
     )
 
-    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), FileSystemUbRepository())
+    usecase = MarkUnitAsUbUseCase(FileSystemLessonRepository(), ub_repo_in(workspace_root / "UBs"))
     result = usecase.execute(
-        workspace_root=workspace_root,
         table=table,
         row_index=0,
         ub_kinds=[],
@@ -209,15 +204,15 @@ def test_mark_unit_as_ub_allows_zusatzbesuch_without_domain_selection(tmp_path):
 
 def test_marking_again_keeps_reflection_lists_and_own_text(tmp_path):
     """Regression: erneutes Markieren löschte die Reflexion (reflection_text="") und eigenen Text."""
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 Funktionen.md"
     _write_unterricht_lesson(lesson_path)
     table = _table(plan_dir / "Mathe Kurs.md", lesson_path.stem)
-    usecase = MarkUnitAsUbUseCase(lesson_repo=FileSystemLessonRepository(), ub_repo=FileSystemUbRepository())
+    usecase = MarkUnitAsUbUseCase(lesson_repo=FileSystemLessonRepository(), ub_repo=ub_repo_in(workspace_root / "UBs"))
     first = usecase.execute(
-        workspace_root=workspace_root, table=table, row_index=0, ub_kinds=["Pädagogik"],
+        table=table, row_index=0, ub_kinds=["Pädagogik"],
         langentwurf=False, beobachtungsschwerpunkt="A",
     )  # fmt: skip
     ub_path = first.ub_path
@@ -226,7 +221,7 @@ def test_marking_again_keeps_reflection_lists_and_own_text(tmp_path):
     ub_path.write_text(text + "\n## Eigene Notizen\n\nbleibt\n", encoding="utf-8")
 
     second = usecase.execute(
-        workspace_root=workspace_root, table=table, row_index=0, ub_kinds=["Pädagogik", "Fach"],
+        table=table, row_index=0, ub_kinds=["Pädagogik", "Fach"],
         langentwurf=True, beobachtungsschwerpunkt="B",
     )  # fmt: skip
     ub_text = second.ub_path.read_text(encoding="utf-8")

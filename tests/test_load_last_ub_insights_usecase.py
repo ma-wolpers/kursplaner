@@ -11,7 +11,10 @@ class _FakeUbRepo:
         self._ordered_files = ordered_files
         self._content_by_file = content_by_file
 
-    def list_ub_markdown_files(self, _workspace_root: Path) -> list[Path]:
+    def has_ub_folder(self) -> bool:
+        return True
+
+    def list_ub_markdown_files(self) -> list[Path]:
         return list(self._ordered_files)
 
     def load_ub_markdown(self, path: Path) -> tuple[dict[str, object], str]:
@@ -34,7 +37,7 @@ def test_execute_collects_latest_domain_sections_and_places_paedagogik_last():
     }
     usecase = LoadLastUbInsightsUseCase(ub_repo=cast(UbRepository, _FakeUbRepo(ordered, content)))
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), subject_name="Informatik")
+    result = usecase.execute(subject_name="Informatik")
 
     assert [section.domain_name for section in result.domain_sections] == ["Informatik", "Mathematik", "Pädagogik"]
     assert result.domain_sections[0].steps == ["I-neu"]
@@ -51,7 +54,7 @@ def test_execute_keeps_subject_and_paedagogik_fields_for_existing_callers():
     }
     usecase = LoadLastUbInsightsUseCase(ub_repo=cast(UbRepository, _FakeUbRepo(ordered, content)))
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), subject_name="Informatik")
+    result = usecase.execute(subject_name="Informatik")
 
     assert result.subject.steps == ["I-neu"]
     assert result.subject.resources == ["IR-neu"]
@@ -74,7 +77,7 @@ def test_execute_ignores_same_day_ub_before_configured_cutoff():
     )
 
     usecase._now = lambda: today  # type: ignore[method-assign]
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), subject_name="Informatik")
+    result = usecase.execute(subject_name="Informatik")
 
     assert result.subject.steps == ["I-gestern"]
     assert result.subject.resources == ["IR-gestern"]
@@ -95,7 +98,7 @@ def test_execute_counts_same_day_ub_after_configured_cutoff():
     )
 
     usecase._now = lambda: today  # type: ignore[method-assign]
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), subject_name="Informatik")
+    result = usecase.execute(subject_name="Informatik")
 
     assert result.subject.steps == ["I-heute"]
     assert result.subject.resources == ["IR-heute"]
@@ -107,7 +110,7 @@ def test_sections_label_their_lists_from_the_ub_field_names():
         ub_repo=cast(UbRepository, _FakeUbRepo([latest_paed], {latest_paed: _ub("Pädagogik", "P", "PR")}))
     )
 
-    result = usecase.execute(workspace_root=Path("A:/7thCloud"), subject_name="Informatik")
+    result = usecase.execute(subject_name="Informatik")
 
     assert result.paedagogik.labeled_lists() == [("Pädagogik - Baustellen", ["P"]), ("Pädagogik - Ressourcen", ["PR"])]
     assert result.subject.labeled_lists() == [("Informatik - Baustellen", []), ("Informatik - Ressourcen", [])]

@@ -48,7 +48,9 @@ class ServiceExportPublisher:
             StorageError: Der Zielordner ließ sich nicht anlegen.
         """
         ensure_dir(target.parent)
-        result = self._service_factory().export_file(kind, target, bytes_writer(content), on_existing=OnExisting.REPLACE)
+        result = self._service_factory().export_file(
+            kind, target, bytes_writer(content), on_existing=OnExisting.REPLACE
+        )
         if not result.artifacts:
             error = result.failures[0].error if result.failures else None
             text = export_error_text(error) if error is not None else "Es wurde nichts exportiert."

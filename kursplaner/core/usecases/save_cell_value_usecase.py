@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from kursplaner.core.config.path_store import infer_workspace_root_from_path
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.lesson_yaml_policy import OBSERVATION_FOCUS_KEY
 from kursplaner.core.domain.list_cell_text import parse_list_cell
@@ -12,6 +11,7 @@ from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import UB_DEVELOPMENT_FIELDS
 from kursplaner.core.domain.wiki_links import build_dataview_lesson_link
 from kursplaner.core.ports.repositories import PlanRepository
+from kursplaner.core.ports.storage_errors import UbFolderMissingError
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
 from kursplaner.core.usecases.row_display_mode_usecase import RowDisplayModeUseCase, RowFilterSettings
@@ -70,10 +70,6 @@ class SaveCellValueUseCase:
         """Prüft case-insensitiv, ob eines der Keywords im Text vorkommt."""
         lowered = text.lower()
         return any(keyword.lower() in lowered for keyword in keywords)
-
-    @staticmethod
-    def _workspace_root_from_table(table: PlanTableData) -> Path:
-        return infer_workspace_root_from_path(table.markdown_path)
 
     def _compose_inhalt_value(self, table: PlanTableData, row_index: int, value: str) -> str:
         """Persistiert manuelle Inhalts-Edits der Haupttabelle linkstabil.
@@ -278,7 +274,7 @@ class SaveCellValueUseCase:
         `SyncUbDevelopmentFocusUseCase`.
 
         Args:
-            table: Planungstabelle (für den Workspace-Stamm).
+            table: Planungstabelle.
             field_key: Grid-Feld.
             value: Roher Zelltext.
             lesson_path: Stunden-Datei mit ``Unterrichtsbesuch``-Link.
@@ -291,16 +287,17 @@ class SaveCellValueUseCase:
         if ub_sync is None:
             return SaveCellValueResult(proceed=False, error_message="UB-Synchronisierung ist nicht verfügbar.")
 
-        workspace_root = self._workspace_root_from_table(table)
-        if field_key == OBSERVATION_FOCUS_KEY:
-            saved = ub_sync.save_observation_focus(workspace_root=workspace_root, lesson_path=lesson_path, text=value)
-        else:
-            saved = ub_sync.save_list(
-                workspace_root=workspace_root,
-                lesson_path=lesson_path,
-                field=field_key,
-                entries=list_entries if list_entries is not None else parse_list_cell(value),
-            )
+        try:
+            if field_key == OBSERVATION_FOCUS_KEY:
+                saved = ub_sync.save_observation_focus(lesson_path=lesson_path, text=value)
+            else:
+                saved = ub_sync.save_list(
+                    lesson_path=lesson_path,
+                    field=field_key,
+                    entries=list_entries if list_entries is not None else parse_list_cell(value),
+                )
+        except UbFolderMissingError as exc:
+            return SaveCellValueResult(proceed=False, error_message=str(exc))
         if not saved:
             return SaveCellValueResult(
                 proceed=False,

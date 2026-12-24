@@ -4,7 +4,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_development_lists
 from kursplaner.core.usecases.ub_markdown_sections import parse_reflection
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from kursplaner.infrastructure.repositories.ub_repository import UbFileAccess
 from tools.migrate_ub_development_frontmatter import main
 
 FRONTMATTER = '---\nBereich:\n  - "Pädagogik"\nLangentwurf: false\nBeobachtungsschwerpunkt:\nEinheit: "[[ab12cd]]"\n---\n'
@@ -40,7 +40,7 @@ def test_moves_lists_to_frontmatter_and_keeps_rest_of_body(tmp_path):
 
     assert main(["--ub-dir", str(tmp_path)]) == 0
 
-    yaml_data, body = FileSystemUbRepository().load_ub_markdown(path)
+    yaml_data, body = UbFileAccess().load_ub_markdown(path)
     assert ub_development_lists(yaml_data) == (["Lernhilfen nutzen", "Ankern (mein Beispiel, *oder* ein eigenes)"], [])
     assert "Professionalisierungsschritte" not in body and "Nutzbare Ressourcen" not in body
     assert "Langentwurf-Text." in body and "## 1.1 Lerngruppe" in body

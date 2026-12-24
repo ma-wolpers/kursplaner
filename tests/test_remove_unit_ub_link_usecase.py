@@ -4,7 +4,7 @@ from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.remove_unit_ub_link_usecase import RemoveUnitUbLinkUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
+from tests.settings_test_support import ub_repo_in
 
 
 def _write_unterricht_lesson(path: Path, ub_link: str):
@@ -39,16 +39,16 @@ def _table(plan_path: Path, lesson_stem: str) -> PlanTableData:
 
 
 def test_remove_unit_ub_link_clears_lesson_reference_and_keeps_ub_file(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 Funktionen.md"
     ub_stem = "UB 26-03-31 Funktionen"
     _write_unterricht_lesson(lesson_path, f"[[{ub_stem}]]")
 
-    ub_repo = FileSystemUbRepository()
-    ub_path = ub_repo.ensure_ub_root(workspace_root) / f"{ub_stem}.md"
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    ub_path = ub_repo.ensure_ub_root() / f"{ub_stem}.md"
     ub_repo.save_ub_markdown(
         ub_path,
         yaml_data={
@@ -64,7 +64,6 @@ def test_remove_unit_ub_link_clears_lesson_reference_and_keeps_ub_file(tmp_path)
     usecase = RemoveUnitUbLinkUseCase(FileSystemLessonRepository(), ub_repo)
 
     result = usecase.execute(
-        workspace_root=workspace_root,
         table=table,
         row_index=0,
         delete_ub_markdown=False,
@@ -79,16 +78,16 @@ def test_remove_unit_ub_link_clears_lesson_reference_and_keeps_ub_file(tmp_path)
 
 
 def test_remove_unit_ub_link_can_delete_ub_file(tmp_path):
-    workspace_root = tmp_path / "7thCloud"
-    plan_dir = workspace_root / "7thVault" / "Pädagogik" / "10 Unterricht" / "Mathe Kurs"
+    workspace_root = tmp_path / "arbeitsbereich"
+    plan_dir = workspace_root / "Unterricht" / "Mathe Kurs"
     plan_dir.mkdir(parents=True)
 
     lesson_path = plan_dir / "Einheiten" / "gruen-6 03-31 Funktionen.md"
     ub_stem = "UB 26-03-31 Funktionen"
     _write_unterricht_lesson(lesson_path, f"[[{ub_stem}]]")
 
-    ub_repo = FileSystemUbRepository()
-    ub_path = ub_repo.ensure_ub_root(workspace_root) / f"{ub_stem}.md"
+    ub_repo = ub_repo_in(workspace_root / "UBs")
+    ub_path = ub_repo.ensure_ub_root() / f"{ub_stem}.md"
     ub_repo.save_ub_markdown(
         ub_path,
         yaml_data={
@@ -104,7 +103,6 @@ def test_remove_unit_ub_link_can_delete_ub_file(tmp_path):
     usecase = RemoveUnitUbLinkUseCase(FileSystemLessonRepository(), ub_repo)
 
     result = usecase.execute(
-        workspace_root=workspace_root,
         table=table,
         row_index=0,
         delete_ub_markdown=True,
