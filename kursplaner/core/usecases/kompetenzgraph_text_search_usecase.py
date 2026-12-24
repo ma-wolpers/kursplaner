@@ -40,6 +40,8 @@ class KompetenzTextSearchIndex:
             return _EMPTY_SECTIONS
 
         path = node.source.path
+        # BAUSTELLE: rohe Abfrage im Kern (bw-gui-Plan 4.3, Etappe B): die Änderungszeit kommt
+        # künftig über den Kompetenzgraph-Port, dann entfällt auch dieser `OSError`-Handler.
         try:
             mtime_ns = path.stat().st_mtime_ns
         except OSError:

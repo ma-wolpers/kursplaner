@@ -147,7 +147,7 @@ class FileSystemKompetenzGraphRepository:
         """Verarbeitet eine Kompetenz-Datei über den Cache -- Kern der Cache-Hit-/-Miss-Logik."""
         node_id = path.stem
         key = str(path)
-        try:
+        try:  # BAUSTELLE: rohe Abfrage, in 4.3 über `files.query` (dann Port-Fehler statt `OSError`)
             stat_result = path.stat()
         except OSError as error:
             cache.pop(key, None)
@@ -210,7 +210,7 @@ class FileSystemKompetenzGraphRepository:
         """Verarbeitet eine Bereichs-Hub-Datei über den Cache (Body bleibt eager gecacht, siehe `CachedFileEntry`)."""
         node_id = path.stem
         key = str(path)
-        try:
+        try:  # BAUSTELLE: rohe Abfrage, in 4.3 über `files.query` (dann Port-Fehler statt `OSError`)
             stat_result = path.stat()
         except OSError as error:
             cache.pop(key, None)

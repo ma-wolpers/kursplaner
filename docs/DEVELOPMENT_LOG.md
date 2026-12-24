@@ -7,6 +7,7 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Audit `except OSError` (2026-12-25, bw-gui-Plan 4.2 Schritt 6, F7).** Bericht `oserror_handler` + `dead_oserror_handler` über `kursplaner/`: von 29 Handlern (Inventur 4.0) sind 3 übrig, **keiner tot**. Alle drei fangen rohe `stat()`-Abfragen (`kompetenzgraph_text_search_usecase.get_sections`, `kompetenzgraph_repository._process_node_file`/`_process_bereich_file`) und gehören zu Etappe B (4.3); markiert mit `BAUSTELLE`. Der im Kern widerspricht der 1b-Regel „Kern-Handler ohne `OSError`“ nur, weil die Abfrage selbst noch roh ist; ein Einzel-Port vorab würde dem 4.3-Entwurf vorgreifen. Damit ist der Kursplaner-Block 4.2 abgeschlossen.
 - [intern] **Entscheidung 39, Rest: Kopf-Sperre an der Schreibgrenze (2026-12-25, bw-gui-Plan 4.2, Kursplaner-Blockende).**
   - Charakterisiert: Alle normalen Schreibpfade (`LessonEditUseCase`, `LessonCommandsUseCase`, Kompetenzhorizont, UB, Einfügen, Neuanlage mit frischem Pfad) laden vorher über `LESSON_SCHEMA` und brechen bei ungültigem Kopf ab, bevor geschrieben wird. Die Rückfrage nach dem Oberthema-Muster ist deshalb nicht nötig (Plan: „wenn nein, hält ein Test die Sperre fest“).
   - Trotzdem an der Schreibgrenze festgehalten statt nur per Test: `save_linked_lesson_yaml` warf den Plattenkopf bei `RuntimeError` bisher still weg (`on_disk_data = {}`, `BAUSTELLE: 39-Rest`); jetzt `LessonHeadRepairRequired` ohne `repair_head=True`. Neu im Port: `save_lesson_yaml(..., repair_head=False)`.
