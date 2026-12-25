@@ -32,8 +32,15 @@ NEXT_UNIT_CUTOFF_HOUR_KEY = "next_unit_cutoff_hour"
 NEXT_UNIT_CUTOFF_MINUTE_KEY = "next_unit_cutoff_minute"
 
 
-def build_settings_spec(path_settings_usecase: PathSettingsUseCase) -> SettingsDialogSpec:
-    """Create the shared tabbed settings spec for Kursplaner settings."""
+def build_settings_spec(path_settings_usecase: PathSettingsUseCase, *, show_text_font: bool = True) -> SettingsDialogSpec:
+    """Create the shared tabbed settings spec for Kursplaner settings.
+
+    Args:
+        path_settings_usecase: Source of the managed path fields.
+        show_text_font: Include the section „Anzeige“ (text field font). ``False`` inside
+            Schulpilot's window, where the font belongs to the whole window (bw-gui
+            ``MODULE_HOST_CONTRACT.md``, invariant 5).
+    """
 
     path_fields = tuple(
         SettingsFieldSpec(
@@ -183,7 +190,8 @@ def build_settings_spec(path_settings_usecase: PathSettingsUseCase) -> SettingsD
                 ),
             ),
             # Felder aus bw-gui (eine Quelle für alle Programme); gilt auch für die Grid-Zellen.
-            SettingsSectionSpec(key="display", label="Anzeige", fields=text_font_settings_fields()),
+            *((SettingsSectionSpec(key="display", label="Anzeige", fields=text_font_settings_fields()),)
+              if show_text_font else ()),
             # Felder aus bw-gui (Entscheidung 48): PDFs nach dem Export öffnen, gesperrte Zieldatei.
             SettingsSectionSpec(key="export", label="Export", fields=export_settings_fields()),
         )

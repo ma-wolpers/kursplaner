@@ -149,7 +149,9 @@ Verboten:
 
 Öffentlicher Eingang für andere Programme (Schulpilot, Hub-Modell, seit 2026-12-25):
 
-- Schulpilot importiert aus Kursplaner nur `kursplaner.api` (ohne Tk, nur Fachdaten) und ab Schulpilot-Stufe 1 `kursplaner.gui_module`; alles andere im Paket ist intern.
+- Schulpilot importiert aus Kursplaner nur `kursplaner.api` (ohne Tk, nur Fachdaten) und `kursplaner.gui_module`; alles andere im Paket ist intern.
+- `gui_module.build_window(program_root, dependencies=None)` ist die eine Kompositionswurzel des Hauptfensters ohne Ereignisschleife (Dateischicht, Verdrahtung, Pfadprüfung, Startaufgaben an den Plänen, Fenster, verzögerte erste Schritte), genutzt von `app.py` und vom Schulpilot-Fenster (bw-gui `ModuleHost`). Prozessweites bleibt in `app.py`: Prozessidentität, die interaktive Pfadprüfung (eigene Tk-Root, vor dem Fenster) und das Holen nach vorn. Fehlt eingebettet ein Pfad, meldet `PathSetupRequired` das im Modul, statt einen Dialog mit zweiter Tk-Root zu öffnen (deren Ereignisschleife hätte im selben Thread Host-Ereignisse mitten im Aufbau verarbeitet). GRENZE: Pfade richtet man im allein gestarteten Kursplaner ein.
+- Eingebettet (`BwBaseWindow.is_embedded`) gehören Fenster-Icon, Theme und Textfeld-Schrift dem Fenster (bw-gui-Vertrag Invariante 5): Das Theme wird nicht als Kursplaner-Theme gespeichert, die Schrift nicht angewendet (`BwBaseWindow.apply_text_font_settings`), der Einstellungsdialog zeigt keine Sektion „Anzeige“; ein Commit ohne Schriftfelder lässt die gespeicherte Schrift stehen.
 - Kursplaner importiert nie `schulpilot` und bleibt allein lauffähig. Neue Namen in `api` kommen nur, wenn eine Schulpilot-Brücke sie braucht, und laufen wie jeder Aufrufer über die Use Cases.
 - Durchgesetzt von `tests/test_public_api.py` (Prüfungen aus `bw_gui.testing.hub_guards`).
 

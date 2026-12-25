@@ -1,11 +1,10 @@
 import pathlib
-from datetime import date
 
 from bw_gui.laufkern import aggregate_completion, emit_tracking_artifact
 from bw_gui.menu import section_spec
 from bw_gui.runtime import BwBaseWindow, ui  # noqa: F401
 
-from kursplaner.adapters.bootstrap.wiring import AppDependencies, build_gui_dependencies, configure_file_layer
+from kursplaner.adapters.bootstrap.wiring import AppDependencies
 from kursplaner.adapters.gui.action_controller import MainWindowActionController
 from kursplaner.adapters.gui.column_reorder_controller import MainWindowColumnReorderController
 from kursplaner.adapters.gui.editor_controller import MainWindowEditorController
@@ -17,7 +16,6 @@ from kursplaner.adapters.gui.main_view_switcher import MainViewSwitcher
 from kursplaner.adapters.gui.main_window_plan_delegation import KursplanerPlanDelegationMixin
 from kursplaner.adapters.gui.main_window_row_mode import KursplanerRowModeMixin
 from kursplaner.adapters.gui.overview_controller import MainWindowOverviewController
-from kursplaner.adapters.gui.path_bootstrap import ensure_paths_interactive
 from kursplaner.adapters.gui.path_settings_controller import MainWindowPathSettingsController
 from kursplaner.adapters.gui.screen_builder import ScreenBuilder
 from kursplaner.adapters.gui.search_controller import MainWindowSearchController
@@ -30,11 +28,7 @@ from kursplaner.adapters.gui.ui_intents import UiIntent
 from kursplaner.adapters.gui.ui_state import MainWindowUiState
 from kursplaner.adapters.gui.ui_theme import DEFAULT_THEME, normalize_theme_key
 from kursplaner.adapters.gui.unit_status_controller import MainWindowUnitStatusController
-from kursplaner.adapters.gui.window_identity import (
-    apply_window_icon,
-    bring_window_to_front,
-    configure_windows_process_identity,
-)
+from kursplaner.adapters.gui.window_identity import apply_window_icon
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.row_display_mode_usecase import RowFilterSettings
@@ -78,7 +72,8 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
 
     def build_content(self, frame) -> None:
         """Erzeugt alle UI-Komponenten nach Fenster-Setup durch BwBaseWindow."""
-        apply_window_icon(self.tk_root)
+        if not self.is_embedded:  # the icon belongs to the host window (bw-gui MODULE_HOST_CONTRACT.md)
+            apply_window_icon(self.tk_root)
         self.path_settings_usecase = self.gui_dependencies.path_settings_usecase
         self.new_lesson_form_usecase = self.gui_dependencies.new_lesson_form_usecase
         self.new_lesson_usecase = self.gui_dependencies.new_lesson_usecase
@@ -87,7 +82,8 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         current_paths = self.path_settings_usecase.to_managed_paths(self.path_values)
         self.base_dir_var = ui.StringVar(value=str(current_paths.unterricht_dir))
         self.count_var = ui.StringVar(value="0 Kurspläne")
-        self.theme_var = ui.StringVar(value=normalize_theme_key(self.ui_preferences.load_theme_key(DEFAULT_THEME)))
+        # The window's theme: the stored one standalone, the host's embedded (bw-gui invariant 5).
+        self.theme_var = ui.StringVar(value=self.theme_key)
         self.preview_title_var = ui.StringVar(value="Kursplan")
         self.selected_column_var = ui.StringVar(value="Ausgewählte Spalte: keine")
         self.auto_row_mode_var = ui.BooleanVar(value=True)
@@ -198,10 +194,16 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         self._handle_ui_intent(UiIntent.OPEN_SETTINGS)
 
     def apply_theme(self, theme_key: str) -> None:
-        """Wechselt Theme und synchronisiert alle programm-spezifischen Flächen."""
+        """Wechselt Theme und synchronisiert alle programm-spezifischen Flächen.
+
+        Eingebettet im Schulpilot-Fenster gehört das Theme dem ganzen Fenster (bw-gui
+        ``MODULE_HOST_CONTRACT.md``, Invariante 5): Es wird dann nicht als Kursplaner-Theme
+        gespeichert, der Kursplaner allein findet sein eigenes wieder.
+        """
         super().apply_theme(theme_key)
         self.theme_var.set(normalize_theme_key(theme_key))
-        self.ui_preferences.save_theme_key(normalize_theme_key(theme_key))
+        if not self.is_embedded:
+            self.ui_preferences.save_theme_key(normalize_theme_key(theme_key))
         self.screen_builder._apply_theme()
         self._apply_grid_theme()
 
@@ -336,8 +338,9 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
         return MainWindowUiIntentController.widget_has_text_selection(widget)
 
     def _on_theme_changed(self):
-        """Reagiert auf Theme-Wechsel und aktualisiert Fenster plus Grid-Darstellung."""
-        self.ui_preferences.save_theme_key(normalize_theme_key(self.theme_var.get()))
+        """Reagiert auf Theme-Wechsel und aktualisiert Fenster plus Grid-Darstellung (speichert nur allein)."""
+        if not self.is_embedded:
+            self.ui_preferences.save_theme_key(normalize_theme_key(self.theme_var.get()))
         self._apply_theme()
         self._apply_grid_theme()
 
@@ -372,75 +375,3 @@ class KursplanerApp(KursplanerRowModeMixin, KursplanerPlanDelegationMixin, BwBas
     def open_new_course_window(self):
         """Öffnet den Dialog zur Erstellung eines neuen Kurses."""
         self.action_controller.open_new_course_window()
-
-
-def main(program_root: pathlib.Path) -> None:
-    """Startet die GUI-Anwendung nach interaktivem Pfad-Bootstrap.
-
-    Args:
-        program_root: Programmordner, vom Startskript ``app.py`` übergeben (Prinzip F:
-            der Kursplaner ermittelt seinen Ort nie selbst).
-    """
-    configure_windows_process_identity()
-    configure_file_layer()  # Dateischicht zuerst; das Fenster wendet die Export-Einstellungen an
-    dependencies: AppDependencies = build_gui_dependencies(program_root)
-    if not ensure_paths_interactive(path_settings_usecase=dependencies.path_settings_usecase):
-        return
-
-    def _run_startup_relation_registry_rebuild() -> None:
-        """Rebuild file relations once on startup to warm the persistent registry."""
-        try:
-            managed_paths = dependencies.path_settings_usecase.to_managed_paths(
-                dependencies.path_settings_usecase.load_values()
-            )
-            dependencies.rebuild_file_relation_registry_usecase.execute(managed_paths.unterricht_dir)
-        except Exception as exc:
-            print(f"Startup relation registry rebuild failed: {exc}")
-
-    def _run_startup_lesson_folder_sync() -> None:
-        """Gleicht beim Start die Einheitenordner aller Kurse mit dem Plandatum ab.
-
-        Vergangene Einheiten wandern nach ``Alteinheiten/``, wieder in die Zukunft
-        gerutschte zurück nach ``Einheiten/`` (`SyncLessonFoldersByDateUseCase`).
-        Fehler werden nur protokolliert, damit der Start nicht scheitert.
-        """
-        try:
-            managed_paths = dependencies.path_settings_usecase.to_managed_paths(
-                dependencies.path_settings_usecase.load_values()
-            )
-            tables = dependencies.plan_repo.load_plan_tables(managed_paths.unterricht_dir)
-            folder_sync = dependencies.sync_lesson_folders_by_date_usecase
-            for table in tables:
-                folder_sync.execute(table)
-        except Exception as exc:
-            print(f"Startup lesson folder sync failed: {exc}")
-
-    _run_startup_lesson_folder_sync()
-    _run_startup_relation_registry_rebuild()
-
-    app = KursplanerApp(dependencies=dependencies)
-    apply_window_icon(app.tk_root)
-    app.after(60, lambda: bring_window_to_front(app.tk_root))
-    app.after(240, lambda: app.overview_controller.ensure_course_selected(prefer_first=True))
-    app.after(260, app.lesson_tree.focus_set)
-
-    def _run_daily_course_log_export() -> None:
-        """Exportiert einmal täglich einen JSON-Snapshot aller aktuellen Kurse."""
-        today = date.today()
-        if not dependencies.daily_log_state_usecase.should_log_for_day(today):
-            return
-        try:
-            managed_paths = dependencies.path_settings_usecase.to_managed_paths(
-                dependencies.path_settings_usecase.load_values()
-            )
-            result = dependencies.daily_course_log_usecase.export_for_day(
-                unterricht_dir=managed_paths.unterricht_dir,
-                export_day=today,
-            )
-            if result.created:
-                dependencies.daily_log_state_usecase.mark_logged(today)
-        except Exception as exc:
-            print(f"Daily course log export failed: {exc}")
-
-    app.after(320, _run_daily_course_log_export)
-    app.run()

@@ -174,6 +174,7 @@ def open_settings_dialog(
     on_shared_commit: Callable[[dict[str, object]], None] | None = None,
     theme_key: str | None = None,
     path_settings_usecase: PathSettingsUseCase | None = None,
+    show_text_font: bool = True,
 ) -> None:
     """Open Kursplaner settings using the shared tabbed settings renderer.
 
@@ -188,13 +189,14 @@ def open_settings_dialog(
     und bei Abbrechen nach einer Live-Änderung (``on_commit``, bw-gui
     ``TOGGLE_CONTRACT.md``). Beide bekommen alle Dialogwerte und lesen nur ihre
     Schlüssel. ``shared_values`` liefert vor jedem (Wieder-)Öffnen die frisch
-    gespeicherten Werte.
+    gespeicherten Werte. ``show_text_font=False`` (im Schulpilot-Fenster) lässt die
+    Sektion „Anzeige“ weg; die gespeicherte Schrift bleibt dann unverändert.
     """
 
     if path_settings_usecase is None:
         raise RuntimeError("PathSettingsUseCase fehlt in SettingsWindow-Verdrahtung.")
 
-    spec = build_settings_spec(path_settings_usecase)
+    spec = build_settings_spec(path_settings_usecase, show_text_font=show_text_font)
     active_path_values = dict(path_values)
     active_cutoff = ub_past_cutoff_time or time(hour=15, minute=0)
     active_lesson_builder_settings = lesson_builder_field_settings or LessonBuilderFieldSettings()

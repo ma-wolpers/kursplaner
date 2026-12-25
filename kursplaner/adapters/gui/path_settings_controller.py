@@ -3,7 +3,6 @@ from __future__ import annotations
 import pathlib
 from datetime import time
 
-from bw_gui.dialogs import apply_text_font_settings
 from bw_gui.files import query as file_query
 
 from kursplaner.adapters.gui.dialog_services import filedialog
@@ -54,7 +53,7 @@ class MainWindowPathSettingsController:
         bw-gui ruft das auch nach Übernehmen/Speichern auf; ohne Änderung bleibt
         das Grid stehen.
         """
-        applied = apply_text_font_settings(self.app, values)
+        applied = self.app.apply_text_font_settings(values)  # embedded: unchanged, so no rebuild
         if applied != self._applied_text_font:
             self._applied_text_font = applied
             self.app._rebuild_grid()
@@ -125,6 +124,7 @@ class MainWindowPathSettingsController:
             on_shared_commit=self.on_shared_settings_commit,
             theme_key=self.app.theme_var.get(),
             path_settings_usecase=self.path_settings_usecase,
+            show_text_font=not self.app.is_embedded,  # embedded the font belongs to the window
         )
 
     def on_ub_past_cutoff_saved(self, cutoff: time) -> None:

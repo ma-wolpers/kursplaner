@@ -75,16 +75,19 @@ def test_grid_cells_use_the_shared_named_fonts():
     assert renderer._cell_font(SimpleNamespace(italic=True)) == TEXT_FONT_ITALIC_NAME
 
 
-def test_live_apply_rebuilds_the_grid_only_on_change(monkeypatch):
+def test_live_apply_rebuilds_the_grid_only_on_change():
     applied = iter([("Arial", 12), ("Arial", 12), ("Arial", 14)])
-    monkeypatch.setattr(controller_module, "apply_text_font_settings", lambda _w, _v: next(applied))
     rebuilds: list[int] = []
     deps = SimpleNamespace(
         path_settings_usecase=PathSettingsUseCase(memory_path_values()),
         ui_preferences=memory_preferences(),
         school_wide_cancellations=None,
     )
-    app = SimpleNamespace(_rebuild_grid=lambda: rebuilds.append(1), gui_dependencies=deps)
+    app = SimpleNamespace(
+        _rebuild_grid=lambda: rebuilds.append(1),
+        gui_dependencies=deps,
+        apply_text_font_settings=lambda _values: next(applied),  # BwBaseWindow's (embedded: no change)
+    )
     controller = controller_module.MainWindowPathSettingsController(app)
     values = {TEXT_FONT_FAMILY_KEY: "Arial", TEXT_FONT_SIZE_KEY: DEFAULT_TEXT_FONT_SIZE}
     for _ in range(3):
