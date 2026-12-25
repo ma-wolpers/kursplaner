@@ -79,6 +79,17 @@ class MainWindowLessonConversionController:
         return normalize_course_subject(raw)
 
     def resolve_subject_sources(self) -> tuple[list[str], list[str], str, str]:
+        """Liefert Inhalts- und Methodikquellen des Fachs und je leerer Liste einen Ursachen-Hinweis.
+
+        Der Hinweis nennt das erste fehlende Glied: Baukastenordner nicht eingestellt oder
+        fehlend, dann Fachinhalte-/Fachdidaktik-Ordner, dann Fachordner, dann „keine
+        Markdown-Quellen“. Ein leeres Pfadfeld gilt als „nicht eingestellt“
+        (``resolve_for_key`` liefert ``None``), nie als Arbeitsbereich.
+
+        Returns:
+            ``(inhalte, methodik, inhalte_hint, methodik_hint)``; ein Hinweis ist ``""``,
+            wenn seine Liste nicht leer ist.
+        """
         unterricht_dir = self.app.gui_dependencies.path_settings_usecase.resolve_unterricht_dir(self.app.path_values)
         fach = self.subject_folder_name()
         inhalte, methodik = self.subject_sources.resolve_subject_sources(unterricht_dir, fach)
@@ -90,10 +101,17 @@ class MainWindowLessonConversionController:
         inhalte_dir = (fachinhalte_root / fach) if fachinhalte_root is not None else None
         methodik_dir = (fachdidaktik_root / fach) if fachdidaktik_root is not None else None
 
+        if baukasten_dir is None:
+            baukasten_hint = "Ursache: Baukastenordner nicht eingestellt (Einstellungen → Pfade)."
+        elif not file_query.exists(baukasten_dir):
+            baukasten_hint = f"Ursache: Baukastenordner fehlt ({baukasten_dir})."
+        else:
+            baukasten_hint = ""
+
         inhalte_hint = ""
         if not inhalte:
-            if not file_query.exists(baukasten_dir):
-                inhalte_hint = f"Ursache: Baukastenordner fehlt ({baukasten_dir})."
+            if baukasten_hint:
+                inhalte_hint = baukasten_hint
             elif fachinhalte_root is None:
                 inhalte_hint = (
                     "Ursache: Fachinhalte-Ordner nicht eingestellt oder nicht vorhanden (Einstellungen → Pfade)."
@@ -105,8 +123,8 @@ class MainWindowLessonConversionController:
 
         methodik_hint = ""
         if not methodik:
-            if not file_query.exists(baukasten_dir):
-                methodik_hint = f"Ursache: Baukastenordner fehlt ({baukasten_dir})."
+            if baukasten_hint:
+                methodik_hint = baukasten_hint
             elif fachdidaktik_root is None:
                 methodik_hint = "Ursache: Fachdidaktik-Ordner nicht eingestellt oder nicht vorhanden."
             elif methodik_dir is None or not file_query.exists(methodik_dir):

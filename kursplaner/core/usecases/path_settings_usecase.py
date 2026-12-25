@@ -109,7 +109,19 @@ class PathSettingsUseCase:
         return self.to_managed_paths(values).calendar_dir
 
     def resolve_for_key(self, values: dict[str, str], key: str) -> Path | None:
-        """Liefert den aufgelösten Pfad für einen bekannten Path-Key (``None``: optionales Feld leer)."""
+        """Liefert den aufgelösten Pfad für einen bekannten Path-Key, ``None`` für ein leeres Feld.
+
+        Ein leerer (oder nur aus Leerzeichen bestehender) Wert heißt „nicht eingestellt“,
+        für jedes Feld. ``ManagedPaths`` löst ihn dagegen auf den Arbeitsbereich auf (die
+        Pfadprüfung beim Start); hier würde das ein Ordnerfeld als vorhanden ausgeben,
+        und Hinweise wie „Baukastenordner fehlt“ erschienen nie.
+
+        Raises:
+            KeyError: *key* ist kein bekannter Path-Key.
+        """
+        raw = (values or {}).get(key)
+        if key in PATH_FIELD_BY_KEY and not (isinstance(raw, str) and raw.strip()):
+            return None
         paths = self.to_managed_paths(values)
         mapping = {
             UNTERRICHT_DIR_KEY: paths.unterricht_dir,
