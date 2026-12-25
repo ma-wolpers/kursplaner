@@ -6,28 +6,32 @@ from bw_gui.files import AssetRoot, FileServiceError
 from bw_gui.runtime import ui
 from bw_gui.theming import icon_button, recolor_photo, recolor_photo_token, retain_icon_override
 
+from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_BUTTONS, LessonKindTint
 from kursplaner.adapters.gui.toolbar_viewmodel import TOOLBAR_ACTIONS
-from kursplaner.adapters.gui.ui_theme import HOSPITATION_SEED
 from kursplaner.core.domain.day_column import DayColumn, single_selection
+from kursplaner.core.domain.lesson_kinds import KIND_AUSFALL, KIND_UNTERRICHT
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
 
-# Maps ttk style name → bw_gui color_tint seed for icon recoloring.
-# None means no tint: icon pixels are recolored to fg_primary (the neutral
-# foreground) rather than to the contrast foreground of a tinted background.
-_STYLE_TINT: dict[str, str | None] = {
-    "Action.Primary.TButton": "accent",
-    "Action.Unterricht.TButton": "accent",
-    "Action.Ausfall.TButton": "warning",
-    "Action.Hospitation.TButton": HOSPITATION_SEED,
-    "Action.Lzk.TButton": "success",
-}
+# Maps ttk style name → the tint of that button's background, so the icon gets the
+# button's contrast foreground (``Action.Primary`` — also "Neuer Kurs" — is Unterricht's
+# accent). Missing means no tint: icon pixels are recolored to fg_primary (the neutral
+# foreground of bw-gui's TButton).
+_STYLE_TINT: dict[str, LessonKindTint] = {buttons.style: buttons.strong for buttons in LESSON_KIND_BUTTONS.values()}
 
 # Style assigned to alternate (state-swap) icons so they receive the same
 # tint as the button they replace.
 _ALTERNATE_ICON_STYLE: dict[str, str] = {
-    "mark_ub_remove": "Action.Unterricht.TButton",
-    "resume": "Action.Ausfall.TButton",
+    "mark_ub_remove": LESSON_KIND_BUTTONS[KIND_UNTERRICHT].style,
+    "resume": LESSON_KIND_BUTTONS[KIND_AUSFALL].style,
 }
+
+
+def _tint_kwargs(style: str) -> dict:
+    """Keyword arguments for bw-gui's icon recolouring of a button in *style*."""
+    tint = _STYLE_TINT.get(style)
+    if tint is None:
+        return {}
+    return {"degree": tint.degree, "base_token": tint.base_token}
 
 
 _TOOLBAR_ICONS = AssetRoot(__file__, "../../../assets/toolbar")
@@ -120,10 +124,10 @@ class ToolbarIconStyler:
         if base is None:
             return None
         tint = _STYLE_TINT.get(spec.style)  # None → recolor to fg_primary
-        kwargs: dict = {"style": spec.style}
+        kwargs: dict = {"style": spec.style, **_tint_kwargs(spec.style)}
         if spec.width is not None:
             kwargs["width"] = spec.width
-        return icon_button(parent, base, command, color_tint=tint, **kwargs)
+        return icon_button(parent, base, command, color_tint=tint.color_tint if tint else None, **kwargs)
 
     def apply_state_overrides(self) -> None:
         """Override button icons for state-based swaps and disabled appearance.
@@ -185,7 +189,7 @@ class ToolbarIconStyler:
                 # State-swapped alternate icon: apply the correct tint seed
                 tint = _STYLE_TINT.get(icon_style)
                 if tint is not None:
-                    img = recolor_photo(base, tint)
+                    img = recolor_photo(base, tint.color_tint, **_tint_kwargs(icon_style))
                 else:
                     img = recolor_photo_token(base, "fg_primary")
                 retain_icon_override(button, img)

@@ -23,6 +23,7 @@ from kursplaner.adapters.gui._screen_shortcut_debug import ScreenShortcutDebugMi
 from kursplaner.adapters.gui._screen_shortcuts import ScreenShortcutsMixin
 from kursplaner.adapters.gui._screen_toolbar import ScreenToolbarMixin
 from kursplaner.adapters.gui.help_catalog import MAIN_WINDOW_HELP
+from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_BUTTONS
 from kursplaner.adapters.gui.overview_columns import OVERVIEW_COLUMNS
 from kursplaner.adapters.gui.search_overlay_view import SearchOverlayView
 from kursplaner.adapters.gui.sequence_ladder_panel import SequenceLadderPanel
@@ -112,7 +113,6 @@ class ScreenBuilder(
             overview_toolbar,
             text="Ehemalige anzeigen",
             command=lambda: self._emit_intent(UiIntent.COURSE_TOGGLE_SHOW_FORMER),
-            style="Action.Utility.TButton",
             width=20,
         )
         toggle_former_button.pack(side="left", padx=(8, 0))
@@ -128,7 +128,6 @@ class ScreenBuilder(
             overview_toolbar,
             text="Schulweite Ausfälle…",
             command=lambda: self._emit_intent(UiIntent.COURSE_OPEN_SCHOOL_WIDE_CANCELLATIONS),
-            style="Action.Utility.TButton",
         )
         school_wide_cancellations_button.pack(side="left", padx=(8, 0))
         self.app.course_overview_buttons["school_wide_cancellations"] = school_wide_cancellations_button
@@ -138,7 +137,7 @@ class ScreenBuilder(
             intent=UiIntent.COURSE_OPEN_SCHOOL_WIDE_CANCELLATIONS,
         )
 
-        widgets.Label(left, textvariable=self.app.count_var, style="Toolbar.TLabel").pack(anchor="e", pady=(0, 6))
+        widgets.Label(left, textvariable=self.app.count_var).pack(anchor="e", pady=(0, 6))
 
         # Zwei Plätze der Detailansicht (Toolbar über, Inhalt unter der gemeinsamen Kopfzeile);
         # Grid und Sequenzleiter belegen sie abwechselnd (`MainViewSwitcher`).
@@ -236,7 +235,7 @@ class ScreenBuilder(
             header,
             text="Zur Kursliste",
             command=lambda: self._emit_intent(UiIntent.CLOSE_DETAIL_VIEW),
-            style="Action.Utility.TButton",
+            style="Action.Tinted.TButton",  # navigation: bw-gui's opt-in tint
         )
         close_button.pack(side="right")
         selected_column_label = widgets.Label(header, textvariable=self.app.selected_column_var)
@@ -267,17 +266,11 @@ class ScreenBuilder(
             ("ausfall", "Ausfall"),
             ("hospitation", "Hospitation"),
         ):
-            mode_style_map = {
-                "unterricht": "Action.View.Unterricht.TButton",
-                "lzk": "Action.View.Lzk.TButton",
-                "ausfall": "Action.View.Ausfall.TButton",
-                "hospitation": "Action.View.Hospitation.TButton",
-            }
             btn = widgets.Button(
                 mode_bar,
                 text=label,
                 command=lambda key=mode_key: self._emit_intent(UiIntent.SET_ROW_MODE, mode_key=key, manual=True),
-                style=mode_style_map.get(mode_key, "Action.Utility.TButton"),
+                style=LESSON_KIND_BUTTONS[mode_key].view_style,
             )
             btn.pack(side="left", padx=(6, 0))
             self.app.row_mode_buttons[mode_key] = btn
@@ -297,7 +290,6 @@ class ScreenBuilder(
             mode_bar,
             text="Spaltenarten…",
             command=lambda: self._emit_intent(UiIntent.OPEN_COLUMN_VISIBILITY_SETTINGS),
-            style="Action.Utility.TButton",
         )
         column_visibility_button.pack(side="left", padx=(12, 0))
         self.app.action_buttons["column_visibility"] = column_visibility_button
@@ -313,7 +305,6 @@ class ScreenBuilder(
             mode_bar,
             text="Zeilenfelder…",
             command=lambda: self._emit_intent(UiIntent.OPEN_ROW_FILTER_SETTINGS),
-            style="Action.Utility.TButton",
         )
         row_filter_btn.pack(side="left", padx=(6, 0))
         self.app.action_buttons["row_filter"] = row_filter_btn

@@ -14,7 +14,7 @@ from bw_gui.theming import THEME_ORDER, tinted_color
 import kursplaner.adapters.gui.grid_renderer as grid_renderer_module
 import kursplaner.adapters.gui.ui_theme  # noqa: F401  (registriert die Kursplaner-Themes)
 from kursplaner.adapters.gui.grid_renderer import GridRenderer
-from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_TINTS, UNIT_STATUS_TINTS
+from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_BUTTONS, LESSON_KIND_TINTS, UNIT_STATUS_TINTS
 from kursplaner.adapters.gui.toolbar_icon_styler import _STYLE_TINT
 
 _HEADER_STATES = (*LESSON_KIND_TINTS, *UNIT_STATUS_TINTS, "next_unit", "normal")
@@ -24,8 +24,13 @@ _HEADER_STATES = (*LESSON_KIND_TINTS, *UNIT_STATUS_TINTS, "next_unit", "normal")
 def test_lesson_kind_and_toolbar_tints_resolve(theme_key):
     for tint in (*LESSON_KIND_TINTS.values(), *UNIT_STATUS_TINTS.values()):
         tinted_color(tint.color_tint, degree=tint.degree, base_token=tint.base_token, theme_key=theme_key)
-    for color in filter(None, _STYLE_TINT.values()):
-        tinted_color(color, theme_key=theme_key)
+    for tint in _STYLE_TINT.values():
+        tinted_color(tint.color_tint, degree=tint.degree, base_token=tint.base_token, theme_key=theme_key)
+    for buttons in LESSON_KIND_BUTTONS.values():
+        for tint in (buttons.strong, buttons.view):
+            tinted_color(tint.color_tint, degree=tint.degree, base_token=tint.base_token, theme_key=theme_key)
+            if tint.fg_token:  # the view buttons' text colour (token or seed)
+                tinted_color(tint.fg_token, degree=1.0, base_token=tint.base_token, theme_key=theme_key)
 
 
 @pytest.mark.parametrize("theme_key", list(THEME_ORDER))

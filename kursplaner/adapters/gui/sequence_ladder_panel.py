@@ -53,14 +53,12 @@ class SequenceLadderPanel:
         self._on_sequence_chosen, self._on_cursor_moved = on_sequence_chosen, on_cursor_moved
         self._paths: list[Path] = []
         self.toolbar = widgets.Frame(toolbar_parent, style="Toolbar.TFrame")
-        self._title = widgets.Label(self.toolbar, text="Sequenzleiter", style="Toolbar.TLabel")
+        self._title = widgets.Label(self.toolbar, text="Sequenzleiter")
         self._title.pack(side="left", padx=(4, 8))
         self._chooser = widgets.Combobox(self.toolbar, state="readonly", width=48)
         self._chooser.pack(side="left")
         on_combobox_select(self._chooser, lambda _change: self._chosen())
-        import_button = widgets.Button(
-            self.toolbar, text="Aus Kompetenznetz übernehmen…", command=on_import_click, style="Action.Utility.TButton"
-        )
+        import_button = widgets.Button(self.toolbar, text="Aus Kompetenznetz übernehmen…", command=on_import_click)
         import_button.pack(side="left", padx=(8, 0))
         add_help(import_button, SEQUENCE_LADDER_HELP["import"])
         add_help(self._title, SEQUENCE_LADDER_HELP["keys"])

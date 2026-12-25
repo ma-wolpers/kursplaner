@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from kursplaner.adapters.gui import lesson_kind_tints as tints
-from kursplaner.adapters.gui.ui_theme import HOSPITATION_SEED
+from kursplaner.adapters.gui.lesson_kind_tints import HOSPITATION_SEED
 
 
 def test_table_keeps_the_previous_grid_parameters():

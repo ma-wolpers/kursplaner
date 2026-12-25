@@ -53,7 +53,7 @@ class ScreenShortcutDebugMixin:
 
         toolbar = widgets.Frame(window, padding=(10, 8))
         toolbar.pack(fill="x")
-        widgets.Label(toolbar, textvariable=self.app.shortcut_runtime_debug_context_var, style="Toolbar.TLabel").pack(
+        widgets.Label(toolbar, textvariable=self.app.shortcut_runtime_debug_context_var).pack(
             side="left",
             fill="x",
             expand=True,
@@ -87,7 +87,7 @@ class ScreenShortcutDebugMixin:
         y_scroll.pack(side="right", fill="y")
         table.configure(yscrollcommand=y_scroll.set)
 
-        widgets.Label(window, textvariable=self.app.shortcut_runtime_debug_summary_var, style="Toolbar.TLabel").pack(
+        widgets.Label(window, textvariable=self.app.shortcut_runtime_debug_summary_var).pack(
             fill="x",
             padx=10,
             pady=(0, 8),

@@ -3,7 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from kursplaner.adapters.gui.lesson_kind_tints import LESSON_KIND_BUTTONS
 from kursplaner.adapters.gui.ui_intents import UiIntent
+from kursplaner.core.domain.lesson_kinds import KIND_AUSFALL, KIND_HOSPITATION, KIND_LZK, KIND_UNTERRICHT
 from kursplaner.core.usecases.action_button_state_usecase import ActionButtonState
 
 
@@ -15,7 +17,7 @@ class ToolbarActionDefinition:
     slot_key: str
     text: str
     intent: str
-    style: str = "Action.Utility.TButton"
+    style: str = "TButton"
     padx: tuple[int, int] = (0, 0)
     width: int | None = None
     help_key: str | None = None
@@ -128,7 +130,7 @@ TOOLBAR_ACTIONS: tuple[ToolbarActionDefinition, ...] = (
         slot_key="extend_to_vacation",
         text="⇢",
         intent=UiIntent.TOOLBAR_EXTEND_TO_VACATION,
-        style="Action.Utility.TButton",
+        style="TButton",
         width=3,
         padx=(6, 0),
         help_key="extend_to_vacation",
@@ -156,7 +158,7 @@ TOOLBAR_ACTIONS: tuple[ToolbarActionDefinition, ...] = (
         slot_key="plan",
         text="⌂",
         intent=UiIntent.TOOLBAR_PLAN,
-        style="Action.Unterricht.TButton",
+        style=LESSON_KIND_BUTTONS[KIND_UNTERRICHT].style,
         width=3,
         help_key="as_unterricht",
     ),
@@ -165,7 +167,7 @@ TOOLBAR_ACTIONS: tuple[ToolbarActionDefinition, ...] = (
         slot_key="ausfall",
         text="⊘",
         intent=UiIntent.TOOLBAR_AUSFALL,
-        style="Action.Ausfall.TButton",
+        style=LESSON_KIND_BUTTONS[KIND_AUSFALL].style,
         width=3,
         padx=(6, 0),
         help_key="as_ausfall",
@@ -175,7 +177,7 @@ TOOLBAR_ACTIONS: tuple[ToolbarActionDefinition, ...] = (
         slot_key="hospitation",
         text="◎",
         intent=UiIntent.TOOLBAR_HOSPITATION,
-        style="Action.Hospitation.TButton",
+        style=LESSON_KIND_BUTTONS[KIND_HOSPITATION].style,
         width=3,
         padx=(6, 0),
         help_key="as_hospitation",
@@ -185,7 +187,7 @@ TOOLBAR_ACTIONS: tuple[ToolbarActionDefinition, ...] = (
         slot_key="lzk",
         text="✐",
         intent=UiIntent.TOOLBAR_LZK,
-        style="Action.Lzk.TButton",
+        style=LESSON_KIND_BUTTONS[KIND_LZK].style,
         width=3,
         padx=(6, 0),
         help_key="as_lzk",
@@ -195,7 +197,7 @@ TOOLBAR_ACTIONS: tuple[ToolbarActionDefinition, ...] = (
         slot_key="lzk_expected_horizon",
         text="KH",
         intent=UiIntent.TOOLBAR_LZK_EXPECTED_HORIZON,
-        style="Action.Lzk.TButton",
+        style=LESSON_KIND_BUTTONS[KIND_LZK].style,
         width=4,
         padx=(6, 0),
         help_key="lzk_expected_horizon",
@@ -206,7 +208,7 @@ TOOLBAR_ACTIONS: tuple[ToolbarActionDefinition, ...] = (
         slot_key="mark_ub",
         text="◍",
         intent=UiIntent.MARK_SELECTED_AS_UB,
-        style="Action.Utility.TButton",
+        style="TButton",
         width=3,
         padx=(6, 0),
         help_key="mark_ub",
