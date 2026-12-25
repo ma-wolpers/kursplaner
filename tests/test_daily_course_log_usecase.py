@@ -13,6 +13,7 @@ from kursplaner.core.ports.storage_errors import StorageExistsError
 from kursplaner.core.usecases.daily_course_log_usecase import DailyCourseLogUseCase
 from kursplaner.infrastructure.config.daily_log_archive import FileDailyLogArchive
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _FakePlanRepo:
@@ -102,7 +103,8 @@ def test_daily_export_includes_only_today_and_future_and_expands_hours(tmp_path,
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
         archive=FileDailyLogArchive(tmp_path / "logs"),
-        workspace=WorkspacePaths(tmp_path),
+        workspace=WorkspacePaths(tmp_path, FILE_QUERIES),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
@@ -142,7 +144,8 @@ def test_daily_export_writes_max_one_file_per_day(tmp_path, monkeypatch):
             yaml_by_path={lesson_path: {"Stundentyp": "Unterricht", "Dauer": "1", "Stundenthema": "Test"}},
         ),
         archive=FileDailyLogArchive(tmp_path / "logs"),
-        workspace=WorkspacePaths(tmp_path),
+        workspace=WorkspacePaths(tmp_path, FILE_QUERIES),
+        file_queries=FILE_QUERIES,
     )
 
     first = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
@@ -170,7 +173,8 @@ def test_daily_export_includes_ausfall_without_lesson_link(tmp_path, monkeypatch
         plan_repo=_FakePlanRepo([table]),
         lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}),
         archive=FileDailyLogArchive(tmp_path / "logs"),
-        workspace=WorkspacePaths(tmp_path),
+        workspace=WorkspacePaths(tmp_path, FILE_QUERIES),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
@@ -201,7 +205,8 @@ def test_daily_export_marks_ferien_rows(tmp_path, monkeypatch):
         plan_repo=_FakePlanRepo([table]),
         lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}),
         archive=FileDailyLogArchive(tmp_path / "logs"),
-        workspace=WorkspacePaths(tmp_path),
+        workspace=WorkspacePaths(tmp_path, FILE_QUERIES),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
@@ -236,7 +241,8 @@ def test_daily_export_serializes_paths_workspace_relative(tmp_path, monkeypatch)
             yaml_by_path={lesson_path: {"Stundentyp": "Unterricht", "Dauer": "1", "Stundenthema": "Relativ"}},
         ),
         archive=FileDailyLogArchive(tmp_path / "logs"),
-        workspace=WorkspacePaths(tmp_path),
+        workspace=WorkspacePaths(tmp_path, FILE_QUERIES),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.export_for_day(unterricht_dir=unterricht_dir, export_day=today)
@@ -298,7 +304,8 @@ def test_existing_daily_log_is_never_replaced(tmp_path):
         plan_repo=_FakePlanRepo([]),
         lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}),
         archive=archive,
-        workspace=WorkspacePaths(tmp_path),
+        workspace=WorkspacePaths(tmp_path, FILE_QUERIES),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.export_for_day(unterricht_dir=tmp_path, export_day=today)
@@ -314,7 +321,8 @@ def test_daily_log_overtaken_by_second_instance_reports_not_created(tmp_path):
         plan_repo=_FakePlanRepo([]),
         lesson_repo=_FakeLessonRepo(links_by_row={}, yaml_by_path={}),
         archive=archive,
-        workspace=WorkspacePaths(tmp_path),
+        workspace=WorkspacePaths(tmp_path, FILE_QUERIES),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.export_for_day(unterricht_dir=tmp_path, export_day=date(2026, 3, 31))

@@ -8,6 +8,7 @@ from kursplaner.core.domain.plan_row_payload import PayloadColumns, RowPayload, 
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.ports.repositories import LessonLoadOutcome
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 HEADERS = ["Datum", "Inhalt", "Thema/Ausfall"]
 
@@ -84,13 +85,13 @@ def test_read_skips_a_slot_marker_and_write_never_overwrites_it():
 
 def test_shift_moves_link_and_thema_together_up_to_the_first_free_slot():
     table = _table(("[[a]]", "[[g A]]"), ("[[b]]", "[[g B]]"), ("", ""), ("[[c]]", "[[g C]]"))
-    assert PlanCommandsUseCase(_NoLinks()).shift_existing_lessons_forward(table, 0)
+    assert PlanCommandsUseCase(_NoLinks(), file_queries=FILE_QUERIES).shift_existing_lessons_forward(table, 0)
     assert _pairs(table) == [("", ""), ("[[a]]", "[[g A]]"), ("[[b]]", "[[g B]]"), ("[[c]]", "[[g C]]")]
 
 
 def test_shift_jumps_over_cancelled_rows_and_lzk(tmp_path):
     table = _table(("[[a]]", "[[g A]]"), ("", "X Ferien X"), ("[[lzk]]", "LZK [[g A]]"), ("", ""))
-    commands = PlanCommandsUseCase(_LzkAt(tmp_path, {2}))
+    commands = PlanCommandsUseCase(_LzkAt(tmp_path, {2}), file_queries=FILE_QUERIES)
     assert commands.plan_shift(table, 0) == ((0, 3),)
     assert commands.shift_existing_lessons_forward(table, 0)
     assert _pairs(table) == [("", ""), ("", "X Ferien X"), ("[[lzk]]", "LZK [[g A]]"), ("[[a]]", "[[g A]]")]
@@ -98,7 +99,9 @@ def test_shift_jumps_over_cancelled_rows_and_lzk(tmp_path):
 
 def test_an_explicitly_chosen_lzk_moves_itself(tmp_path):
     table = _table(("[[lzk]]", "LZK [[g A]]"), ("", ""))
-    assert PlanCommandsUseCase(_LzkAt(tmp_path, {0})).shift_existing_lessons_forward(table, 0)
+    assert PlanCommandsUseCase(_LzkAt(tmp_path, {0}), file_queries=FILE_QUERIES).shift_existing_lessons_forward(
+        table, 0
+    )
     assert _pairs(table) == [("", ""), ("[[lzk]]", "LZK [[g A]]")]
 
 
@@ -109,7 +112,7 @@ def test_a_row_with_only_a_planned_topic_is_not_free():
 
 def test_without_free_slot_the_last_unit_goes_to_a_new_dateless_row():
     table = _table(("[[a]]", "[[g A]]"), ("[[b]]", "[[g B]]"))
-    commands = PlanCommandsUseCase(_NoLinks())
+    commands = PlanCommandsUseCase(_NoLinks(), file_queries=FILE_QUERIES)
 
     assert commands.plan_shift(table, 0) == ((1, 2), (0, 1))
     assert commands.shift_existing_lessons_forward(table, 0)
@@ -120,7 +123,7 @@ def test_without_free_slot_the_last_unit_goes_to_a_new_dateless_row():
 def test_shift_from_a_cancelled_row_is_refused():
     table = _table(("", "X Wandertag"), ("", ""))
 
-    assert PlanCommandsUseCase(_NoLinks()).shift_existing_lessons_forward(table, 0) is False
+    assert PlanCommandsUseCase(_NoLinks(), file_queries=FILE_QUERIES).shift_existing_lessons_forward(table, 0) is False
 
 
 def test_ub_and_unloadable_units_are_pinned_hospitations_are_not(tmp_path):
@@ -134,7 +137,8 @@ def test_ub_and_unloadable_units_are_pinned_hospitations_are_not(tmp_path):
                 2: {"Stundentyp": "Hospitation"},
                 3: {"Stundentyp": "Ausfall"},
             },
-        )
+        ),
+        file_queries=FILE_QUERIES,
     )
 
     assert [commands.is_pinned_row(table, row) for row in range(4)] == [True, True, False, True]
@@ -142,7 +146,7 @@ def test_ub_and_unloadable_units_are_pinned_hospitations_are_not(tmp_path):
 
 def test_a_link_without_file_is_pinned_a_planned_topic_is_not():
     table = _table(("[[fehlt]]", ""), ("", "[[g B]]"), ("", ""))
-    commands = PlanCommandsUseCase(_NoFiles())
+    commands = PlanCommandsUseCase(_NoFiles(), file_queries=FILE_QUERIES)
 
     assert [commands.is_pinned_row(table, row) for row in range(3)] == [True, False, False]
 
@@ -157,7 +161,7 @@ def test_pull_moves_following_units_forward_up_to_the_next_gap(tmp_path):
         ("", ""),
         ("[[d]]", "[[g D]]"),
     )
-    commands = PlanCommandsUseCase(_LzkAt(tmp_path, {3}))
+    commands = PlanCommandsUseCase(_LzkAt(tmp_path, {3}), file_queries=FILE_QUERIES)
 
     assert commands.plan_pull(table, 0) == ((1, 0), (4, 1))
     assert commands.pull_following_lessons(table, 0) == 2
@@ -178,7 +182,7 @@ def test_pull_into_a_cancelled_row_does_nothing_and_strips_empty_dateless_rows()
 
     table = _table(("", ""), ("[[a]]", "[[g A]]"))
     table.rows.append(["", "[[b]]", "[[g B]]"])
-    assert PlanCommandsUseCase(_NoLinks()).pull_following_lessons(table, 0) == 2
+    assert PlanCommandsUseCase(_NoLinks(), file_queries=FILE_QUERIES).pull_following_lessons(table, 0) == 2
     assert _pairs(table) == [("[[a]]", "[[g A]]"), ("[[b]]", "[[g B]]")]
 
 

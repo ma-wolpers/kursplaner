@@ -12,7 +12,7 @@ from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.wiki_links import build_wiki_link
 from kursplaner.core.domain.yaml_registry import PLAN_METADATA_SCHEMA, body_after_frontmatter, parse_yaml_frontmatter
 from kursplaner.core.domain.yaml_scalars import yaml_double_quote
-from kursplaner.infrastructure.repositories.file_signature import file_mtime_ns, file_signature
+from kursplaner.infrastructure.file_signature import file_mtime_ns, file_signature
 from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     load_last_plan_table,
     save_plan_table,

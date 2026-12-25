@@ -11,6 +11,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.unterrichtsbesuch_policy import parse_jahrgangsstufe
 from kursplaner.core.domain.wiki_links import extract_wiki_link_target
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import PlanRepository
 
 
@@ -22,7 +23,9 @@ class LessonCourse:
     stufe: int | None
 
 
-def courses_by_lesson_stem(plan_repo: PlanRepository, unterricht_base_dir: Path) -> dict[str, LessonCourse]:
+def courses_by_lesson_stem(
+    plan_repo: PlanRepository, unterricht_base_dir: Path, queries: FileQueries
+) -> dict[str, LessonCourse]:
     """Ordnet jeder in einer Plantabelle verlinkten Einheit ihren Kurs zu.
 
     Grundlage ist die ``Inhalt``-Spalte aller aktiven und archivierten Kurse unter
@@ -32,6 +35,7 @@ def courses_by_lesson_stem(plan_repo: PlanRepository, unterricht_base_dir: Path)
     Args:
         plan_repo: Repository der Plantabellen.
         unterricht_base_dir: Konfigurierter Unterrichtsordner.
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Returns:
         ``lesson_stem`` → `LessonCourse`; leer, wenn der Ordner fehlt.
@@ -41,7 +45,7 @@ def courses_by_lesson_stem(plan_repo: PlanRepository, unterricht_base_dir: Path)
             ist – eine Einheit gehört strukturell genau einem Kurs, ein Datenfehler
             darf keinen falschen Kurs bzw. keine falsche Stufe liefern.
     """
-    if not unterricht_base_dir.exists() or not unterricht_base_dir.is_dir():
+    if not queries.is_dir(unterricht_base_dir):
         return {}
 
     result: dict[str, LessonCourse] = {}

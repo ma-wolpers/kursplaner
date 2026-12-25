@@ -28,7 +28,7 @@ class FileSystemKompetenzkatalogRepository:
         values = self._path_values.load_values()
         configured = values.get(KOMPETENZ_MANIFEST_PATH_KEY, "")
         if configured:
-            return self._path_values.workspace.resolve(configured)
+            return self._path_values.workspace.to_path(configured)
         return resource_path(self.BUNDLED_MANIFEST)
 
     def default_manifest_path(self) -> Path:

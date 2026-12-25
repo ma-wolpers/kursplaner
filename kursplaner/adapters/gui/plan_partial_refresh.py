@@ -38,7 +38,6 @@ from bw_gui.files import query as file_query
 
 from kursplaner.adapters.gui.grid_change_refresh import capture_grid_snapshot, refresh_grid_changes
 from kursplaner.core.domain.sequence_planning import sequence_directory_for_plan
-from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
 
 
 def _rederive_and_patch(app, changed_rows: set[int] | None, *, selected_index: int | None = None) -> None:
@@ -78,7 +77,7 @@ def refresh_after_files_written(app, paths: Iterable[Path]) -> None:
     }:
         _rederive_and_patch(app, None)
         return
-    rows = LoadPlanDetailUseCase.rows_linking(list(getattr(app, "raw_day_columns", ())), paths)
+    rows = app.gui_dependencies.load_plan_detail_usecase.rows_linking(list(getattr(app, "raw_day_columns", ())), paths)
     if table is not None and (rows or _touches_sequence_file(table, paths)):
         # Der Sequenz-Sync in `_collect_day_columns` liest auch Sequenzziel/Leitkompetenzen
         # neu (Kopfzeile der Leiter); sonst blieben die Grid-Spannzellen veraltet.
@@ -123,7 +122,7 @@ def refresh_after_history_step(app, entry) -> bool:
     ):
         return False
 
-    changed = LoadPlanDetailUseCase.rows_linking(raw, written)
+    changed = app.gui_dependencies.load_plan_detail_usecase.rows_linking(raw, written)
     if plan_path in written:
         fresh = app.gui_dependencies.load_plan_detail_usecase.load_table(plan_path)
         if len(fresh.rows) != len(table.rows) or fresh.headers != table.headers or fresh.metadata != table.metadata:

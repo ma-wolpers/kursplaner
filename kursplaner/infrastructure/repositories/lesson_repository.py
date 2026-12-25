@@ -9,7 +9,7 @@ from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.domain.unit_status import UNIT_ERROR_KEY
 from kursplaner.core.ports.repositories import LessonLoadOutcome
 from kursplaner.core.ports.storage_errors import StorageError
-from kursplaner.infrastructure.repositories.file_signature import file_signature
+from kursplaner.infrastructure.file_signature import file_signature
 from kursplaner.infrastructure.repositories.markdown_section_files import read_body_section, write_body_section
 from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     create_linked_lesson_file,

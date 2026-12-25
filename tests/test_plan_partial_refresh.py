@@ -18,6 +18,7 @@ from kursplaner.adapters.gui.plan_partial_refresh import (
     refresh_after_write,
 )
 from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 
 @pytest.fixture(autouse=True)
@@ -27,6 +28,11 @@ def _grid_diff_spy(monkeypatch):
     monkeypatch.setattr(
         plan_partial_refresh, "refresh_grid_changes", lambda app, before: app.calls.append(("refresh",))
     )
+
+
+def _detail_usecase() -> LoadPlanDetailUseCase:
+    """Echter Use-Case nur für `rows_linking` (braucht nur die Dateisystem-Abfragen)."""
+    return LoadPlanDetailUseCase(None, None, file_queries=FILE_QUERIES)
 
 
 def _app(tmp_path: Path, calls: list):
@@ -54,6 +60,7 @@ def _app(tmp_path: Path, calls: list):
         _rebuild_grid=forbidden("_rebuild_grid"),
         overview_controller=SimpleNamespace(reload_keeping_view=forbidden("reload_keeping_view")),
         action_controller=SimpleNamespace(update_action_controls=lambda: calls.append(("actions",))),
+        gui_dependencies=SimpleNamespace(load_plan_detail_usecase=_detail_usecase()),
     )
     return app, units
 
@@ -101,8 +108,8 @@ def test_rows_linking_resolves_paths(tmp_path):
     _app_ns, units = _app(tmp_path, [])
     relative_style = units[1].parent / ".." / "Einheiten" / units[1].name
 
-    assert LoadPlanDetailUseCase.rows_linking(_app_ns.raw_day_columns, [relative_style]) == {2}
-    assert LoadPlanDetailUseCase.rows_linking(_app_ns.raw_day_columns, []) == set()
+    assert _detail_usecase().rows_linking(_app_ns.raw_day_columns, [relative_style]) == {2}
+    assert _detail_usecase().rows_linking(_app_ns.raw_day_columns, []) == set()
 
 
 def test_refresh_after_write_snapshots_before_collect_then_selects_patches_and_updates_metrics(tmp_path):
@@ -142,7 +149,9 @@ def _history_app(tmp_path: Path, calls: list, *, fresh_rows=None):
         calls.append(("load_table", Path(path).name))
         return fresh
 
-    app.gui_dependencies = SimpleNamespace(load_plan_detail_usecase=SimpleNamespace(load_table=load_table))
+    app.gui_dependencies = SimpleNamespace(
+        load_plan_detail_usecase=SimpleNamespace(load_table=load_table, rows_linking=_detail_usecase().rows_linking)
+    )
     return app, units, fresh
 
 

@@ -48,6 +48,7 @@ from kursplaner.core.domain.expected_horizon_files import (
 from kursplaner.core.domain.expected_horizon_pdf_layout import ExpectedHorizonPdfLayout
 from kursplaner.core.domain.oberthema_values import OBERTHEMA_KEY, encode_oberthemen
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData, parse_plan_row_date
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository
 from kursplaner.core.usecases.expected_horizon_topic_query_usecase import (
     ExpectedHorizonTopicOptions,
@@ -147,6 +148,7 @@ class ExportLzkExpectedHorizonUseCase:
         export_markdown_usecase: ExportExpectedHorizonUseCase,
         export_pdf_usecase: ExportExpectedHorizonUseCase,
         topic_query: ExpectedHorizonTopicQueryUseCase | None = None,
+        file_queries: FileQueries,
     ) -> None:
         """Initialisiert den Use Case.
 
@@ -155,19 +157,20 @@ class ExportLzkExpectedHorizonUseCase:
             export_markdown_usecase: Markdown-Export mit Leser für die Merge-Quelle.
             export_pdf_usecase: PDF-Export.
             topic_query: Kandidatenabfrage (Default: neue Instanz).
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self._lesson_repo = lesson_repo
         self._export_markdown_usecase = export_markdown_usecase
         self._export_pdf_usecase = export_pdf_usecase
         self._topic_query = topic_query or ExpectedHorizonTopicQueryUseCase()
 
-    @staticmethod
-    def _require_lzk(raw_day_columns: list[DayColumn], anchor_row_index: int) -> DayColumn:
+    def _require_lzk(self, raw_day_columns: list[DayColumn], anchor_row_index: int) -> DayColumn:
         day = day_for_row(raw_day_columns, anchor_row_index)
         if day is None or not day.is_lzk():
             raise RuntimeError("Die ausgewählte Spalte ist keine LZK.")
         link = day.link
-        if not isinstance(link, Path) or not link.is_file():
+        if not isinstance(link, Path) or not self.file_queries.is_file(link):
             raise RuntimeError("Für die ausgewählte LZK ist keine verlinkte Einheitsdatei vorhanden.")
         return day
 
@@ -185,14 +188,18 @@ class ExportLzkExpectedHorizonUseCase:
         lzk_date = parse_plan_row_date(day.datum)
         assert lzk_date is not None  # die Abfrage lehnt Anker ohne Datum ab
 
-        course_dir = table.markdown_path.parent.resolve()
-        vault_root = infer_obsidian_vault_root(course_dir)
+        course_dir = self.file_queries.real_path(table.markdown_path.parent)
+        vault_root = infer_obsidian_vault_root(course_dir, self.file_queries)
         linked = resolve_horizon_link(day.yaml.get(KH_LINK_KEY, ""), course_dir=course_dir, vault_root=vault_root)
-        current_path = linked.resolve() if linked is not None and existing_horizon_file(linked) is not None else None
+        current_path = (
+            self.file_queries.real_path(linked)
+            if linked is not None and existing_horizon_file(linked, self.file_queries) is not None
+            else None
+        )
         assert isinstance(day.link, Path)
         return LzkHorizonProposal(
             options=options,
-            lesson_path=day.link.resolve(),
+            lesson_path=self.file_queries.real_path(day.link),
             lzk_date=lzk_date,
             course_dir=course_dir,
             vault_root=vault_root,
@@ -205,10 +212,9 @@ class ExportLzkExpectedHorizonUseCase:
         current = now_dt or datetime.now().astimezone()
         return current.replace(microsecond=0).isoformat(timespec="seconds")
 
-    @staticmethod
-    def _merge_source(proposal: LzkHorizonProposal, markdown_path: Path, same_identity: bool) -> Path | None:
+    def _merge_source(self, proposal: LzkHorizonProposal, markdown_path: Path, same_identity: bool) -> Path | None:
         """Merge-Quelle nach den drei Identitätsfällen (siehe Modul-Docstring)."""
-        if markdown_path.is_file():
+        if self.file_queries.is_file(markdown_path):
             return markdown_path
         if same_identity and proposal.current_path is not None:
             return proposal.current_path
@@ -249,7 +255,7 @@ class ExportLzkExpectedHorizonUseCase:
         topics = proposal.options.ordered_selection(selection)
         if not topics:
             raise RuntimeError("Es ist kein Oberthema ausgewählt.")
-        resolved = output_path.resolve()
+        resolved = self.file_queries.real_path(output_path)
         markdown_path, pdf_path = resolved.with_suffix(".md"), resolved.with_suffix(".pdf")
         same_identity = proposal.is_same_identity(topics)
         cutoff = proposal.options.cutoff

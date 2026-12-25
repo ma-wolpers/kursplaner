@@ -12,7 +12,7 @@ from kursplaner.core.domain.lesson_directory import managed_lesson_dir_names
 from kursplaner.core.domain.lesson_files import is_lesson_suffix
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.yaml_registry import LESSON_SCHEMA, parse_yaml_frontmatter
-from kursplaner.infrastructure.repositories.file_signature import file_change_signature, file_mtime_ns
+from kursplaner.infrastructure.file_signature import file_change_signature, file_mtime_ns
 from kursplaner.infrastructure.repositories.plan_table_file_repository import get_row_link_path
 from kursplaner.infrastructure.storage import is_dir, list_entries, read_text_or_default, real_path
 

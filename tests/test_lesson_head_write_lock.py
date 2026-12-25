@@ -17,6 +17,7 @@ from kursplaner.core.domain.yaml_registry import LessonHeadRepairRequired, Requi
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.repair_lesson_yaml_frontmatter_usecase import RepairLessonYamlFrontmatterUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
+from tests.settings_test_support import FILE_QUERIES
 
 BROKEN_HEAD = (
     "---\nStundenthema: Bruchrechnung\ndocument_type: kurzentwurf\neigenes_feld: bleibt\n---\n\n# Notizen\nText\n"
@@ -76,7 +77,9 @@ def test_normal_edit_path_stops_at_loading_before_the_writer(tmp_path):
 def test_repair_writes_over_the_broken_head_and_keeps_readable_fields(tmp_path):
     path = _broken_unit(tmp_path)
 
-    RepairLessonYamlFrontmatterUseCase(FileSystemLessonRepository()).execute(lesson_path=path, stundentyp="Unterricht")
+    RepairLessonYamlFrontmatterUseCase(FileSystemLessonRepository(), file_queries=FILE_QUERIES).execute(
+        lesson_path=path, stundentyp="Unterricht"
+    )
 
     text = path.read_text(encoding="utf-8")
     loaded = FileSystemLessonRepository().load_lesson_yaml(path)

@@ -22,6 +22,7 @@ from kursplaner.core.domain.yaml_registry import SEQUENCE_PLAN_SCHEMA, parse_yam
 from kursplaner.core.domain.yaml_scalars import yaml_double_quote
 from kursplaner.core.ports.sequence_export import ExportTableRow
 from kursplaner.infrastructure.export.markdown_text import markdown_table_lines
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES
 from kursplaner.infrastructure.repositories.markdown_section_files import read_body_section, write_body_section
 from kursplaner.infrastructure.storage import (
     atomic_write_text,
@@ -113,7 +114,7 @@ class FileSystemSequencePlanRepository:
 
     def list_sequence_documents(self, table: PlanTableData) -> list[Path]:
         """Listet alle vorhandenen Sequenz-Markdown-Dateien dieses Kursplans."""
-        return list_sequence_document_paths(sequence_directory_for_plan(table))
+        return list_sequence_document_paths(sequence_directory_for_plan(table), STORAGE_FILE_QUERIES)
 
     def read_sequence_name(self, sequence_path: Path) -> str:
         """Liest den `Sequenzname`-Frontmatter-Wert einer Sequenzdatei.

@@ -11,6 +11,7 @@ from kursplaner.core.domain.file_relation_registry import (
 )
 from kursplaner.core.domain.sequence_planning import SEQUENCE_DIR_NAME, list_sequence_document_paths
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import (
     FileRelationRegistryRepository,
     LessonRepository,
@@ -40,21 +41,28 @@ class RebuildFileRelationRegistryUseCase:
         lesson_repo: LessonRepository,
         relation_registry_repo: FileRelationRegistryRepository,
         ub_repo: UbRepository,
+        file_queries: FileQueries,
     ):
-        """Bindet die Repositories; UB-Pfade kommen aus dem eingestellten UB-Ordner (`UbRepository`)."""
+        """Bindet die Repositories; UB-Pfade kommen aus dem eingestellten UB-Ordner (`UbRepository`).
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self._plan_repo = plan_repo
         self._lesson_repo = lesson_repo
         self._relation_registry_repo = relation_registry_repo
         self._ub_repo = ub_repo
 
-    @staticmethod
-    def _sequence_paths_for_plan(plan_markdown_path: Path) -> list[Path]:
+    def _sequence_paths_for_plan(self, plan_markdown_path: Path) -> list[Path]:
         sequence_dir = plan_markdown_path.parent / SEQUENCE_DIR_NAME
-        return [path.resolve() for path in list_sequence_document_paths(sequence_dir)]
+        return [
+            self.file_queries.real_path(path) for path in list_sequence_document_paths(sequence_dir, self.file_queries)
+        ]
 
     def execute(self, base_dir: Path) -> RebuildFileRelationRegistryResult:
         """Scan all plans beneath ``base_dir`` and persist an updated registry snapshot."""
-        resolved_base_dir = base_dir.expanduser().resolve()
+        resolved_base_dir = self.file_queries.real_path(base_dir.expanduser())
         plan_paths = self._plan_repo.list_plan_markdown_files(resolved_base_dir)
 
         relations: list[CourseFileRelations] = []
@@ -77,7 +85,7 @@ class RebuildFileRelationRegistryUseCase:
                 lesson_path = self._lesson_repo.resolve_row_link_path(table, row_index)
                 if not isinstance(lesson_path, Path):
                     continue
-                resolved_lesson_path = lesson_path.expanduser().resolve()
+                resolved_lesson_path = self.file_queries.real_path(lesson_path.expanduser())
                 lesson_paths.append(resolved_lesson_path)
 
                 try:
@@ -91,9 +99,9 @@ class RebuildFileRelationRegistryUseCase:
 
             sequence_paths = self._sequence_paths_for_plan(table.markdown_path)
 
-            dedup_lessons = unique_sorted_paths(lesson_paths)
-            dedup_ubs = unique_sorted_paths(ub_paths)
-            dedup_sequences = unique_sorted_paths(sequence_paths)
+            dedup_lessons = unique_sorted_paths(lesson_paths, self.file_queries)
+            dedup_ubs = unique_sorted_paths(ub_paths, self.file_queries)
+            dedup_sequences = unique_sorted_paths(sequence_paths, self.file_queries)
 
             lesson_count += len(dedup_lessons)
             ub_count += len(dedup_ubs)
@@ -101,7 +109,7 @@ class RebuildFileRelationRegistryUseCase:
 
             relations.append(
                 CourseFileRelations(
-                    course_plan_path=table.markdown_path.expanduser().resolve(),
+                    course_plan_path=self.file_queries.real_path(table.markdown_path.expanduser()),
                     lesson_paths=dedup_lessons,
                     ub_paths=dedup_ubs,
                     sequence_paths=dedup_sequences,

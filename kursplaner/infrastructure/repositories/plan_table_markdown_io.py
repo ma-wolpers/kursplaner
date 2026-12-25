@@ -21,7 +21,7 @@ from kursplaner.core.domain.markdown_tables import (
 )
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, COLUMN_INHALT, COLUMN_THEMA_AUSFALL, PlanTableData
 from kursplaner.core.domain.yaml_registry import PLAN_METADATA_SCHEMA, parse_yaml_frontmatter
-from kursplaner.infrastructure.repositories.file_signature import file_signature as _file_signature
+from kursplaner.infrastructure.file_signature import file_signature as _file_signature
 from kursplaner.infrastructure.storage import atomic_write_text, path_exists, read_text
 
 PLAN_DATE_RE = re.compile(r"\d{2}-\d{2}-\d{2}")

@@ -16,7 +16,7 @@ from kursplaner.core.usecases.query_ub_plan_usecase import QueryUbPlanUseCase
 from kursplaner.core.usecases.reconcile_ub_overview_usecase import ReconcileUbOverviewUseCase
 from kursplaner.core.usecases.rename_linked_file_for_row_usecase import RenameLinkedFileForRowUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 def _lesson(path: Path, ub_link: str) -> Path:
@@ -56,7 +56,9 @@ def _files(root: Path) -> set[Path]:
 def test_mark_as_ub_reports_the_setting_and_writes_nothing(tmp_path):
     lesson = _lesson(tmp_path / "Kurs" / "Einheiten" / "gruen-6 03-31 Funktionen.md", "")
     before = lesson.read_bytes()
-    usecase = MarkUnitAsUbUseCase(lesson_repo=FileSystemLessonRepository(), ub_repo=ub_repo_in(None))
+    usecase = MarkUnitAsUbUseCase(
+        lesson_repo=FileSystemLessonRepository(), ub_repo=ub_repo_in(None), file_queries=FILE_QUERIES
+    )
 
     result = usecase.execute(
         table=_table(tmp_path / "Kurs" / "Kurs.md", lesson.stem),
@@ -100,6 +102,7 @@ def test_renaming_a_ub_unit_is_refused_before_the_file_moves(tmp_path):
         lesson_transfer=cast(Any, _LessonTransfer(lesson)),
         lesson_repo=FileSystemLessonRepository(),
         ub_repo=ub_repo_in(None),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(
@@ -118,7 +121,7 @@ def test_renaming_a_ub_unit_is_refused_before_the_file_moves(tmp_path):
 def test_reconcile_reports_no_conflicts_instead_of_missing_ub_files(tmp_path):
     """Sonst gälte jede verlinkte UB als „fehlt“, und „Einheit bereinigen“ löschte ihre Links."""
     lesson = _lesson(tmp_path / "Kurs" / "Einheiten" / "gruen-6 03-31 Funktionen.md", "[[ub 26-03-31]]")
-    usecase = ReconcileUbOverviewUseCase(FileSystemLessonRepository(), ub_repo_in(None))
+    usecase = ReconcileUbOverviewUseCase(FileSystemLessonRepository(), ub_repo_in(None), file_queries=FILE_QUERIES)
 
     assert usecase.scan(_table(tmp_path / "Kurs" / "Kurs.md", lesson.stem)).conflicts == []
 
@@ -129,8 +132,8 @@ class _NoPlans:
 
 
 def test_ub_plan_view_is_empty(tmp_path):
-    result = QueryUbPlanUseCase(ub_repo=ub_repo_in(None), plan_repo=cast(Any, _NoPlans())).execute(
-        unterricht_base_dir=tmp_path
-    )
+    result = QueryUbPlanUseCase(
+        ub_repo=ub_repo_in(None), plan_repo=cast(Any, _NoPlans()), file_queries=FILE_QUERIES
+    ).execute(unterricht_base_dir=tmp_path)
 
     assert result.upcoming_rows == () and result.past_rows == ()

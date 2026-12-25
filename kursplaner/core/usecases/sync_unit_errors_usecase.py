@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kursplaner.core.domain.day_column import DayColumn
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository
 from kursplaner.core.usecases.unit_load import unit_error_message
 
@@ -42,19 +43,23 @@ class SyncUnitErrorsResult:
 class SyncUnitErrorsUseCase:
     """Schreibt bzw. entfernt ``fehler`` in den verlinkten Einheiten eines Plans."""
 
-    def __init__(self, lesson_repo: LessonRepository):
-        """Initialisiert den Abgleich mit dem Lesson-Repository-Port."""
+    def __init__(self, lesson_repo: LessonRepository, *, file_queries: FileQueries):
+        """Initialisiert den Abgleich mit dem Lesson-Repository-Port.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
 
-    @staticmethod
-    def _linked_files(day_columns: Sequence[DayColumn]) -> list[Path]:
+    def _linked_files(self, day_columns: Sequence[DayColumn]) -> list[Path]:
         """Verwaltete, existierende Einheitsdateien ohne Duplikate in Planreihenfolge."""
         seen: set[Path] = set()
         files: list[Path] = []
         for day in day_columns:
             if not day.is_valid_unterricht_file or not isinstance(day.link, Path):
                 continue
-            resolved = day.link.resolve()
+            resolved = self.file_queries.real_path(day.link)
             if resolved not in seen:
                 seen.add(resolved)
                 files.append(resolved)

@@ -63,7 +63,7 @@ def main(program_root: Path) -> None:
         calendar_repo = dependencies.calendar_repo
         create_plan_usecase = dependencies.create_plan_usecase
         path_values = dependencies.path_values.load_values()
-        default_calendar_dir = workspace.resolve(path_values[CALENDAR_DIR_KEY])
+        default_calendar_dir = workspace.to_path(path_values[CALENDAR_DIR_KEY])
 
         period_raw = _ask("Halbjahr ODER Startdatum (z. B. 26-1 oder 2026-02-20):")
         term, start_date, is_date_mode = parse_period_input(period_raw)
@@ -83,7 +83,7 @@ def main(program_root: Path) -> None:
         target_markdown = file_query.real_path(Path(target_file_raw).expanduser())
 
         calendar_raw = _ask(f"Kalenderordner mit ICS-Dateien (Enter für Default: {default_calendar_dir}):")
-        calendar_dir = workspace.resolve(calendar_raw) if calendar_raw else default_calendar_dir
+        calendar_dir = workspace.to_path(calendar_raw) if calendar_raw else default_calendar_dir
 
         if is_date_mode:
             if start_date is None:

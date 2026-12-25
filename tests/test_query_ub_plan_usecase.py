@@ -6,7 +6,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.query_ub_plan_usecase import QueryUbPlanUseCase
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 @dataclass
@@ -79,6 +79,7 @@ def test_query_ub_plan_splits_upcoming_and_past(tmp_path, monkeypatch):
     usecase = QueryUbPlanUseCase(
         ub_repo=ub_repo_in(workspace_root / "UBs"),
         plan_repo=_FakePlanRepo(tables=[table]),
+        file_queries=FILE_QUERIES,
     )
     result = usecase.execute(
         unterricht_base_dir=unterricht_root,
@@ -120,7 +121,9 @@ def test_query_ub_plan_uses_configured_cutoff_instead_of_hardcoded_default(tmp_p
     monkeypatch.setattr("kursplaner.core.usecases.query_ub_plan_usecase.datetime", _FixedDateTime)
 
     # Hartkodierter Default (15:00): 16:00 liegt danach -> "vergangen".
-    default_usecase = QueryUbPlanUseCase(ub_repo=ub_repo_in(workspace_root / "UBs"), plan_repo=_FakePlanRepo(tables=[]))
+    default_usecase = QueryUbPlanUseCase(
+        ub_repo=ub_repo_in(workspace_root / "UBs"), plan_repo=_FakePlanRepo(tables=[]), file_queries=FILE_QUERIES
+    )
     default_result = default_usecase.execute(unterricht_base_dir=unterricht_root)
     assert len(default_result.past_rows) == 1
     assert len(default_result.upcoming_rows) == 0
@@ -130,6 +133,7 @@ def test_query_ub_plan_uses_configured_cutoff_instead_of_hardcoded_default(tmp_p
         ub_repo=ub_repo_in(workspace_root / "UBs"),
         plan_repo=_FakePlanRepo(tables=[]),
         past_cutoff_time_provider=lambda: time(hour=17, minute=0),
+        file_queries=FILE_QUERIES,
     )
     configured_result = configured_usecase.execute(unterricht_base_dir=unterricht_root)
     assert len(configured_result.upcoming_rows) == 1

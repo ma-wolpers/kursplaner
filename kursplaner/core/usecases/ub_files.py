@@ -19,12 +19,18 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     ub_link_stem,
     ub_observation_focus,
 )
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import UbRepository
 from kursplaner.core.ports.storage_errors import StorageError
 
 
-def existing_ub_path(ub_repo: UbRepository, lesson_data: Mapping[str, object]) -> Path | None:
+def existing_ub_path(ub_repo: UbRepository, lesson_data: Mapping[str, object], queries: FileQueries) -> Path | None:
     """Pfad der verknüpften UB-Datei, wenn die Einheit eine hat und die Datei existiert.
+
+    Args:
+        ub_repo: UB-Repository (Namensregel der UB-Datei).
+        lesson_data: YAML-Daten der Einheit (UB-Link).
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Raises:
         UbFolderMissingError: Die Einheit hat einen UB-Link, aber kein UB-Ordner ist eingestellt.
@@ -33,10 +39,12 @@ def existing_ub_path(ub_repo: UbRepository, lesson_data: Mapping[str, object]) -
     if not stem:
         return None
     path = ub_repo.ub_markdown_path(stem)
-    return path if path.exists() and path.is_file() else None
+    return path if queries.is_file(path) else None
 
 
-def load_ub_grid_values(ub_repo: UbRepository, lesson_data: Mapping[str, object]) -> dict[str, object]:
+def load_ub_grid_values(
+    ub_repo: UbRepository, lesson_data: Mapping[str, object], queries: FileQueries
+) -> dict[str, object]:
     """Grid-Werte der verknüpften UB-Datei, zum Einmischen in die Stunden-YAML einer Spalte.
 
     Liefert immer alle drei Schlüssel: ``Baustellen`` und ``Ressourcen`` (Listen)
@@ -50,13 +58,14 @@ def load_ub_grid_values(ub_repo: UbRepository, lesson_data: Mapping[str, object]
     Args:
         ub_repo: Zugriff auf UB-Dateien.
         lesson_data: Stunden-YAML der Einheit (mit ``Unterrichtsbesuch``-Link).
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Returns:
         ``{Baustellen: [...], Ressourcen: [...], Beobachtungsschwerpunkt: "..."}``.
     """
     empty: dict[str, object] = {UB_STEPS_FIELD: [], UB_RESOURCES_FIELD: [], UB_YAML_KEY_BEOBACHTUNG: ""}
     try:
-        path = existing_ub_path(ub_repo, lesson_data)
+        path = existing_ub_path(ub_repo, lesson_data, queries)
         if path is None:
             return empty
         ub_yaml, _body = ub_repo.load_ub_markdown(path)

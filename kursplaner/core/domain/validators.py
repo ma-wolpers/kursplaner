@@ -147,12 +147,12 @@ def normalize_day_rhythm(
 
 def normalize_base_dir(path_raw: str, workspace: WorkspacePaths) -> Path:
     """Normalisiert den Unterrichts-Basisordner auf einen aufgelösten Pfad (relativ zum Arbeitsbereich)."""
-    return workspace.resolve(path_raw)
+    return workspace.to_path(path_raw)
 
 
 def normalize_calendar_dir(path_raw: str, workspace: WorkspacePaths) -> Path:
     """Normalisiert den Kalenderordner auf einen aufgelösten Pfad (relativ zum Arbeitsbereich)."""
-    return workspace.resolve(path_raw)
+    return workspace.to_path(path_raw)
 
 
 def normalize_optional_start_date(value: str) -> date | None:

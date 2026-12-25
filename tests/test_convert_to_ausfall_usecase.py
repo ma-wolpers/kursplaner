@@ -20,7 +20,7 @@ from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.core.usecases.unit_warnings_usecase import UnitWarningsUseCase
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 HEADERS = ["Datum", "Inhalt", "Thema/Ausfall"]
 _UNIT = '---\nStundentyp: Unterricht\nDauer: 2\nOberthema: "Brüche"\nStundenziel: "Ziel"\n---\n\nBody\n'
@@ -50,12 +50,13 @@ class _Course:
         self.lesson_repo = FileSystemLessonRepository()
         self.ub_repo = ub_repo_in(self.workspace / "UBs")
         self.usecase = ConvertToAusfallUseCase(
-            plan_commands=PlanCommandsUseCase(self.lesson_repo),
+            plan_commands=PlanCommandsUseCase(self.lesson_repo, file_queries=FILE_QUERIES),
             lesson_repo=self.lesson_repo,
             plan_repo=_PlanRepo(),
             lesson_file_repo=FileSystemLessonFileRepository(),
             ub_repo=self.ub_repo,
             unit_warnings=UnitWarningsUseCase(self.lesson_repo, LessonEditUseCase(self.lesson_repo)),
+            file_queries=FILE_QUERIES,
         )
 
     def unit(self, stem: str) -> Path:

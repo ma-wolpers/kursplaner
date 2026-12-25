@@ -81,6 +81,8 @@ class DayColumn:
         hidden_kinds_before: Nur für die sichtbarkeits-projizierte Kopie
             (siehe `column_visibility_projection_usecase.py`) — welche
             Feldarten vor dieser Spalte bereits ausgeblendet wurden.
+        link_is_file: Ob ``link`` beim Bau eine vorhandene Datei war (abgefragt vom
+            bauenden Use-Case über `FileQueries`; der Schnappschuss fragt nie selbst).
         load_issue: Ladefehler der verlinkten Datei (`unit_load`); dann ist
             `yaml` leer und die Spalte zeigt statt der Detailzellen den Rohtext.
     """
@@ -95,6 +97,7 @@ class DayColumn:
     rhythm: tuple[WeekdayRhythm, ...]
     hidden_kinds_before: tuple[str, ...] = ()
     load_issue: UnitLoadIssue | None = None
+    link_is_file: bool = False
 
     def with_hidden_kinds_before(self, hidden_kinds: tuple[str, ...]) -> DayColumn:
         """Liefert eine Kopie mit gesetztem `hidden_kinds_before` (einzige Mutation im System)."""
@@ -147,7 +150,7 @@ class DayColumn:
         `@cached_property` statt Methode: `DayColumn` ist per Konvention ein
         unveränderlicher Daten-Snapshot, der bei jeder Datenänderung neu
         gebaut wird (siehe Klassendocstring) — der bei jedem Aufruf erneute
-        `Path.exists()`/`is_file()`-Check von `is_valid_unterricht_link()`
+        Aufruf von `is_valid_unterricht_link()`
         (wird transitiv auch von `stundentyp()` gebraucht, das wiederum von
         `is_lzk()`/`is_hospitation()`/`is_unterricht()` gelesen wird, teils
         mehrfach pro Grid-Zelle) ist innerhalb ein und derselben Instanz
@@ -157,7 +160,7 @@ class DayColumn:
         über neue Instanzen ersetzt), die Cache-Sicherheit ist also nicht
         nur eine Annahme.
         """
-        return is_valid_unterricht_link(self.link)
+        return is_valid_unterricht_link(self.link, link_is_file=self.link_is_file)
 
     @cached_property
     def stundentyp(self) -> LessonType:

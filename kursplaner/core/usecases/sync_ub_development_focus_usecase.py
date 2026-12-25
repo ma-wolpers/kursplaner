@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.lesson_yaml_policy import observation_focus_from_ub
 from kursplaner.core.domain.unterrichtsbesuch_policy import with_ub_development_list, with_ub_observation_focus
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
 from kursplaner.core.usecases.ub_files import existing_ub_path
 
@@ -16,7 +17,15 @@ class SyncUbDevelopmentFocusUseCase:
     Beobachtungsschwerpunkt (Grid-Zeile ``Beobachtungsschwerpunkte``).
     """
 
-    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository):
+    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository, *, file_queries: FileQueries):
+        """Bindet Einheiten- und UB-Repository.
+
+        Args:
+            lesson_repo: Liest die Einheit (UB-Link).
+            ub_repo: Liest und schreibt die UB-Datei.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
         self.ub_repo = ub_repo
 
@@ -43,7 +52,7 @@ class SyncUbDevelopmentFocusUseCase:
             ValueError: *field* ist keine Entwicklungsliste.
             ListFieldViolationError: Ein Eintrag verletzt die Listen-Invariante.
         """
-        ub_path = existing_ub_path(self.ub_repo, self._lesson_data(lesson_path))
+        ub_path = existing_ub_path(self.ub_repo, self._lesson_data(lesson_path), self.file_queries)
         if ub_path is None:
             return False
 
@@ -81,7 +90,7 @@ class SyncUbDevelopmentFocusUseCase:
         Raises:
             UbFolderMissingError: Die Einheit hat einen UB-Link, aber kein UB-Ordner ist eingestellt.
         """
-        ub_path = existing_ub_path(self.ub_repo, self._lesson_data(lesson_path))
+        ub_path = existing_ub_path(self.ub_repo, self._lesson_data(lesson_path), self.file_queries)
         if ub_path is None:
             return False
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import PlanRepository
 
 
@@ -11,12 +12,14 @@ class RebuildPlanIndexUseCase:
     Der Use Case bildet den erlaubten Fallback-Pfad für kontrollierte Vollscans.
     """
 
-    def __init__(self, plan_repo: PlanRepository):
+    def __init__(self, plan_repo: PlanRepository, *, file_queries: FileQueries):
         """Initialisiert den Use Case mit einem PlanRepository-Port.
 
         Args:
             plan_repo: Repository mit Index-Invalidierung und Planlistenabfrage.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
 
     def execute(self, base_dir: Path) -> int:
@@ -28,7 +31,7 @@ class RebuildPlanIndexUseCase:
         Returns:
             Anzahl gefundener Plan-Markdown-Dateien nach Rebuild.
         """
-        if not base_dir.exists() or not base_dir.is_dir():
+        if not self.file_queries.is_dir(base_dir):
             return 0
 
         self.plan_repo.invalidate_cache(base_dir)

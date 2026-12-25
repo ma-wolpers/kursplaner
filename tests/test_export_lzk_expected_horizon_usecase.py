@@ -30,6 +30,7 @@ from kursplaner.infrastructure.export.expected_horizon_markdown_renderer import 
 from kursplaner.infrastructure.export.export_publisher import ServiceExportPublisher
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import FILE_QUERIES
 
 NOW = datetime(2026, 9, 29, 15, 30)
 
@@ -110,8 +111,10 @@ def _usecase(pdf: _PdfExportStub | None = None) -> ExportLzkExpectedHorizonUseCa
             renderer=ExpectedHorizonMarkdownRenderer(),
             publisher=ServiceExportPublisher(),
             existing_reader=ExpectedHorizonMarkdownReader(),
+            file_queries=FILE_QUERIES,
         ),
         export_pdf_usecase=pdf or _PdfExportStub(),
+        file_queries=FILE_QUERIES,
     )
 
 
@@ -318,9 +321,13 @@ def test_markdown_written_under_new_name_is_what_the_lzk_links(tmp_path):
     usecase = ExportLzkExpectedHorizonUseCase(
         lesson_repo=FileSystemLessonRepository(),
         export_markdown_usecase=ExportExpectedHorizonUseCase(
-            renderer=ExpectedHorizonMarkdownRenderer(), publisher=publisher, existing_reader=ExpectedHorizonMarkdownReader()
+            renderer=ExpectedHorizonMarkdownRenderer(),
+            publisher=publisher,
+            existing_reader=ExpectedHorizonMarkdownReader(),
+            file_queries=FILE_QUERIES,
         ),
         export_pdf_usecase=_PdfExportStub(),
+        file_queries=FILE_QUERIES,
     )
     proposal = usecase.build_proposal(table=course.table, raw_day_columns=course.days, anchor_row_index=course.lzk_row)
 

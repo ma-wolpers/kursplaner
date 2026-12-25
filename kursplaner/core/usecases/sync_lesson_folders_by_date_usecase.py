@@ -21,6 +21,7 @@ from pathlib import Path
 from kursplaner.core.domain.lesson_directory import lesson_dir_name_for_date, managed_lesson_dir_names
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, PlanTableData, parse_plan_row_date
 from kursplaner.core.domain.wiki_links import first_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonFileRepository, LessonRepository
 
 
@@ -64,13 +65,17 @@ class SyncLessonFoldersByDateUseCase:
     Alle Dateioperationen laufen über den Port `LessonFileRepository`.
     """
 
-    def __init__(self, lesson_repo: LessonRepository, lesson_file_repo: LessonFileRepository) -> None:
+    def __init__(
+        self, lesson_repo: LessonRepository, lesson_file_repo: LessonFileRepository, *, file_queries: FileQueries
+    ) -> None:
         """Nimmt die Ports für Link-Auflösung und Dateioperationen entgegen.
 
         Args:
             lesson_repo: Löst den Link einer Planzeile auf eine Stundendatei auf.
             lesson_file_repo: Prüft und verschiebt Stundendateien.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self._lesson_repo = lesson_repo
         self._lesson_file_repo = lesson_file_repo
 
@@ -95,7 +100,7 @@ class SyncLessonFoldersByDateUseCase:
             lesson_path = self._lesson_repo.resolve_row_link_path(table, row_index)
             if lesson_path is None:
                 continue
-            key = lesson_path.resolve()
+            key = self.file_queries.real_path(lesson_path)
             if key not in latest or row_date > latest[key]:
                 latest[key] = row_date
         return latest
@@ -112,15 +117,15 @@ class SyncLessonFoldersByDateUseCase:
             Anzahl der verschobenen Dateien (beide Richtungen zusammen).
         """
         today = reference_date if reference_date is not None else date.today()
-        plan_dir = table.markdown_path.parent.resolve()
-        managed_dirs = {(plan_dir / name).resolve() for name in managed_lesson_dir_names()}
+        plan_dir = self.file_queries.real_path(table.markdown_path.parent)
+        managed_dirs = {self.file_queries.real_path((plan_dir / name)) for name in managed_lesson_dir_names()}
 
         moved = 0
         for lesson_path, lesson_date in self._latest_date_per_lesson(table).items():
             if lesson_path.parent not in managed_dirs:
                 continue
             target_dir = plan_dir / lesson_dir_name_for_date(lesson_date, today)
-            if lesson_path.parent == target_dir.resolve():
+            if lesson_path.parent == self.file_queries.real_path(target_dir):
                 continue
             target = target_dir / lesson_path.name
             if self._lesson_file_repo.is_existing_markdown(target):

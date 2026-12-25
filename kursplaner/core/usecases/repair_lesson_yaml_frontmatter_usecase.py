@@ -9,6 +9,7 @@ from kursplaner.core.domain.lesson_yaml_policy import (
     normalize_stundentyp,
 )
 from kursplaner.core.domain.plan_table import LessonYamlData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository
 
 REPAIR_KIND_CHOICES: tuple[LessonType, ...] = ("Unterricht", "LZK", "Hospitation")
@@ -31,8 +32,13 @@ class RepairLessonYamlFrontmatterUseCase:
     Läuft als Aktion einer Fehler-Einheit (früher als Dialog beim Laden).
     """
 
-    def __init__(self, lesson_repo: LessonRepository):
-        """Initialisiert den Reparatur-Use-Case mit Lesson-Repository-Port."""
+    def __init__(self, lesson_repo: LessonRepository, *, file_queries: FileQueries):
+        """Initialisiert den Reparatur-Use-Case mit Lesson-Repository-Port.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
 
     def existing_type(self, lesson_path: Path) -> LessonType | None:
@@ -67,8 +73,8 @@ class RepairLessonYamlFrontmatterUseCase:
             RuntimeError: Datei fehlt, oder es ist weder ein gültiger
                 vorhandener noch ein übergebener Stundentyp bekannt.
         """
-        resolved = lesson_path.expanduser().resolve()
-        if not resolved.is_file():
+        resolved = self.file_queries.real_path(lesson_path.expanduser())
+        if not self.file_queries.is_file(resolved):
             raise RuntimeError(f"Stunden-Datei nicht gefunden: {resolved}")
         existing = self.lesson_repo.load_partial_lesson_frontmatter(resolved)
         resolved_type = self.existing_type(resolved) or normalize_stundentyp(stundentyp)

@@ -130,9 +130,9 @@ class MainWindowLessonContextController:
         linked = resolve_horizon_link(
             yaml_data.get("Kompetenzhorizont", ""),
             course_dir=course_dir,
-            vault_root=infer_obsidian_vault_root(course_dir),
+            vault_root=infer_obsidian_vault_root(course_dir, self.app.gui_dependencies.file_queries),
         )
-        existing = existing_horizon_file(linked) if linked is not None else None
+        existing = existing_horizon_file(linked, self.app.gui_dependencies.file_queries) if linked is not None else None
         if existing is None:
             return "leer"
 

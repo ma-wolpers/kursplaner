@@ -15,6 +15,7 @@ from kursplaner.core.domain.plan_row_payload import (
 from kursplaner.core.domain.plan_row_placement import strip_empty_dateless_rows
 from kursplaner.core.domain.plan_table import COLUMN_INHALT, COLUMN_THEMA_AUSFALL, PlanTableData
 from kursplaner.core.domain.wiki_links import build_dataview_lesson_link, first_wiki_link, has_wiki_link_syntax
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository
 
 SHIFT_FROM_CANCEL_ERROR = "Ab einem Ausfall-Termin kann nicht verschoben werden."
@@ -30,8 +31,13 @@ class PlanCommandsUseCase:
     Die Klasse bündelt Anwendungslogik zwischen Domain-Regeln und Port-basiertem I/O.
     """
 
-    def __init__(self, lesson_repo: LessonRepository):
-        """Initialisiert fachliche Plan-Kommandos mit Port für Link-Auflösung."""
+    def __init__(self, lesson_repo: LessonRepository, *, file_queries: FileQueries):
+        """Initialisiert fachliche Plan-Kommandos mit Port für Link-Auflösung.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
 
     def restore_from_cancel(self, table: PlanTableData, row_index: int) -> None:
@@ -122,7 +128,7 @@ class PlanCommandsUseCase:
         Link (leer oder nur geplantes Thema) sind beweglich.
         """
         link = self.lesson_repo.resolve_row_link_path(table, row_index)
-        if not isinstance(link, Path) or not link.is_file():
+        if not isinstance(link, Path) or not self.file_queries.is_file(link):
             idx_inhalt = table.column_index_optional(COLUMN_INHALT)
             row = table.rows[row_index]
             return idx_inhalt is not None and idx_inhalt < len(row) and has_wiki_link_syntax(row[idx_inhalt])

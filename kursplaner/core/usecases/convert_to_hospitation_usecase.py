@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import COLUMN_INHALT, PlanTableData
 from kursplaner.core.domain.wiki_links import build_dataview_lesson_link, strip_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository
 from kursplaner.core.usecases.lesson_commands_usecase import LessonCommandsUseCase
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
@@ -28,8 +29,15 @@ class ConvertToHospitationUseCase:
         lesson_repo: LessonRepository,
         lesson_commands: LessonCommandsUseCase,
         lesson_transfer: LessonTransferUseCase,
+        *,
+        file_queries: FileQueries,
     ):
-        """Initialisiert Umwandlungslogik und Persistenzabhängigkeiten."""
+        """Initialisiert Umwandlungslogik und Persistenzabhängigkeiten.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.lesson_repo = lesson_repo
         self.lesson_commands = lesson_commands
@@ -53,7 +61,7 @@ class ConvertToHospitationUseCase:
     ) -> ConvertToHospitationWriteResult:
         """Führt den vollständigen Hospitations-Write-Flow aus."""
         link = self.lesson_transfer.resolve_existing_link(table, row_index)
-        if not (isinstance(link, Path) and link.exists() and link.is_file()):
+        if not (isinstance(link, Path) and self.file_queries.is_file(link)):
             if not allow_create_link:
                 return ConvertToHospitationWriteResult(
                     proceed=False,

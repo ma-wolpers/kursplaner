@@ -20,6 +20,7 @@ from kursplaner.core.usecases.lesson_commands_usecase import LessonCommandsUseCa
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
 from kursplaner.core.usecases.plan_regular_lesson_usecase import PlanRegularLessonUseCase
 from kursplaner.infrastructure.repositories.plan_table_file_repository import sync_thema_ausfall_to_plan_row
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _LessonRepoStub:
@@ -90,6 +91,7 @@ def test_relink_after_oberthema_sync_leaves_themenfolge_link_untouched(tmp_path)
         lesson_transfer=lesson_transfer,
         subject_sources=cast(Any, None),
         lesson_context_query=cast(Any, None),
+        file_queries=FILE_QUERIES,
     )
 
     table = _table()
@@ -156,6 +158,7 @@ def test_relink_after_creating_new_link_leaves_themenfolge_link_untouched(tmp_pa
         lesson_transfer=lesson_transfer,
         subject_sources=cast(Any, None),
         lesson_context_query=cast(Any, None),
+        file_queries=FILE_QUERIES,
     )
 
     table = _table()

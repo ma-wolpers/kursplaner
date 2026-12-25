@@ -11,6 +11,7 @@ from kursplaner.core.domain.expected_horizon_files import (
     default_lzk_horizon_filename,
     resolve_horizon_link,
 )
+from tests.settings_test_support import FILE_QUERIES
 
 NOW = datetime(2026, 9, 29, 15, 30)
 
@@ -74,8 +75,10 @@ def test_existing_horizon_file_prefers_markdown_then_pdf(tmp_path):
     from kursplaner.core.domain.expected_horizon_files import existing_horizon_file
 
     md = tmp_path / "KH Kap. 3.md"
-    assert existing_horizon_file(md) is None
+    assert existing_horizon_file(md, FILE_QUERIES) is None
     (tmp_path / "KH Kap. 3.pdf").write_bytes(b"%PDF")
-    assert existing_horizon_file(md) == tmp_path / "KH Kap. 3.pdf"  # Punkt im Namen bleibt Teil des Stamms
+    assert (
+        existing_horizon_file(md, FILE_QUERIES) == tmp_path / "KH Kap. 3.pdf"
+    )  # Punkt im Namen bleibt Teil des Stamms
     md.write_text("x", encoding="utf-8")
-    assert existing_horizon_file(md) == md
+    assert existing_horizon_file(md, FILE_QUERIES) == md

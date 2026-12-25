@@ -10,6 +10,7 @@ from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.migrate_oberthema_list_usecase import MigrateOberthemaListUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import FILE_QUERIES
 
 
 def _lesson(tmp_path: Path, stem: str, oberthema_lines: str, stundentyp: str = "Unterricht") -> Path:
@@ -37,7 +38,9 @@ def _table(tmp_path: Path) -> PlanTableData:
 def _run(tmp_path: Path, paths: list[Path]):
     repo = FileSystemLessonRepository()
     days = [make_day_column(row_index=index, link=path) for index, path in enumerate(paths)]
-    result = MigrateOberthemaListUseCase(lesson_repo=repo).execute(table=_table(tmp_path), day_columns=days)
+    result = MigrateOberthemaListUseCase(lesson_repo=repo, file_queries=FILE_QUERIES).execute(
+        table=_table(tmp_path), day_columns=days
+    )
     return repo, result
 
 

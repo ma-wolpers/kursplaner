@@ -10,7 +10,7 @@ from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.restore_selected_from_cancel_usecase import RestoreSelectedFromCancelUseCase
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 HEADERS = ["Datum", "Inhalt", "Thema/Ausfall"]
 _UNIT = "---\nStundentyp: Unterricht\nDauer: 2\n---\n"
@@ -44,17 +44,18 @@ def _pairs(table: PlanTableData) -> list[tuple[str, str]]:
 
 
 def _commands() -> PlanCommandsUseCase:
-    return PlanCommandsUseCase(FileSystemLessonRepository())
+    return PlanCommandsUseCase(FileSystemLessonRepository(), file_queries=FILE_QUERIES)
 
 
 def _clear_usecase(plan_repo: _PlanRepo) -> ClearSelectedLessonUseCase:
     lesson_repo = FileSystemLessonRepository()
     return ClearSelectedLessonUseCase(
         plan_repo=plan_repo,
-        plan_commands=PlanCommandsUseCase(lesson_repo),
+        plan_commands=PlanCommandsUseCase(lesson_repo, file_queries=FILE_QUERIES),
         lesson_repo=lesson_repo,
         lesson_file_repo=FileSystemLessonFileRepository(),
         ub_repo=ub_repo_in(None),  # Einheiten ohne UB: kein UB-Ordner nötig
+        file_queries=FILE_QUERIES,
     )
 
 

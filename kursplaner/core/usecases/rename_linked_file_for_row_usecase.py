@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData, sanitize_hour_title
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.ports.storage_errors import UbFolderMissingError
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
@@ -28,8 +29,15 @@ class RenameLinkedFileForRowUseCase:
         lesson_transfer: LessonTransferUseCase,
         lesson_repo: LessonRepository | None = None,
         ub_repo: UbRepository | None = None,
+        *,
+        file_queries: FileQueries,
     ):
-        """Initialisiert Rename-Use-Case mit Transfer- und Persistenzabhängigkeiten."""
+        """Initialisiert Rename-Use-Case mit Transfer- und Persistenzabhängigkeiten.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.lesson_transfer = lesson_transfer
         self.lesson_repo = lesson_repo
@@ -55,6 +63,7 @@ class RenameLinkedFileForRowUseCase:
             ub_repo=self.ub_repo,
             lesson_path=lesson_path,
             date_text=self._row_date_text(table, row_index),
+            queries=self.file_queries,
         )
 
     def execute(
@@ -70,7 +79,7 @@ class RenameLinkedFileForRowUseCase:
     ) -> RenameLinkedFileResult:
         """Führt den vollständigen Rename-Write-Flow für eine Tabellenzeile aus."""
         link = self.lesson_transfer.resolve_existing_link(table, row_index)
-        if not isinstance(link, Path) or not link.exists() or not link.is_file():
+        if not isinstance(link, Path) or not self.file_queries.is_file(link):
             return RenameLinkedFileResult(proceed=True, target_path=None)
 
         if allow_conflict_suffix:
@@ -83,7 +92,10 @@ class RenameLinkedFileForRowUseCase:
                 target = link.with_name(f"{normalized_stem}{link.suffix or '.md'}")
                 reserved = self.lesson_transfer.stems_reserved_for_rename(table, link)
                 taken_elsewhere = normalized_stem.casefold() in reserved
-                if taken_elsewhere or (target.exists() and target.resolve() != link.resolve()):
+                if taken_elsewhere or (
+                    self.file_queries.exists(target)
+                    and self.file_queries.real_path(target) != self.file_queries.real_path(link)
+                ):
                     return RenameLinkedFileResult(
                         proceed=False,
                         error_message=(f"Verschieben abgebrochen: Zielname existiert bereits:\n{target.name}"),
@@ -91,11 +103,11 @@ class RenameLinkedFileForRowUseCase:
 
         if self.lesson_repo is not None and self.ub_repo is not None:
             try:  # vor dem Umbenennen: die UB-Datei muss mitziehen können
-                ub_files_of_unit(self.lesson_repo, self.ub_repo, link)
+                ub_files_of_unit(self.lesson_repo, self.ub_repo, link, self.file_queries)
             except UbFolderMissingError as exc:
                 return RenameLinkedFileResult(proceed=False, error_message=str(exc))
 
-        if target.resolve() != link.resolve():
+        if self.file_queries.real_path(target) != self.file_queries.real_path(link):
             if not allow_rename:
                 return RenameLinkedFileResult(
                     proceed=False,

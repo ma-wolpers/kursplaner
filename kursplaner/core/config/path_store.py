@@ -8,7 +8,9 @@ Es gibt keine Standardpfade: Jeder Ort ist eine Einstellung und beim ersten Star
 from dataclasses import dataclass
 from pathlib import Path
 
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.settings_document import SettingsDocument
+from kursplaner.core.ports.storage_errors import StorageError
 
 from .path_field_definitions import (
     BAUKASTEN_DIR_KEY as BAUKASTEN_DIR_KEY,
@@ -46,19 +48,26 @@ from .path_field_definitions import (
 from .workspace_paths import WorkspacePaths as WorkspacePaths
 
 
-def infer_obsidian_vault_root(path: Path) -> Path | None:
+def infer_obsidian_vault_root(path: Path, queries: FileQueries) -> Path | None:
     """Findet die Obsidian-Vault-Wurzel (Ordner mit ``.obsidian``) oberhalb eines Pfads.
 
     Das ist die Basis, relativ zu der Obsidian Pfad-Links wie ``[[Ordner/Datei]]``
     auflöst (erkannt am ``.obsidian``-Ordner, nicht an einem Ordnernamen).
 
+    Args:
+        path: Datei oder Ordner, von dem aus nach oben gesucht wird.
+        queries: Dateisystem-Abfragen (Port).
+
     Returns:
         Die Vault-Wurzel oder ``None``, wenn kein Vorfahre einen ``.obsidian``-Ordner hat.
+
+    Raises:
+        StorageError: *path* ist nicht auflösbar.
     """
-    resolved = path.expanduser().resolve()
-    start = resolved if resolved.is_dir() else resolved.parent
+    resolved = queries.real_path(path.expanduser())
+    start = resolved if queries.is_dir(resolved) else resolved.parent
     for candidate in (start, *start.parents):
-        if (candidate / ".obsidian").is_dir():
+        if queries.is_dir(candidate / ".obsidian"):
             return candidate
     return None
 
@@ -177,14 +186,14 @@ def get_managed_paths(values: dict[str, str] | None, workspace: WorkspacePaths) 
     manifest_raw = current[KOMPETENZ_MANIFEST_PATH_KEY]
     ub_raw = current[UB_DIR_KEY]
     return ManagedPaths(
-        unterricht_dir=workspace.resolve(current[UNTERRICHT_DIR_KEY]),
-        calendar_dir=workspace.resolve(current[CALENDAR_DIR_KEY]),
-        baukasten_dir=workspace.resolve(current[BAUKASTEN_DIR_KEY]),
-        fachinhalte_dir=workspace.resolve(current[FACHINHALTE_DIR_KEY]),
-        fachdidaktik_dir=workspace.resolve(current[FACHDIDAKTIK_DIR_KEY]),
-        materialien_dir=workspace.resolve(current[MATERIALIEN_DIR_KEY]),
-        kompetenz_manifest_path=workspace.resolve(manifest_raw) if manifest_raw else None,
-        ub_dir=workspace.resolve(ub_raw) if ub_raw else None,
+        unterricht_dir=workspace.to_path(current[UNTERRICHT_DIR_KEY]),
+        calendar_dir=workspace.to_path(current[CALENDAR_DIR_KEY]),
+        baukasten_dir=workspace.to_path(current[BAUKASTEN_DIR_KEY]),
+        fachinhalte_dir=workspace.to_path(current[FACHINHALTE_DIR_KEY]),
+        fachdidaktik_dir=workspace.to_path(current[FACHDIDAKTIK_DIR_KEY]),
+        materialien_dir=workspace.to_path(current[MATERIALIEN_DIR_KEY]),
+        kompetenz_manifest_path=workspace.to_path(manifest_raw) if manifest_raw else None,
+        ub_dir=workspace.to_path(ub_raw) if ub_raw else None,
     )
 
 
@@ -199,7 +208,7 @@ def resolve_fachinhalte_root(values: dict[str, str], workspace: WorkspacePaths) 
         values: Die gespeicherten Pfadwerte (``PathValuesStore.load_values``).
         workspace: Bezug relativer Werte (``PathValuesStore.workspace``).
 
-    Ein leerer Rohwert gilt als „nicht eingestellt“ – ``workspace.resolve("")``
+    Ein leerer Rohwert gilt als „nicht eingestellt“ – ``workspace.to_path("")``
     würde sonst den Arbeitsbereich selbst liefern, der als Ordner existiert und
     fälschlich als Treffer durchginge.
 
@@ -209,25 +218,30 @@ def resolve_fachinhalte_root(values: dict[str, str], workspace: WorkspacePaths) 
     raw = values.get(FACHINHALTE_DIR_KEY, "").strip()
     if not raw:
         return None
-    candidate = workspace.resolve(raw)
-    return candidate if candidate.is_dir() else None
+    candidate = workspace.to_path(raw)
+    return candidate if workspace.queries.is_dir(candidate) else None
 
 
-def _contains_markdown_files(path: Path) -> bool:
+def _contains_markdown_files(path: Path, queries: FileQueries) -> bool:
+    """Ob unter *path* (rekursiv) mindestens eine ``.md``-Datei liegt; nicht lesbar zählt als nein.
+
+    Früher ``next(rglob)`` mit ``except Exception``; jetzt fängt es nur den Port-Fehler,
+    Programmierfehler laufen durch.
+    """
     try:
-        next(path.rglob("*.md"))
-        return True
-    except StopIteration:
-        return False
-    except Exception:
+        return bool(queries.find_files(path, "*.md", recursive=True))
+    except StorageError:
         return False
 
 
-def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None) -> list[PathIssue]:
+def validate_paths(
+    paths: ManagedPaths, queries: FileQueries, raw_values: dict[str, str] | None = None
+) -> list[PathIssue]:
     """Prüft alle verwalteten Pfade auf Existenz, Typ und Inhaltsregeln.
 
     Args:
         paths: Aufgelöste Pfade (siehe `get_managed_paths`).
+        queries: Dateisystem-Abfragen (Port) für Existenz, Art und Markdown-Inhalt.
         raw_values: Optional die rohen, unaufgelösten Werte (siehe `load_path_values`).
             Ein leerer Rohwert gilt als "nicht konfiguriert" und wird als eigener
             Issue gemeldet, statt über die (dann ggf. zufällig existierende)
@@ -262,7 +276,7 @@ def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None
             )
             continue
 
-        if not path.exists():
+        if not queries.exists(path):
             issues.append(
                 PathIssue(
                     key=field.key,
@@ -275,7 +289,7 @@ def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None
             continue
 
         if field.kind == "file":
-            if not path.is_file():
+            if not queries.is_file(path):
                 issues.append(
                     PathIssue(
                         key=field.key,
@@ -287,7 +301,7 @@ def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None
                 )
             continue
 
-        if not path.is_dir():
+        if not queries.is_dir(path):
             issues.append(
                 PathIssue(
                     key=field.key,
@@ -299,7 +313,7 @@ def validate_paths(paths: ManagedPaths, raw_values: dict[str, str] | None = None
             )
             continue
 
-        if field.requires_markdown and not _contains_markdown_files(path):
+        if field.requires_markdown and not _contains_markdown_files(path, queries):
             issues.append(
                 PathIssue(
                     key=field.key,

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData, sanitize_hour_title
 from kursplaner.core.domain.wiki_links import build_wiki_link, strip_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 
 SEQUENCE_DIR_NAME = "Sequenzen"
 SEQUENCE_YAML_COURSE_PLAN_KEY = "Kursplan"
@@ -69,16 +70,15 @@ def sequence_directory_for_plan(table: PlanTableData) -> Path:
     return table.markdown_path.parent / SEQUENCE_DIR_NAME
 
 
-def list_sequence_document_paths(directory: Path) -> list[Path]:
+def list_sequence_document_paths(directory: Path, queries: FileQueries) -> list[Path]:
     """Listet vorhandene Sequenz-Markdown-Dateien in einem Sequenzen-Verzeichnis.
 
     Geteilte Enumerationslogik für `FileSystemSequencePlanRepository` und
     `RebuildFileRelationRegistryUseCase`, die beide "welche Sequenzdateien
-    gehören zu diesem Kursplan" beantworten müssen.
+    gehören zu diesem Kursplan" beantworten müssen. Leer, wenn das Verzeichnis fehlt;
+    abgefragt wird über den Port *queries* (Prinzip F Etappe B).
     """
-    if not directory.exists() or not directory.is_dir():
-        return []
-    return sorted((p for p in directory.glob("*.md") if p.is_file()), key=lambda p: p.name.lower())
+    return sorted(queries.find_files(directory, "*.md"), key=lambda p: p.name.lower())
 
 
 def course_plan_wiki_link(table: PlanTableData) -> str:

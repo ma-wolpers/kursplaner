@@ -10,14 +10,16 @@ from kursplaner.core.usecases.kompetenzgraph_text_search_usecase import (
 )
 from kursplaner.infrastructure.repositories.kompetenzgraph_repository import FileSystemKompetenzGraphRepository
 from tests.kompetenzgraph_test_support import make_kc_zuordnung, make_node, make_source_ref
-from tests.settings_test_support import memory_path_values
+from tests.settings_test_support import FILE_QUERIES, memory_path_values
 
 
 class _CountingLoadBodyUseCase:
     """Zählt `execute()`-Aufrufe, um Cache-Hit/-Miss-Verhalten des Index zu verifizieren."""
 
     def __init__(self, tmp_path):
-        repo = FileSystemKompetenzGraphRepository(memory_path_values(), tmp_path / "_cache" / "kompetenzgraph_cache.json")
+        repo = FileSystemKompetenzGraphRepository(
+            memory_path_values(), tmp_path / "_cache" / "kompetenzgraph_cache.json"
+        )
         self._delegate = LoadKompetenzNodeBodyUseCase(repo)
         self.calls = 0
 
@@ -35,7 +37,7 @@ def test_get_sections_reads_and_splits_body(tmp_path):
     _write(path, "---\nprimarer_bereich: '[[I-Test]]'\n---\n# Titel\n\n## Beispiel\n\nErlaeuterung.")
     node = replace(make_node("AR-1"), source=replace(make_source_ref("AR-1"), path=path))
 
-    index = KompetenzTextSearchIndex(_CountingLoadBodyUseCase(tmp_path))
+    index = KompetenzTextSearchIndex(_CountingLoadBodyUseCase(tmp_path), file_queries=FILE_QUERIES)
     sections = index.get_sections(node)
 
     assert sections.beispiel_text == "Erlaeuterung."
@@ -46,7 +48,7 @@ def test_get_sections_does_not_reread_unchanged_file_on_second_call(tmp_path):
     _write(path, "---\nprimarer_bereich: '[[I-Test]]'\n---\n# Titel\n\n## Beispiel\n\nErste Version.")
     node = replace(make_node("AR-1"), source=replace(make_source_ref("AR-1"), path=path))
     load_body = _CountingLoadBodyUseCase(tmp_path)
-    index = KompetenzTextSearchIndex(load_body)
+    index = KompetenzTextSearchIndex(load_body, file_queries=FILE_QUERIES)
 
     index.get_sections(node)
     index.get_sections(node)
@@ -59,7 +61,7 @@ def test_get_sections_rereads_file_after_mtime_change(tmp_path):
     _write(path, "---\nprimarer_bereich: '[[I-Test]]'\n---\n# Titel\n\n## Beispiel\n\nErste Version.")
     node = replace(make_node("AR-1"), source=replace(make_source_ref("AR-1"), path=path))
     load_body = _CountingLoadBodyUseCase(tmp_path)
-    index = KompetenzTextSearchIndex(load_body)
+    index = KompetenzTextSearchIndex(load_body, file_queries=FILE_QUERIES)
     first = index.get_sections(node)
 
     _write(path, "---\nprimarer_bereich: '[[I-Test]]'\n---\n# Titel\n\n## Beispiel\n\nZweite Version.")
@@ -85,7 +87,7 @@ def test_compute_text_search_matches_matches_titel_without_body_access(tmp_path)
         text_search_rest=False,
     )
     load_body = _CountingLoadBodyUseCase(tmp_path)
-    index = KompetenzTextSearchIndex(load_body)
+    index = KompetenzTextSearchIndex(load_body, file_queries=FILE_QUERIES)
 
     matches = compute_text_search_matches(snapshot, frozenset({"A", "B"}), filter_, index)
 
@@ -103,7 +105,7 @@ def test_compute_text_search_matches_matches_kc_verweis(tmp_path):
         text_search_beispiel=False,
         text_search_rest=False,
     )
-    index = KompetenzTextSearchIndex(_CountingLoadBodyUseCase(tmp_path))
+    index = KompetenzTextSearchIndex(_CountingLoadBodyUseCase(tmp_path), file_queries=FILE_QUERIES)
 
     matches = compute_text_search_matches(snapshot, frozenset({"A"}), filter_, index)
 
@@ -116,7 +118,7 @@ def test_compute_text_search_matches_only_reads_body_when_beispiel_or_rest_activ
     node = replace(make_node("AR-1", title="Unrelated"), source=replace(make_source_ref("AR-1"), path=path))
     snapshot = build_kompetenz_graph_snapshot([node], [])
     load_body = _CountingLoadBodyUseCase(tmp_path)
-    index = KompetenzTextSearchIndex(load_body)
+    index = KompetenzTextSearchIndex(load_body, file_queries=FILE_QUERIES)
 
     structural_only_filter = KompetenzGraphFilter(
         text_query="Parabel",

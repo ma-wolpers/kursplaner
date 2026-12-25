@@ -12,8 +12,8 @@ from bw_gui.files import FileServiceError
 
 from kursplaner.core.ports.storage_errors import StorageError, StorageExistsError, StorageMissingError
 from kursplaner.infrastructure import storage
+from kursplaner.infrastructure.file_signature import file_signature
 from kursplaner.infrastructure.repositories.command_repository import FileSystemCommandRepository
-from kursplaner.infrastructure.repositories.file_signature import file_signature
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
 from kursplaner.infrastructure.repositories.lesson_setup_repository import FileSystemLessonSetupRepository
 

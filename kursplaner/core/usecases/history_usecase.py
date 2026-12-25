@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, TypeVar
 
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.usecases.command_executor_usecase import CommandEntry, CommandExecutorUseCase
 
 TActionResult = TypeVar("TActionResult")
@@ -50,13 +51,21 @@ class HistoryUseCase:
     Die Klasse verwaltet Command-History und delegiert Delta-Anwendung an den Command-Executor.
     """
 
-    def __init__(self, command_executor: CommandExecutorUseCase, *, max_history: int = DEFAULT_MAX_HISTORY):
+    def __init__(
+        self,
+        command_executor: CommandExecutorUseCase,
+        *,
+        max_history: int = DEFAULT_MAX_HISTORY,
+        file_queries: FileQueries,
+    ):
         """Initialisiert die Historie mit einem Command-Executor.
 
         Args:
             command_executor: Executor für Capture/Delta-Anwendung.
             max_history: Maximale Anzahl gespeicherter Command-Einträge.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.command_executor = command_executor
         self.max_history = max(1, int(max_history))
         self.undo_stack: list[CommandEntry] = []
@@ -106,7 +115,7 @@ class HistoryUseCase:
 
         normalized_before: dict[Path, str | None] = dict(before)
         for path in extra_after or []:
-            resolved = path.expanduser().resolve()
+            resolved = self.file_queries.real_path(path.expanduser())
             if resolved not in normalized_before:
                 normalized_before[resolved] = None
 

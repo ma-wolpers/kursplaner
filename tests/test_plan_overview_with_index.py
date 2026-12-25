@@ -4,7 +4,7 @@ from kursplaner.core.domain.course_rhythm import weekday_token
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.plan_overview_query_usecase import PlanOverviewQueryUseCase
 from kursplaner.infrastructure.repositories.markdown_repositories import FileSystemLessonRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 def test_plan_overview_reads_topic_from_lesson_file(tmp_path):
@@ -18,7 +18,7 @@ def test_plan_overview_reads_topic_from_lesson_file(tmp_path):
     )
 
     lesson_repo = FileSystemLessonRepository()
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, file_queries=FILE_QUERIES)
 
     future = (date.today() + timedelta(days=1)).strftime("%d-%m-%y")
     table = PlanTableData(
@@ -91,7 +91,7 @@ def test_plan_overview_exposes_next_ub_display(tmp_path):
 
     lesson_repo = FileSystemLessonRepository()
     ub_repo = ub_repo_in(workspace_root / "UBs")
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo, file_queries=FILE_QUERIES)
 
     table = PlanTableData(
         markdown_path=root / "plan.md",
@@ -147,7 +147,7 @@ def test_plan_overview_next_ub_without_langentwurf_has_no_plus(tmp_path):
 
     lesson_repo = FileSystemLessonRepository()
     ub_repo = ub_repo_in(workspace_root / "UBs")
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo, file_queries=FILE_QUERIES)
 
     table = PlanTableData(
         markdown_path=root / "plan.md",
@@ -201,7 +201,7 @@ def test_plan_overview_falls_back_to_row_date_when_ub_stem_has_no_date(tmp_path)
 
     lesson_repo = FileSystemLessonRepository()
     ub_repo = ub_repo_in(workspace_root / "UBs")
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo, file_queries=FILE_QUERIES)
 
     table = PlanTableData(
         markdown_path=root / "plan.md",
@@ -266,7 +266,7 @@ def test_plan_overview_next_ub_uses_start_time_of_ub_date_not_row_date(tmp_path)
 
     lesson_repo = FileSystemLessonRepository()
     ub_repo = ub_repo_in(workspace_root / "UBs")
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, ub_repo=ub_repo, file_queries=FILE_QUERIES)
 
     # ub_date startet spaet (16:00), row_dates Wochentag frueh (08:00), ist
     # aber ohnehin irrelevant, da row_date in der Zukunft liegt. Waere
@@ -313,7 +313,7 @@ def test_plan_overview_next_lzk_uses_stundentyp_not_topic_keyword(tmp_path):
     )
 
     lesson_repo = FileSystemLessonRepository()
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, file_queries=FILE_QUERIES)
 
     future_1 = (date.today() + timedelta(days=1)).strftime("%d-%m-%y")
     future_2 = (date.today() + timedelta(days=2)).strftime("%d-%m-%y")
@@ -342,7 +342,7 @@ def test_plan_overview_counts_today_as_past_after_start_time(tmp_path):
     (root / "FachX").mkdir(parents=True)
 
     lesson_repo = FileSystemLessonRepository()
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, file_queries=FILE_QUERIES)
 
     today_text = date.today().strftime("%d-%m-%y")
     table = PlanTableData(
@@ -380,7 +380,7 @@ def test_plan_overview_counts_today_as_upcoming_before_start_time(tmp_path):
     (root / "FachX").mkdir(parents=True)
 
     lesson_repo = FileSystemLessonRepository()
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, file_queries=FILE_QUERIES)
 
     today_text = date.today().strftime("%d-%m-%y")
     table = PlanTableData(
@@ -418,7 +418,7 @@ def test_plan_overview_treats_missing_rhythm_as_conservatively_upcoming(tmp_path
     (root / "FachX").mkdir(parents=True)
 
     lesson_repo = FileSystemLessonRepository()
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, file_queries=FILE_QUERIES)
 
     today_text = date.today().strftime("%d-%m-%y")
     table = PlanTableData(
@@ -461,6 +461,7 @@ def test_plan_overview_global_cutoff_mode_overrides_start_time(tmp_path):
         lesson_repo=lesson_repo,
         next_unit_global_cutoff_enabled_provider=lambda: True,
         next_unit_global_cutoff_time_provider=lambda: time(hour=15, minute=0),
+        file_queries=FILE_QUERIES,
     )
 
     today_text = date.today().strftime("%d-%m-%y")
@@ -495,7 +496,7 @@ def test_plan_overview_reference_day_bypass_stays_date_only_ignoring_start_time(
     (root / "FachX").mkdir(parents=True)
 
     lesson_repo = FileSystemLessonRepository()
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, file_queries=FILE_QUERIES)
 
     row_date = date(2026, 5, 18)
     table = PlanTableData(
@@ -529,7 +530,9 @@ def test_plan_overview_uses_now_provider_when_now_not_passed(tmp_path):
 
     lesson_repo = FileSystemLessonRepository()
     fixed_now = datetime(2026, 5, 18, 7, 0)
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, now_provider=lambda: fixed_now)
+    usecase = PlanOverviewQueryUseCase(
+        lesson_repo=lesson_repo, now_provider=lambda: fixed_now, file_queries=FILE_QUERIES
+    )
 
     row_date = fixed_now.date()
     table = PlanTableData(

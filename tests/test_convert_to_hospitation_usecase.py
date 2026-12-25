@@ -4,6 +4,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.convert_to_hospitation_usecase import ConvertToHospitationUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _PlanRepoStub:
@@ -78,6 +79,7 @@ def test_execute_write_creates_hospitation_without_placeholder_topic(tmp_path):
         lesson_repo=lesson_repo,
         lesson_commands=lesson_commands,
         lesson_transfer=lesson_transfer,
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute_write(

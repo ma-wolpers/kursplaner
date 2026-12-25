@@ -17,6 +17,7 @@ from kursplaner.adapters.gui.lesson_kind_tints import (
 from kursplaner.core.domain.unit_status import UNIT_WARNING_KEY, UnitLoadIssue, UnitStatusLevel
 from kursplaner.core.usecases.row_display_mode_usecase import RAW_TEXT_FIELD, RowDisplayModeUseCase
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import FILE_QUERIES
 
 ERROR = UNIT_STATUS_TINTS[UnitStatusLevel.ERROR.value]
 WARNING = UNIT_STATUS_TINTS[UnitStatusLevel.WARNING.value]
@@ -70,7 +71,7 @@ def _error_day(tmp_path: Path):
 
 
 def test_error_column_shows_raw_text_row_instead_of_yaml_fields(tmp_path):
-    rows = RowDisplayModeUseCase()
+    rows = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     error_day = _error_day(tmp_path)
     ok_day = make_day_column(yaml={"Stundentyp": "Unterricht"})
 
@@ -83,7 +84,7 @@ def test_error_column_shows_raw_text_row_instead_of_yaml_fields(tmp_path):
 
 
 def test_raw_text_row_is_part_of_every_mode():
-    rows = RowDisplayModeUseCase()
+    rows = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
 
     for mode in rows.available_modes():
         assert RAW_TEXT_FIELD in [field for field, _label in rows.row_defs_for_mode(mode.key)]

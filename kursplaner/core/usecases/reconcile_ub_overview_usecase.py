@@ -7,6 +7,7 @@ from typing import Literal
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import UB_LESSON_KEY, ub_link_stem
 from kursplaner.core.domain.wiki_links import build_wiki_link, strip_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
 
@@ -43,7 +44,8 @@ class UbReconcileApplyResult:
 class ReconcileUbOverviewUseCase:
     """Vergleicht Einheit-YAML, UB-Dateien und UB-Übersicht und löst Konflikte auf."""
 
-    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository):
+    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository, *, file_queries: FileQueries):
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
         self.ub_repo = ub_repo
 
@@ -78,7 +80,7 @@ class ReconcileUbOverviewUseCase:
         conflicts: list[UbReconcileConflict] = []
         for row_index in range(len(table.rows)):
             lesson_path = self.lesson_repo.resolve_row_link_path(table, row_index)
-            if not isinstance(lesson_path, Path) or not lesson_path.exists() or not lesson_path.is_file():
+            if not isinstance(lesson_path, Path) or not self.file_queries.is_file(lesson_path):
                 continue
 
             # Nicht ladbare Einheiten zeigt der Plan als Fehler-Spalte; der Abgleich überspringt sie.
@@ -91,7 +93,7 @@ class ReconcileUbOverviewUseCase:
                 continue
 
             ub_path = self.ub_repo.ub_markdown_path(ub_stem)
-            if not ub_path.exists() or not ub_path.is_file():
+            if not self.file_queries.is_file(ub_path):
                 conflicts.append(
                     UbReconcileConflict(
                         kind="missing_ub_file",

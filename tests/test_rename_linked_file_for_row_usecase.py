@@ -5,7 +5,7 @@ from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.rename_linked_file_for_row_usecase import RenameLinkedFileForRowUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 class _StubPlanRepository:
@@ -95,6 +95,7 @@ def test_rename_updates_ub_file_backlink_and_lesson_ub_link(tmp_path):
         lesson_transfer=cast(Any, _StubLessonTransfer(lesson_path)),
         lesson_repo=FileSystemLessonRepository(),
         ub_repo=ub_repo,
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(
@@ -146,6 +147,7 @@ def test_rename_without_plan_save_succeeds_for_intermediate_flow(tmp_path):
         plan_repo=cast(Any, plan_repo),
         lesson_transfer=cast(Any, _StubLessonTransfer(lesson_path)),
         lesson_repo=FileSystemLessonRepository(),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(
@@ -189,6 +191,7 @@ def _collision_setup(tmp_path: Path) -> tuple[PlanTableData, Path, RenameLinkedF
         plan_repo=cast(Any, _StubPlanRepository()),
         lesson_transfer=transfer,
         lesson_repo=lesson_repo,
+        file_queries=FILE_QUERIES,
     )
     return table, lesson_path, usecase
 

@@ -49,6 +49,7 @@ from kursplaner.core.config.path_store import UB_DIR_KEY, PathValuesStore, Works
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body  # noqa: E402
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown  # noqa: E402
 from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument  # noqa: E402
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES  # noqa: E402
 from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository  # noqa: E402
 
 
@@ -68,7 +69,7 @@ def _write_ub(copy_root: Path) -> None:
     Kopie, also genau so wie die App beim Start.
     """
     document = JsonSettingsDocument(copy_root / "config" / "paths.json")
-    path_values = PathValuesStore(document, WorkspacePaths.for_program_root(copy_root))
+    path_values = PathValuesStore(document, WorkspacePaths.for_program_root(copy_root, STORAGE_FILE_QUERIES))
     if not path_values.load_values().get(UB_DIR_KEY):
         raise RuntimeError("paths.json der Kopie hat keinen UB-Ordner.")
     ub_repo = FileSystemUbRepository(path_values)

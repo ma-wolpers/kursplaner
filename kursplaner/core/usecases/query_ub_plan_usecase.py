@@ -13,6 +13,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     ub_date_counts_as_past,
 )
 from kursplaner.core.domain.wiki_links import strip_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import PlanRepository, UbRepository
 from kursplaner.core.usecases.ub_course_lookup import courses_by_lesson_stem
 
@@ -43,7 +44,18 @@ class QueryUbPlanUseCase:
         ub_repo: UbRepository,
         plan_repo: PlanRepository,
         past_cutoff_time_provider: Callable[[], time] | None = None,
+        *,
+        file_queries: FileQueries,
     ):
+        """Bindet die Repositories der UB-Planung.
+
+        Args:
+            ub_repo: UB-Dateien.
+            plan_repo: Plantabellen (Kurs und Stufe je Einheit).
+            past_cutoff_time_provider: Uhrzeit, ab der ein heutiger Termin als vergangen gilt.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.ub_repo = ub_repo
         self.plan_repo = plan_repo
         self._past_cutoff_time_provider = past_cutoff_time_provider
@@ -89,7 +101,7 @@ class QueryUbPlanUseCase:
         Returns:
             `UbPlanResult` mit kommenden (aufsteigend) und absolvierten (absteigend) Zeilen.
         """
-        courses = courses_by_lesson_stem(self.plan_repo, unterricht_base_dir)
+        courses = courses_by_lesson_stem(self.plan_repo, unterricht_base_dir, self.file_queries)
 
         now = datetime.now()
         cutoff = self._past_cutoff_time()

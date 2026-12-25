@@ -35,6 +35,7 @@ from kursplaner.core.domain.kompetenzgraph_filter import KompetenzGraphFilter, c
 from kursplaner.core.domain.kompetenzgraph_layout import compute_layered_layout
 from kursplaner.core.domain.kompetenzgraph_node import KompetenzNode
 from kursplaner.core.domain.kompetenzgraph_view_mode import MODE_ABHAENGIGKEITEN
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.usecases.kompetenzgraph_load_body_usecase import LoadKompetenzNodeBodyUseCase
 from kursplaner.core.usecases.kompetenzgraph_load_usecase import KompetenzGraphLoadResult
 from kursplaner.core.usecases.kompetenzgraph_text_search_usecase import (
@@ -69,6 +70,7 @@ class KompetenzGraphDialog(ScrollablePopupWindow):
         initial_filter: KompetenzGraphFilter,
         compute_view_usecase: ComputeKompetenzGraphViewUseCase,
         load_body_usecase: LoadKompetenzNodeBodyUseCase | None,
+        file_queries: FileQueries,
         theme_key: str | None = None,
         import_target: CompetenceImportTarget | None = None,
     ):
@@ -90,7 +92,7 @@ class KompetenzGraphDialog(ScrollablePopupWindow):
         self._state = KompetenzGraphUiState(
             filter=initial_filter, bereich_hues=assign_bereich_hues(self._snapshot.bereiche.keys())
         )
-        self._text_search_index = KompetenzTextSearchIndex(load_body_usecase)
+        self._text_search_index = KompetenzTextSearchIndex(load_body_usecase, file_queries=file_queries)
         self._last_view = None
         self._last_layout = None
         self._import_target = import_target
@@ -377,6 +379,7 @@ def ask_kompetenz_graph(
     initial_filter: KompetenzGraphFilter,
     compute_view_usecase: ComputeKompetenzGraphViewUseCase,
     load_body_usecase: LoadKompetenzNodeBodyUseCase | None,
+    file_queries: FileQueries,
     theme_key: str | None = None,
     import_target: CompetenceImportTarget | None = None,
 ) -> KompetenzGraphDialog:
@@ -395,6 +398,7 @@ def ask_kompetenz_graph(
         initial_filter=initial_filter,
         compute_view_usecase=compute_view_usecase,
         load_body_usecase=load_body_usecase,
+        file_queries=file_queries,
         theme_key=theme_key,
         import_target=import_target,
     )

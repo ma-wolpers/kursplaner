@@ -67,17 +67,21 @@ def lesson_dir_name_for_date(lesson_date: date, today: date) -> str:
     return LESSON_DIR_ARCHIVE if lesson_date < today else LESSON_DIR_PRIMARY
 
 
-def is_valid_unterricht_link(link: Path | None) -> bool:
+def is_valid_unterricht_link(link: Path | None, *, link_is_file: bool) -> bool:
     """Prüft, ob ein Link auf eine verwaltete, tatsächlich existierende Stunden-Datei zeigt.
+
+    Rein: Ob die Datei existiert, fragt der Aufrufer vorher über den Port ab
+    (`FileQueries.is_file`, Prinzip F Etappe B) und reicht es als *link_is_file* herein.
 
     Args:
         link: Aufgelöster Pfad einer verlinkten Stunden-Datei, oder ``None``.
+        link_is_file: Ob *link* eine vorhandene Datei ist.
 
     Returns:
         ``True``, wenn ``link`` existiert, eine Datei ist und in einem
         verwalteten Einheitenverzeichnis liegt (siehe `is_lesson_dir_name`).
     """
-    if not (isinstance(link, Path) and link.exists() and link.is_file()):
+    if not (isinstance(link, Path) and link_is_file):
         return False
     return is_lesson_dir_name(link.parent.name)
 

@@ -5,7 +5,7 @@ from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.paste_lesson_usecase import PasteLessonUseCase
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 class _PlanRepoStub:
@@ -117,9 +117,10 @@ def test_paste_conflict_delete_removes_existing_target_ub_and_updates_overview(t
     usecase = PasteLessonUseCase(
         lesson_repo=cast(Any, lesson_repo),
         plan_repo=cast(Any, _PlanRepoStub()),
-        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo)),
+        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo), file_queries=FILE_QUERIES),
         lesson_transfer=cast(Any, lesson_transfer),
         ub_repo=cast(Any, ub_repo),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(
@@ -166,9 +167,10 @@ def test_paste_conflict_delete_is_blocked_without_confirmation(tmp_path):
     usecase = PasteLessonUseCase(
         lesson_repo=cast(Any, lesson_repo),
         plan_repo=cast(Any, _PlanRepoStub()),
-        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo)),
+        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo), file_queries=FILE_QUERIES),
         lesson_transfer=cast(Any, lesson_transfer),
         ub_repo=cast(Any, ub_repo),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(

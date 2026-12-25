@@ -10,6 +10,7 @@ from kursplaner.core.domain.lesson_directory import is_valid_unterricht_link
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
 from kursplaner.core.domain.wiki_links import first_wiki_link_label, strip_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.ub_files import load_ub_grid_values
 from kursplaner.core.usecases.unit_load import load_unit
@@ -37,8 +38,15 @@ class LoadPlanDetailUseCase:
         plan_repo: PlanRepository,
         lesson_repo: LessonRepository,
         ub_repo: UbRepository | None = None,
+        *,
+        file_queries: FileQueries,
     ):
-        """Initialisiert den Use Case mit Plan- und Lesson-Repository-Port."""
+        """Initialisiert den Use Case mit Plan- und Lesson-Repository-Port.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.lesson_repo = lesson_repo
         self.ub_repo = ub_repo
@@ -112,12 +120,13 @@ class LoadPlanDetailUseCase:
 
         yaml_data: dict[str, object] = {}
         load_issue = None
-        if is_valid_unterricht_link(link) and isinstance(link, Path):
+        link_is_file = isinstance(link, Path) and self.file_queries.is_file(link)
+        if is_valid_unterricht_link(link, link_is_file=link_is_file) and isinstance(link, Path):
             unit = load_unit(self.lesson_repo, link)
             load_issue = unit.issue
             yaml_data = unit.lesson.data if unit.lesson is not None else {}
             if self.ub_repo is not None and ub_link_stem(yaml_data):
-                ub_values = load_ub_grid_values(self.ub_repo, yaml_data)
+                ub_values = load_ub_grid_values(self.ub_repo, yaml_data, self.file_queries)
                 yaml_data = {**yaml_data, **ub_values}
 
         return DayColumn(
@@ -130,6 +139,7 @@ class LoadPlanDetailUseCase:
             group_name=group_name,
             rhythm=rhythm,
             load_issue=load_issue,
+            link_is_file=link_is_file,
         )
 
     def build_day_columns(self, table: PlanTableData) -> list[DayColumn]:
@@ -257,10 +267,10 @@ class LoadPlanDetailUseCase:
         for idx in changed_row_indices:
             old_link = previous_day_columns[idx].link
             if isinstance(old_link, Path):
-                dirty_paths.add(old_link.resolve())
+                dirty_paths.add(self.file_queries.real_path(old_link))
             new_link = self.lesson_repo.resolve_row_link_path(table, idx)
             if isinstance(new_link, Path):
-                dirty_paths.add(new_link.resolve())
+                dirty_paths.add(self.file_queries.real_path(new_link))
 
         # Kein erneutes resolve_row_link_path() (Dateisystemzugriff) fuer die uebrigen
         # Zeilen noetig: eine nicht in changed_row_indices enthaltene Zeile hat ihre
@@ -290,8 +300,7 @@ class LoadPlanDetailUseCase:
 
         return collected
 
-    @staticmethod
-    def rows_linking(day_columns: Sequence[DayColumn], paths: Iterable[Path]) -> set[int]:
+    def rows_linking(self, day_columns: Sequence[DayColumn], paths: Iterable[Path]) -> set[int]:
         """Tabellenzeilen, deren verlinkte Datei eine von *paths* ist (einzige Vergleichsregel).
 
         `DayColumn.link` ist beim Bau bereits aufgelöst; *paths* werden hier aufgelöst,
@@ -306,7 +315,7 @@ class LoadPlanDetailUseCase:
         Returns:
             ``DayColumn.row_index`` aller Spalten mit einem dieser Links.
         """
-        resolved = {path.resolve() for path in paths}
+        resolved = {self.file_queries.real_path(path) for path in paths}
         if not resolved:
             return set()
         return {day.row_index for day in day_columns if isinstance(day.link, Path) and day.link in resolved}

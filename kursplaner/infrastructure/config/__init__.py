@@ -16,6 +16,7 @@ from kursplaner.core.config.app_state_store import AppStateStore
 from kursplaner.core.config.path_store import PathValuesStore
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.config.workspace_paths import WorkspacePaths
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.infrastructure.config.daily_log_archive import FileDailyLogArchive
 from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument
 from kursplaner.infrastructure.config.school_wide_cancellations_store import (
@@ -23,6 +24,7 @@ from kursplaner.infrastructure.config.school_wide_cancellations_store import (
     FileSchoolWideCancellationsStore,
     default_store_path,
 )
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES
 
 __all__ = ["SettingsStores", "build_settings_stores", "config_dir_of"]
 
@@ -36,6 +38,8 @@ class SettingsStores:
     app_state: AppStateStore
     school_wide_cancellations: FileSchoolWideCancellationsStore
     daily_log_archive: FileDailyLogArchive
+    file_queries: FileQueries
+    """Dateisystem-Abfragen des Kerns; dieselbe Instanz steckt im Arbeitsbereich von ``path_values``."""
     file_relation_registry_path: Path
     """Dateibeziehungen der Kurse (``FileSystemFileRelationRegistryRepository``)."""
     kompetenzgraph_cache_path: Path
@@ -62,7 +66,8 @@ def build_settings_stores(program_root: Path, *, config_dir: Path | None = None)
     return SettingsStores(
         ui_preferences=ui_preferences,
         path_values=PathValuesStore(
-            JsonSettingsDocument(config_dir / "paths.json"), WorkspacePaths.for_program_root(program_root)
+            JsonSettingsDocument(config_dir / "paths.json"),
+            WorkspacePaths.for_program_root(program_root, STORAGE_FILE_QUERIES),
         ),
         app_state=AppStateStore(JsonSettingsDocument(config_dir / "logs" / "app_state_logs.json")),
         school_wide_cancellations=FileSchoolWideCancellationsStore(
@@ -71,6 +76,7 @@ def build_settings_stores(program_root: Path, *, config_dir: Path | None = None)
             legacy_path=config_dir / STORE_FILE,
         ),
         daily_log_archive=FileDailyLogArchive(config_dir / "logs"),
+        file_queries=STORAGE_FILE_QUERIES,
         file_relation_registry_path=config_dir / "file_relation_registry.json",
         kompetenzgraph_cache_path=config_dir / "kompetenzgraph_cache.json",
     )

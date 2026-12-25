@@ -5,6 +5,7 @@ from typing import Callable, TypeVar
 
 from kursplaner.core.domain.day_column import DayColumn, valid_selection
 from kursplaner.core.domain.plan_table import PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.usecases.history_usecase import HistoryUseCase
 
 TActionResult = TypeVar("TActionResult")
@@ -13,8 +14,13 @@ TActionResult = TypeVar("TActionResult")
 class TrackedWriteUseCase:
     """Kapselt Capture/Record-Orchestrierung für schreibende Adapter-Aktionen."""
 
-    def __init__(self, history_usecase: HistoryUseCase):
-        """Initialisiert den Orchestrator für nachverfolgbare Schreibaktionen."""
+    def __init__(self, history_usecase: HistoryUseCase, *, file_queries: FileQueries):
+        """Initialisiert den Orchestrator für nachverfolgbare Schreibaktionen.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.history_usecase = history_usecase
 
     @staticmethod
@@ -32,10 +38,9 @@ class TrackedWriteUseCase:
                 return int(text)
         return default
 
-    @staticmethod
-    def _normalize_paths(paths: list[Path] | None) -> list[Path]:
+    def _normalize_paths(self, paths: list[Path] | None) -> list[Path]:
         """Normalisiert optionale Pfadlisten zu expandierten absoluten Pfaden."""
-        return [path.expanduser().resolve() for path in (paths or [])]
+        return [self.file_queries.real_path(path.expanduser()) for path in (paths or [])]
 
     def capture_current_state(
         self,
@@ -48,11 +53,11 @@ class TrackedWriteUseCase:
         """Erfasst den relevanten Vorherzustand aus Tabelle, Auswahl und Zusatzpfaden."""
         files: list[Path] = []
         if table is not None:
-            files.append(table.markdown_path.resolve())
+            files.append(self.file_queries.real_path(table.markdown_path))
             for idx in valid_selection(selected_day_indices, day_columns):
                 link = day_columns[idx].link
                 if isinstance(link, Path):
-                    files.append(link.resolve())
+                    files.append(self.file_queries.real_path(link))
 
         files.extend(self._normalize_paths(extra_paths))
         return self.history_usecase.capture(files)

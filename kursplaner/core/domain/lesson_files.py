@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from kursplaner.core.ports.file_queries import FileQueries
+
 DEFAULT_LESSON_SUFFIX = ".md"
 """Endung neu angelegter Stundendateien."""
 
@@ -37,16 +39,17 @@ def is_lesson_suffix(suffix: str) -> bool:
     return str(suffix or "").lower() in LESSON_FILE_SUFFIXES
 
 
-def is_lesson_file(path: Path) -> bool:
+def is_lesson_file(path: Path, queries: FileQueries) -> bool:
     """Prüft, ob ``path`` eine existierende Datei mit Stunden-Endung ist.
 
     Args:
         path: Zu prüfender Pfad.
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Returns:
         ``True``, wenn die Datei existiert und auf ``.md``/``.ebw`` endet.
     """
-    return is_lesson_suffix(path.suffix) and path.exists() and path.is_file()
+    return is_lesson_suffix(path.suffix) and queries.is_file(path)
 
 
 def strip_lesson_suffix(name: str) -> str:
@@ -65,24 +68,26 @@ def strip_lesson_suffix(name: str) -> str:
     return text
 
 
-def list_lesson_files(directory: Path) -> list[Path]:
+def list_lesson_files(directory: Path, queries: FileQueries) -> list[Path]:
     """Listet alle Stundendateien eines Verzeichnisses (nicht rekursiv), nach Namen sortiert.
 
     Args:
         directory: Einheiten-Verzeichnis.
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Returns:
         Dateien mit Stunden-Endung; leere Liste, wenn das Verzeichnis fehlt.
+
+    Raises:
+        StorageError: Das Verzeichnis existiert, ist aber nicht lesbar.
     """
-    if not directory.exists() or not directory.is_dir():
-        return []
-    files = [path for path in directory.iterdir() if path.is_file() and is_lesson_suffix(path.suffix)]
+    files = [path for path in queries.find_files(directory) if is_lesson_suffix(path.suffix)]
     return sorted(files, key=lambda path: path.name.lower())
 
 
-def lesson_stems(directory: Path) -> set[str]:
+def lesson_stems(directory: Path, queries: FileQueries) -> set[str]:
     """Liefert die Stems aller Stundendateien eines Verzeichnisses (für Kollisionsprüfungen)."""
-    return {path.stem for path in list_lesson_files(directory)}
+    return {path.stem for path in list_lesson_files(directory, queries)}
 
 
 def lesson_file_candidates(base: Path, target: str) -> list[Path]:
@@ -103,18 +108,19 @@ def lesson_file_candidates(base: Path, target: str) -> list[Path]:
     return [base / f"{target}{suffix}" for suffix in LESSON_FILE_SUFFIXES]
 
 
-def resolve_lesson_file(base: Path, target: str) -> Path | None:
+def resolve_lesson_file(base: Path, target: str, queries: FileQueries) -> Path | None:
     """Löst ein Linkziel auf die erste existierende Stundendatei auf.
 
     Args:
         base: Basisverzeichnis.
         target: Linkziel ohne Alias.
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Returns:
         Aufgelöster Pfad oder ``None``, wenn keine Kandidatendatei existiert.
     """
     for candidate in lesson_file_candidates(base, target):
-        resolved = candidate.resolve()
-        if resolved.exists() and resolved.is_file():
+        resolved = queries.real_path(candidate)
+        if queries.is_file(resolved):
             return resolved
     return None

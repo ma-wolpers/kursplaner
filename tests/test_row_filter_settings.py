@@ -5,10 +5,11 @@ import pytest
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.usecases.row_display_mode_usecase import RowDisplayModeUseCase, RowFilterSettings
 from kursplaner.infrastructure.config.json_settings_document import JsonSettingsDocument
+from tests.settings_test_support import FILE_QUERIES
 
 
 def test_default_row_filter_settings_uses_standard_mode_membership():
-    use_case = RowDisplayModeUseCase()
+    use_case = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     settings = RowFilterSettings()
 
     assert use_case.effective_modes_for_field("Oberthema", settings) == use_case.default_modes_for_field("Oberthema")
@@ -16,14 +17,14 @@ def test_default_row_filter_settings_uses_standard_mode_membership():
 
 
 def test_field_mode_override_replaces_default_membership():
-    use_case = RowDisplayModeUseCase()
+    use_case = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     settings = RowFilterSettings(field_mode_overrides={"Oberthema": frozenset({RowDisplayModeUseCase.MODE_AUSFALL})})
 
     assert use_case.effective_modes_for_field("Oberthema", settings) == frozenset({RowDisplayModeUseCase.MODE_AUSFALL})
 
 
 def test_field_without_override_keeps_default_even_when_other_fields_are_overridden():
-    use_case = RowDisplayModeUseCase()
+    use_case = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     settings = RowFilterSettings(field_mode_overrides={"Oberthema": frozenset()})
 
     assert use_case.effective_modes_for_field("Stundenthema", settings) == use_case.default_modes_for_field(
@@ -90,7 +91,7 @@ def test_load_row_filter_settings_migrates_legacy_hidden_fields_format(tmp_path,
 
     loaded = store.load_row_filter_settings()
 
-    use_case = RowDisplayModeUseCase()
+    use_case = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     assert use_case.effective_modes_for_field("Oberthema", loaded) == frozenset()
     assert use_case.effective_modes_for_field("Stundenziel", loaded) == frozenset()
     assert use_case.effective_modes_for_field("Stundenthema", loaded) == use_case.default_modes_for_field(

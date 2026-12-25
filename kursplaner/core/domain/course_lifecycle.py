@@ -12,6 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date
+from kursplaner.core.ports.file_queries import FileQueries
 
 COURSE_ARCHIVE_RELATIVE_PARTS: tuple[str, ...] = ("-ALT",)
 """Relativer Pfad des Kurs-Archivs unterhalb von ``unterricht_dir``.
@@ -29,10 +30,14 @@ def course_archive_root(unterricht_dir: Path) -> Path:
     return root
 
 
-def is_archived_course_path(plan_markdown_path: Path, unterricht_dir: Path) -> bool:
-    """Prueft, ob ein Plan-Dateipfad innerhalb des Kurs-Archivs liegt."""
+def is_archived_course_path(plan_markdown_path: Path, unterricht_dir: Path, queries: FileQueries) -> bool:
+    """Prueft, ob ein Plan-Dateipfad innerhalb des Kurs-Archivs liegt.
+
+    Beide Pfade werden über *queries* echt aufgelöst (``real_path``), damit Links und
+    abweichende Schreibweisen dieselbe Ablage treffen.
+    """
     try:
-        plan_markdown_path.resolve().relative_to(course_archive_root(unterricht_dir).resolve())
+        queries.real_path(plan_markdown_path).relative_to(queries.real_path(course_archive_root(unterricht_dir)))
     except ValueError:
         return False
     return True

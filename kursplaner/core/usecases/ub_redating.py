@@ -24,11 +24,14 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     ub_link_stem,
 )
 from kursplaner.core.domain.wiki_links import build_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
 
 
-def _existing_ub_path(lesson_repo: LessonRepository, ub_repo: UbRepository, lesson_path: Path) -> Path | None:
+def _existing_ub_path(
+    lesson_repo: LessonRepository, ub_repo: UbRepository, lesson_path: Path, queries: FileQueries
+) -> Path | None:
     """Pfad der existierenden UB-Datei einer ladbaren Einheit mit UB-Link, sonst ``None``.
 
     Raises:
@@ -39,16 +42,19 @@ def _existing_ub_path(lesson_repo: LessonRepository, ub_repo: UbRepository, less
     if not ub_stem:
         return None
     ub_path = ub_repo.ub_markdown_path(ub_stem)
-    return ub_path if ub_path.is_file() else None
+    return ub_path if queries.is_file(ub_path) else None
 
 
-def ub_files_of_unit(lesson_repo: LessonRepository, ub_repo: UbRepository, lesson_path: Path) -> tuple[Path, ...]:
+def ub_files_of_unit(
+    lesson_repo: LessonRepository, ub_repo: UbRepository, lesson_path: Path, queries: FileQueries
+) -> tuple[Path, ...]:
     """Dateien, die `redate_ub_of_unit` ändern kann (Vorher-Stand für Undo); leer ohne UB.
 
     Args:
         lesson_repo: Lesson-Repository.
         ub_repo: UB-Repository.
         lesson_path: Einheitsdatei.
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Returns:
         UB-Datei, UB-Übersicht und Einheit oder ``()``.
@@ -57,7 +63,7 @@ def ub_files_of_unit(lesson_repo: LessonRepository, ub_repo: UbRepository, lesso
         UbFolderMissingError: Die Einheit hat einen UB-Link, aber kein UB-Ordner ist eingestellt
             (der Undo-Vorher-Stand wird vor dem Schreiben erfragt, also bricht die Aktion sauber ab).
     """
-    ub_path = _existing_ub_path(lesson_repo, ub_repo, lesson_path)
+    ub_path = _existing_ub_path(lesson_repo, ub_repo, lesson_path, queries)
     if ub_path is None:
         return ()
     return (ub_path, ub_repo.ub_overview_path(), lesson_path)
@@ -69,6 +75,7 @@ def redate_ub_of_unit(
     ub_repo: UbRepository,
     lesson_path: Path,
     date_text: str,
+    queries: FileQueries,
 ) -> Path | None:
     """Benennt die UB-Datei der Einheit nach *date_text* und gleicht beide Verweise an.
 
@@ -81,11 +88,12 @@ def redate_ub_of_unit(
         ub_repo: UB-Repository.
         lesson_path: Einheitsdatei (aktueller Name).
         date_text: Datum der Planzeile, in der die Einheit jetzt steht.
+        queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
 
     Returns:
         Der (neue) Pfad der UB-Datei, oder ``None`` ohne UB.
     """
-    ub_path = _existing_ub_path(lesson_repo, ub_repo, lesson_path)
+    ub_path = _existing_ub_path(lesson_repo, ub_repo, lesson_path, queries)
     if ub_path is None:
         return None
     lesson = lesson_repo.load_lesson_yaml(lesson_path)
@@ -95,9 +103,10 @@ def redate_ub_of_unit(
     if parse_plan_row_date(date_text) is not None:
         desired_stem = build_ub_stem(date_text)
         desired = ub_path.parent / f"{desired_stem}.md"
-        if desired.exists() and desired.resolve() != ub_path.resolve():
+        current = queries.real_path(ub_path)
+        if queries.exists(desired) and queries.real_path(desired) != current:
             desired = ub_repo.unique_ub_markdown_path(desired_stem)
-        if desired.resolve() != ub_path.resolve():
+        if queries.real_path(desired) != current:
             final_ub_path = ub_repo.rename_ub_markdown(ub_path, desired)
 
     ub_yaml[UB_YAML_KEY_EINHEIT] = build_wiki_link(lesson_path.stem)

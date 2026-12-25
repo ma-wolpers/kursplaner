@@ -6,7 +6,7 @@ from kursplaner.core.usecases.clear_selected_lesson_usecase import ClearSelected
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 class _PlanRepoStub:
@@ -76,10 +76,11 @@ def test_clear_selected_lesson_deletes_lesson_and_ub_when_requested(tmp_path):
     table = _build_table(markdown_path, lesson_path.stem)
     usecase = ClearSelectedLessonUseCase(
         plan_repo=cast(Any, _PlanRepoStub()),
-        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo)),
+        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo), file_queries=FILE_QUERIES),
         lesson_repo=cast(Any, lesson_repo),
         lesson_file_repo=cast(Any, FileSystemLessonFileRepository()),
         ub_repo=cast(Any, ub_repo),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(
@@ -132,10 +133,11 @@ def test_clear_selected_lesson_can_keep_ub_file(tmp_path):
     table = _build_table(markdown_path, lesson_path.stem)
     usecase = ClearSelectedLessonUseCase(
         plan_repo=cast(Any, _PlanRepoStub()),
-        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo)),
+        plan_commands=PlanCommandsUseCase(lesson_repo=cast(Any, lesson_repo), file_queries=FILE_QUERIES),
         lesson_repo=cast(Any, lesson_repo),
         lesson_file_repo=cast(Any, FileSystemLessonFileRepository()),
         ub_repo=cast(Any, ub_repo),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(

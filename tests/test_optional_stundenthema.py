@@ -18,6 +18,7 @@ from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from kursplaner.infrastructure.repositories.plan_table_file_repository import new_lesson_path
+from tests.settings_test_support import FILE_QUERIES
 
 _NO_TOPIC = "---\nStundentyp: Unterricht\nDauer: 2\n---\nBody\n"
 _EMPTY_TOPIC = '---\nStundentyp: Unterricht\nDauer: 2\nStundenthema: ""\n---\nBody\n'
@@ -60,7 +61,9 @@ def test_canonicalize_keeps_empty_topic_and_adds_missing_key():
 def test_course_with_topicless_lesson_loads(tmp_path):
     for index, text in enumerate((_NO_TOPIC, _EMPTY_TOPIC)):
         table, _lesson = _plan(tmp_path / f"fall{index}", text)
-        usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=FileSystemLessonRepository())
+        usecase = LoadPlanDetailUseCase(
+            plan_repo=None, lesson_repo=FileSystemLessonRepository(), file_queries=FILE_QUERIES
+        )
 
         (day,) = usecase.build_day_columns(table)
 
@@ -69,7 +72,7 @@ def test_course_with_topicless_lesson_loads(tmp_path):
 
 def test_header_of_topicless_unit_never_shows_the_file_code(tmp_path):
     """Leeres Thema: Kopf zeigt die Art (LZK) bzw. nichts (Unterricht), nie den Dataview-Link."""
-    usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=FileSystemLessonRepository())
+    usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=FileSystemLessonRepository(), file_queries=FILE_QUERIES)
     lzk_text = _EMPTY_TOPIC.replace("Unterricht", "LZK")
     for index, (text, expected) in enumerate(((_EMPTY_TOPIC, ""), (lzk_text, "LZK"))):
         table, _lesson = _plan(tmp_path / f"fall{index}", text)

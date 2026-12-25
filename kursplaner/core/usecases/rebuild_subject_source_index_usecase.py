@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import SubjectSourceRepository
 
 
@@ -11,8 +12,13 @@ class RebuildSubjectSourceIndexUseCase:
     Der Use Case bildet den erlaubten Maintenance-Pfad für kontrollierte Vollscans.
     """
 
-    def __init__(self, subject_source_repo: SubjectSourceRepository):
-        """Initialisiert den Use Case mit einem SubjectSourceRepository-Port."""
+    def __init__(self, subject_source_repo: SubjectSourceRepository, *, file_queries: FileQueries):
+        """Initialisiert den Use Case mit einem SubjectSourceRepository-Port.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.subject_source_repo = subject_source_repo
 
     def execute(self, unterricht_dir: Path, subject_folder: str | None = None) -> int:
@@ -25,7 +31,7 @@ class RebuildSubjectSourceIndexUseCase:
         Returns:
             Anzahl neu geschriebener Manifest-Dateien.
         """
-        resolved = unterricht_dir.expanduser().resolve()
-        if not resolved.exists() or not resolved.is_dir():
+        resolved = self.file_queries.real_path(unterricht_dir.expanduser())
+        if not self.file_queries.is_dir(resolved):
             return 0
         return self.subject_source_repo.rebuild_index(resolved, subject_folder=subject_folder)

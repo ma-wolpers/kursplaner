@@ -7,6 +7,8 @@ from kursplaner.core.domain.kompetenzgraph_filter import KompetenzGraphFilter
 from kursplaner.core.domain.kompetenzgraph_mapping import BodySections, split_kompetenz_body_sections
 from kursplaner.core.domain.kompetenzgraph_node import KompetenzNode
 from kursplaner.core.domain.kompetenzgraph_snapshot import KompetenzGraphSnapshot
+from kursplaner.core.ports.file_queries import FileQueries
+from kursplaner.core.ports.storage_errors import StorageError
 from kursplaner.core.usecases.kompetenzgraph_load_body_usecase import LoadKompetenzNodeBodyUseCase
 
 _EMPTY_SECTIONS = BodySections(beispiel_text="", rest_text="")
@@ -30,7 +32,14 @@ class KompetenzTextSearchIndex:
     angefasst werden.
     """
 
-    def __init__(self, load_body_usecase: LoadKompetenzNodeBodyUseCase | None):
+    def __init__(self, load_body_usecase: LoadKompetenzNodeBodyUseCase | None, *, file_queries: FileQueries):
+        """Bindet den Body-Lader und die Abfragen für die Änderungszeit (Cache-Schlüssel).
+
+        Args:
+            load_body_usecase: Liest den Text eines Knotens; ``None`` = keine Textsuche.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self._load_body_usecase = load_body_usecase
         self._cache: dict[Path, tuple[int, BodySections]] = {}
 
@@ -40,11 +49,11 @@ class KompetenzTextSearchIndex:
             return _EMPTY_SECTIONS
 
         path = node.source.path
-        # BAUSTELLE: rohe Abfrage im Kern (bw-gui-Plan 4.3, Etappe B): die Änderungszeit kommt
-        # künftig über den Kompetenzgraph-Port, dann entfällt auch dieser `OSError`-Handler.
         try:
-            mtime_ns = path.stat().st_mtime_ns
-        except OSError:
+            mtime_ns = self.file_queries.mtime_ns(path)
+        except StorageError:
+            return _EMPTY_SECTIONS
+        if mtime_ns is None:  # Knotendatei inzwischen verschwunden
             return _EMPTY_SECTIONS
 
         cached = self._cache.get(path)

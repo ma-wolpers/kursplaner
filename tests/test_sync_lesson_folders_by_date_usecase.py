@@ -9,6 +9,7 @@ from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.sync_lesson_folders_by_date_usecase import SyncLessonFoldersByDateUseCase
 from kursplaner.infrastructure.repositories.lesson_file_repository import FileSystemLessonFileRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
+from tests.settings_test_support import FILE_QUERIES
 
 _TODAY = date(2026, 3, 20)
 _PAST = "10-03-26"  # 10 March 2026 → in der Vergangenheit
@@ -48,6 +49,7 @@ def _usecase() -> SyncLessonFoldersByDateUseCase:
     return SyncLessonFoldersByDateUseCase(
         lesson_repo=FileSystemLessonRepository(),
         lesson_file_repo=FileSystemLessonFileRepository(),
+        file_queries=FILE_QUERIES,
     )
 
 

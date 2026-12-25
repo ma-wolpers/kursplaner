@@ -21,6 +21,7 @@ from kursplaner.core.domain.lesson_directory import managed_lesson_dir_names
 from kursplaner.core.domain.lesson_files import list_lesson_files
 from kursplaner.core.domain.sequence_planning import SEQUENCE_DIR_NAME, list_sequence_document_paths
 from kursplaner.infrastructure.config import build_settings_stores
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES
 from tools.program_root import PROGRAM_ROOT
 
 
@@ -37,7 +38,7 @@ def resolve_unterricht_dir(override: Path | None) -> Path:
     if override is not None:
         return override.expanduser().resolve()
     path_values = build_settings_stores(PROGRAM_ROOT).path_values
-    return path_values.workspace.resolve(path_values.load_values()[UNTERRICHT_DIR_KEY])
+    return path_values.workspace.to_path(path_values.load_values()[UNTERRICHT_DIR_KEY])
 
 
 def iter_course_dirs(unterricht_dir: Path, *, include_archive: bool) -> list[Path]:
@@ -80,7 +81,7 @@ def iter_lesson_files(course_dir: Path) -> list[Path]:
     for dir_name in managed_lesson_dir_names():
         lesson_dir = course_dir / dir_name
         if lesson_dir.is_dir():
-            files.extend(list_lesson_files(lesson_dir))
+            files.extend(list_lesson_files(lesson_dir, STORAGE_FILE_QUERIES))
     return files
 
 
@@ -96,4 +97,4 @@ def iter_sequence_files(course_dir: Path) -> list[Path]:
     sequence_dir = course_dir / SEQUENCE_DIR_NAME
     if not sequence_dir.is_dir():
         return []
-    return list_sequence_document_paths(sequence_dir)
+    return list_sequence_document_paths(sequence_dir, STORAGE_FILE_QUERIES)

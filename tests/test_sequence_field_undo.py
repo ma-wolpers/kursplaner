@@ -15,6 +15,7 @@ from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
 from kursplaner.core.usecases.update_sequence_goal_field_usecase import UpdateSequenceGoalFieldUseCase
 from kursplaner.infrastructure.repositories.command_repository import FileSystemCommandRepository
 from kursplaner.infrastructure.repositories.sequence_plan_repository import FileSystemSequencePlanRepository
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _Cell:
@@ -33,11 +34,14 @@ def test_saving_the_sequence_goal_records_one_undoable_entry(tmp_path):
     table = _build_table(plan_path)
     repo = FileSystemSequencePlanRepository()
     path = repo.ensure_sequence_document(table=table, sequence_name="Brüche")
-    history = HistoryUseCase(CommandExecutorUseCase(command_repo=FileSystemCommandRepository()))
+    history = HistoryUseCase(
+        CommandExecutorUseCase(command_repo=FileSystemCommandRepository(), file_queries=FILE_QUERIES),
+        file_queries=FILE_QUERIES,
+    )
     deps = SimpleNamespace(
         lesson_commands=None,
         save_cell_value=None,
-        tracked_write_usecase=TrackedWriteUseCase(history),
+        tracked_write_usecase=TrackedWriteUseCase(history, file_queries=FILE_QUERIES),
         update_sequence_goal_field_usecase=UpdateSequenceGoalFieldUseCase(sequence_plan_repo=repo),
     )
     app = SimpleNamespace(

@@ -285,7 +285,7 @@ def main() -> None:
         unterricht_dir = args.unterricht_dir.expanduser().resolve()
     else:
         store = build_settings_stores(PROGRAM_ROOT).path_values
-        unterricht_dir = store.workspace.resolve(store.load_values()[UNTERRICHT_DIR_KEY])
+        unterricht_dir = store.workspace.to_path(store.load_values()[UNTERRICHT_DIR_KEY])
     if not unterricht_dir.exists():
         print(f"Unterrichtsordner nicht gefunden: {unterricht_dir}")
         sys.exit(1)

@@ -21,6 +21,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_row_payload import PayloadColumns, apply_moves
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonFileRepository, LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.day_label_format import short_day_label
 from kursplaner.core.usecases.plan_commands_usecase import SHIFT_FROM_CANCEL_ERROR, PlanCommandsUseCase
@@ -79,8 +80,15 @@ class ConvertToAusfallUseCase:
         lesson_file_repo: LessonFileRepository,
         ub_repo: UbRepository,
         unit_warnings: UnitWarningsUseCase,
+        *,
+        file_queries: FileQueries,
     ):
-        """Initialisiert den Ablauf mit Plan-Kommandos, Repositories und Warnungs-Use-Case."""
+        """Initialisiert den Ablauf mit Plan-Kommandos, Repositories und Warnungs-Use-Case.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.plan_commands = plan_commands
         self.lesson_repo = lesson_repo
         self.plan_repo = plan_repo
@@ -90,7 +98,7 @@ class ConvertToAusfallUseCase:
 
     def _unit_file(self, table: PlanTableData, row_index: int) -> Path | None:
         link = self.lesson_repo.resolve_row_link_path(table, row_index)
-        return link if isinstance(link, Path) and link.is_file() else None
+        return link if isinstance(link, Path) and self.file_queries.is_file(link) else None
 
     def has_unit(self, table: PlanTableData, row_index: int) -> bool:
         """``True``, wenn der Termin eine Einheit trägt (Link oder geplantes Thema)."""
@@ -111,7 +119,7 @@ class ConvertToAusfallUseCase:
             return []
         if unit is AusfallUnit.DELETE:
             return [link]
-        return [link, *ub_files_of_unit(self.lesson_repo, self.ub_repo, link)]
+        return [link, *ub_files_of_unit(self.lesson_repo, self.ub_repo, link, self.file_queries)]
 
     @staticmethod
     def _date(table: PlanTableData, row_index: int) -> str:
@@ -138,6 +146,7 @@ class ConvertToAusfallUseCase:
             ub_repo=self.ub_repo,
             lesson_path=link,
             date_text=new_date,
+            queries=self.file_queries,
         )
         return target_row, (ub_path,) if ub_path is not None else ()
 

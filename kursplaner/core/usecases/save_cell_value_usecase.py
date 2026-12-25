@@ -10,6 +10,7 @@ from kursplaner.core.domain.oberthema_values import OBERTHEMA_KEY
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import UB_DEVELOPMENT_FIELDS
 from kursplaner.core.domain.wiki_links import build_dataview_lesson_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import PlanRepository
 from kursplaner.core.ports.storage_errors import UbFolderMissingError
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
@@ -57,8 +58,15 @@ class SaveCellValueUseCase:
         lesson_transfer: LessonTransferUseCase,
         row_display_mode_usecase: RowDisplayModeUseCase,
         sync_ub_development_focus_usecase: SyncUbDevelopmentFocusUseCase | None = None,
+        *,
+        file_queries: FileQueries,
     ):
-        """Initialisiert den Save-Flow mit Edit-, Transfer- und Persistenzabhängigkeiten."""
+        """Initialisiert den Save-Flow mit Edit-, Transfer- und Persistenzabhängigkeiten.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.lesson_edit = lesson_edit
         self.plan_repo = plan_repo
         self.lesson_transfer = lesson_transfer
@@ -172,7 +180,7 @@ class SaveCellValueUseCase:
             )
 
         lesson_path = link_obj if isinstance(link_obj, Path) else None
-        if not isinstance(lesson_path, Path) or not lesson_path.exists():
+        if not isinstance(lesson_path, Path) or not self.file_queries.exists(lesson_path):
             return SaveCellRuntimeContext(
                 proceed=False,
                 row_index=row_index,

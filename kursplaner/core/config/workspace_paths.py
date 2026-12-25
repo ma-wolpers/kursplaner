@@ -10,13 +10,18 @@ Den Arbeitsbereich ermittelt der Kern nie selbst: Die Startskripte (``app.py``,
 Verdrahtung herein (Prinzip F: ``__file__`` nur im Bootstrap und in ``AssetRoot``).
 Regel seit jeher: Arbeitsbereich = zwei Ebenen über dem Programmordner
 (:meth:`WorkspacePaths.for_program_root`).
+
+Aufgelöst wird über den Port `FileQueries` (``real_path`` = ``Path.resolve``), den die
+Verdrahtung beim Bau mitgibt; der Kern fragt das Dateisystem nie selbst (Prinzip F).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from os.path import relpath
 from pathlib import Path
+
+from kursplaner.core.ports.file_queries import FileQueries
 
 ABSOLUTE_PREFIX = "__abs__/"
 """Kennung gespeicherter Pfade auf einem anderen Laufwerk als der Arbeitsbereich."""
@@ -28,23 +33,27 @@ class WorkspacePaths:
 
     Attributes:
         root: Der Arbeitsbereich, auf den sich relative Werte beziehen.
+        queries: Dateisystem-Abfragen für das Auflösen (zählt nicht zum Wert: zwei
+            Arbeitsbereiche mit derselben Wurzel sind gleich).
     """
 
     root: Path
+    queries: FileQueries = field(compare=False, repr=False)
 
     @classmethod
-    def for_program_root(cls, program_root: Path) -> WorkspacePaths:
+    def for_program_root(cls, program_root: Path, queries: FileQueries) -> WorkspacePaths:
         """Arbeitsbereich eines Programmordners: zwei Ebenen darüber.
 
         Args:
             program_root: Ordner des Kursplaner-Programms (enthält ``kursplaner/`` und ``config/``).
+            queries: Dateisystem-Abfragen (``infrastructure/file_queries.py``).
 
         Example:
             ``<Code>/kursplaner`` → Arbeitsbereich ist der Ordner über ``<Code>``.
         """
-        return cls(program_root.parents[1])
+        return cls(program_root.parents[1], queries)
 
-    def resolve(self, raw: str | Path) -> Path:
+    def to_path(self, raw: str | Path) -> Path:
         """Löst einen gespeicherten oder eingegebenen Pfadwert absolut auf.
 
         Relative Werte beziehen sich auf :attr:`root`, ``__abs__/<laufwerk>/…`` auf das
@@ -59,17 +68,17 @@ class WorkspacePaths:
                 tail_parts = parts[2:]
                 if len(drive) == 1 and drive.isalpha():
                     if tail_parts:
-                        return Path(f"{drive.upper()}:/", *tail_parts).expanduser().resolve()
-                    return Path(f"{drive.upper()}:/").expanduser().resolve()
+                        return self.queries.real_path(Path(f"{drive.upper()}:/", *tail_parts))
+                    return self.queries.real_path(Path(f"{drive.upper()}:/"))
 
         path = Path(raw_text).expanduser()
         if not path.is_absolute():
             path = self.root / path
-        return path.resolve()
+        return self.queries.real_path(path)
 
     def serialize(self, path: Path) -> str:
         """Speicherform eines Pfads: relativ zu :attr:`root`, sonst ``__abs__/<laufwerk>/…``."""
-        resolved = path.expanduser().resolve()
+        resolved = self.queries.real_path(path.expanduser())
         try:
             return Path(relpath(resolved, self.root)).as_posix()
         except ValueError:
@@ -90,4 +99,4 @@ class WorkspacePaths:
         value = raw.strip()
         if not value:
             return ""
-        return self.serialize(self.resolve(value))
+        return self.serialize(self.to_path(value))

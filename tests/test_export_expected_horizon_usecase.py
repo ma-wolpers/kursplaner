@@ -15,6 +15,7 @@ from kursplaner.core.usecases.export_expected_horizon_usecase import (
 )
 from tests.day_column_factory import make_day_column
 from tests.export_test_support import RecordingPublisher
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _RendererSpy:
@@ -75,7 +76,7 @@ def _day(
 
 def test_expected_horizon_exports_only_unterricht_and_flattens_goals(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher, file_queries=FILE_QUERIES)
 
     day_columns = [
         _day(
@@ -137,7 +138,7 @@ def test_expected_horizon_exports_only_unterricht_and_flattens_goals(tmp_path):
 
 def test_expected_horizon_appends_sonderziele_after_teilziele_with_sonderziel_kind(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher, file_queries=FILE_QUERIES)
 
     day_columns = [
         _day(
@@ -178,7 +179,7 @@ def test_expected_horizon_matches_wiki_linked_and_plain_text_oberthema(tmp_path)
     """Ein bewusst als Wiki-Link gespeichertes Oberthema (Obsidian-Verlinkung) darf beim
     Export nicht faelschlich als eigenes Thema behandelt werden."""
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher, file_queries=FILE_QUERIES)
 
     day_columns = [
         _day(
@@ -216,7 +217,7 @@ def test_expected_horizon_matches_wiki_linked_and_plain_text_oberthema(tmp_path)
 
 def test_expected_horizon_rejects_empty_topic_selection(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher, file_queries=FILE_QUERIES)
 
     day_columns = [
         _day(
@@ -243,7 +244,7 @@ def test_expected_horizon_rejects_empty_topic_selection(tmp_path):
 
 def test_expected_horizon_filters_competency_prefixes_from_goals(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher, file_queries=FILE_QUERIES)
 
     day_columns = [
         _day(
@@ -276,7 +277,7 @@ def test_expected_horizon_filters_competency_prefixes_from_goals(tmp_path):
 
 def test_expected_horizon_shows_title_of_net_linked_goals(tmp_path):
     renderer = _RendererSpy()
-    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher)
+    usecase = ExportExpectedHorizonUseCase(renderer=renderer, publisher=renderer.publisher, file_queries=FILE_QUERIES)
 
     day_columns = [
         _day(

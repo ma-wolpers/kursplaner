@@ -5,6 +5,7 @@ from pathlib import Path
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.plan_regular_lesson_usecase import PlanRegularLessonUseCase
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _NoLinkLessonRepo:
@@ -47,6 +48,7 @@ def _usecase() -> PlanRegularLessonUseCase:
         lesson_transfer=None,
         subject_sources=_NoSubjectSources(),
         lesson_context_query=_StubLessonContextQuery(),
+        file_queries=FILE_QUERIES,
     )
 
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.day_column import DayColumn, single_selection
 from kursplaner.core.domain.plan_table import PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.usecases.move_selected_columns_usecase import MoveSelectedColumnsUseCase
 
 
@@ -35,8 +36,15 @@ class ActionButtonStateUseCase:
     def __init__(
         self,
         move_selected_columns: MoveSelectedColumnsUseCase,
+        *,
+        file_queries: FileQueries,
     ):
-        """Bindet abhängige Use Cases zur Zustandsberechnung der Aktionsbuttons."""
+        """Bindet abhängige Use Cases zur Zustandsberechnung der Aktionsbuttons.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.move_selected_columns = move_selected_columns
 
     @staticmethod
@@ -59,7 +67,7 @@ class ActionButtonStateUseCase:
         link = selected_day.link if selected_day is not None else None
 
         has_selection = selected_day is not None
-        has_link = isinstance(link, Path) and link.exists() and link.is_file()
+        has_link = isinstance(link, Path) and self.file_queries.is_file(link)
         is_cancel = selected_day.is_cancel() if selected_day is not None else False
         is_lzk = selected_day.is_lzk() if selected_day is not None else False
         is_hospitation = selected_day.is_hospitation() if selected_day is not None else False
@@ -77,13 +85,13 @@ class ActionButtonStateUseCase:
         if (
             can_act_on_lesson
             and isinstance(clipboard_path, Path)
-            and clipboard_path.exists()
-            and clipboard_path.is_file()
+            and self.file_queries.exists(clipboard_path)
+            and self.file_queries.is_file(clipboard_path)
         ):
             if not has_link:
                 can_paste = True
             elif isinstance(link, Path):
-                can_paste = link.resolve() != clipboard_path.resolve()
+                can_paste = self.file_queries.real_path(link) != self.file_queries.real_path(clipboard_path)
 
         if not is_detail_view:
             return ActionButtonState(

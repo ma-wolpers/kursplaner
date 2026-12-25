@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import PlanRepository
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
 
@@ -33,8 +34,13 @@ class FindMarkdownSelectionPlan:
 class FindMarkdownForSelectedUseCase:
     """Verlinkt eine ausgewählte Markdown-Datei auf die Zielzeile und persistiert die Planung."""
 
-    def __init__(self, plan_repo: PlanRepository, lesson_transfer: LessonTransferUseCase):
-        """Initialisiert Use Case mit Planpersistenz und Datei-Transferlogik."""
+    def __init__(self, plan_repo: PlanRepository, lesson_transfer: LessonTransferUseCase, *, file_queries: FileQueries):
+        """Initialisiert Use Case mit Planpersistenz und Datei-Transferlogik.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.lesson_transfer = lesson_transfer
 
@@ -50,9 +56,12 @@ class FindMarkdownForSelectedUseCase:
 
         target_dir = self.lesson_transfer.lesson_dir_for_table(table)
         target = self.lesson_transfer.find_markdown_target(table, source)
-        requires_move = target.resolve() != source.resolve()
-        has_target_conflict = bool(target.exists() and target.resolve() != source.resolve())
-        requires_target_dir_creation = bool(requires_move and not target_dir.exists())
+        requires_move = self.file_queries.real_path(target) != self.file_queries.real_path(source)
+        has_target_conflict = bool(
+            self.file_queries.exists(target)
+            and self.file_queries.real_path(target) != self.file_queries.real_path(source)
+        )
+        requires_target_dir_creation = bool(requires_move and not self.file_queries.exists(target_dir))
         return FindMarkdownSelectionPlan(
             source_valid=source_valid,
             source_error=source_error,
@@ -77,8 +86,8 @@ class FindMarkdownForSelectedUseCase:
         target_dir = self.lesson_transfer.lesson_dir_for_table(table)
         target = self.lesson_transfer.find_markdown_target(table, source)
 
-        if target.resolve() != source.resolve():
-            if not target_dir.exists():
+        if self.file_queries.real_path(target) != self.file_queries.real_path(source):
+            if not self.file_queries.exists(target_dir):
                 if not allow_create_target_dir:
                     return FindMarkdownForSelectedResult(
                         proceed=False,

@@ -14,7 +14,7 @@ from kursplaner.core.domain.kompetenzgraph_snapshot_builder import build_kompete
 from kursplaner.core.domain.kompetenzgraph_types import SourceRef
 from kursplaner.core.domain.yaml_registry import body_after_frontmatter, frontmatter_text
 from kursplaner.core.ports.storage_errors import StorageError
-from kursplaner.infrastructure.repositories.file_signature import file_signature
+from kursplaner.infrastructure.file_signature import file_signature
 from kursplaner.infrastructure.repositories.kompetenzgraph_repository_cache import (
     CachedFileEntry,
     load_cache_from_disk,

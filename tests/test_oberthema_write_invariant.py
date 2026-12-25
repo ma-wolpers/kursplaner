@@ -19,6 +19,7 @@ from kursplaner.core.domain.yaml_registry import RawYamlBlock
 from kursplaner.core.usecases.lesson_edit_usecase import LessonEditUseCase
 from kursplaner.core.usecases.save_cell_value_usecase import SaveCellValueUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
+from tests.settings_test_support import FILE_QUERIES
 
 _INVALID_LESSON = """---
 Stundentyp: Unterricht
@@ -131,6 +132,7 @@ def _save_cell_usecase(repo: FileSystemLessonRepository) -> SaveCellValueUseCase
         plan_repo=cast(Any, _PlanRepoStub()),
         lesson_transfer=cast(Any, object()),
         row_display_mode_usecase=cast(Any, _RowDisplayModeStub()),
+        file_queries=FILE_QUERIES,
     )
 
 

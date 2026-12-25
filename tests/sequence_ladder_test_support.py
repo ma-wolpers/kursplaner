@@ -25,6 +25,7 @@ from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
 from kursplaner.infrastructure.repositories.command_repository import FileSystemCommandRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from kursplaner.infrastructure.repositories.sequence_plan_repository import FileSystemSequencePlanRepository
+from tests.settings_test_support import FILE_QUERIES
 
 EBW_MARKER = "document_type: kurzentwurf"
 
@@ -117,14 +118,17 @@ def make_ladder_env(
     members = tuple(day.row_index for day in days if not day.is_cancel())
     sequence = TopicSequence("Brüche", (TopicSequenceRun("Brüche", members),) if members else ())
     lesson_repo = FileSystemLessonRepository()
-    history = HistoryUseCase(CommandExecutorUseCase(command_repo=FileSystemCommandRepository()))
+    history = HistoryUseCase(
+        CommandExecutorUseCase(command_repo=FileSystemCommandRepository(), file_queries=FILE_QUERIES),
+        file_queries=FILE_QUERIES,
+    )
     source = SequenceLadderSource(sequence_plan_repo=sequence_repo, lesson_repo=lesson_repo)
     edit = EditSequenceLadderUseCase(
         source=source,
         sequence_plan_repo=sequence_repo,
         lesson_repo=lesson_repo,
         lesson_edit=LessonEditUseCase(lesson_repo=lesson_repo),
-        tracked_write=TrackedWriteUseCase(history),
+        tracked_write=TrackedWriteUseCase(history, file_queries=FILE_QUERIES),
     )
     load = LoadSequenceLadderUseCase(source, originals)
     return LadderEnv(sequence_path, units, days, sequence, history, sequence_repo, load, edit)

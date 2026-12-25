@@ -107,7 +107,7 @@ def migrate_plan(plan_path: Path) -> tuple[int, int]:
 def main():
     """Verarbeitet den Schritt main im Kontext von dem Modul."""
     store = build_settings_stores(PROGRAM_ROOT).path_values
-    root = store.workspace.resolve(store.load_values()[UNTERRICHT_DIR_KEY])
+    root = store.workspace.to_path(store.load_values()[UNTERRICHT_DIR_KEY])
     if not root.exists():
         print(f"Unterrichtsordner nicht gefunden: {root}")
         return

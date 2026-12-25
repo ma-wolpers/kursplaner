@@ -5,7 +5,7 @@ from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.rebuild_file_relation_registry_usecase import (
     RebuildFileRelationRegistryUseCase,
 )
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 class _PlanRepoStub:
@@ -108,6 +108,7 @@ def _rebuild(tmp_path, ub_dir):
         lesson_repo=cast(Any, lesson_repo),
         relation_registry_repo=cast(Any, registry_repo),
         ub_repo=ub_repo_in(ub_dir),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(workspace_root / "Unterricht")

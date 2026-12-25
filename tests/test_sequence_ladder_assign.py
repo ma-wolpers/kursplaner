@@ -35,6 +35,7 @@ from kursplaner.core.usecases.sequence_ladder_source import SequenceLadderSource
 from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from kursplaner.infrastructure.repositories.plan_table_file_repository import load_linked_lesson_yaml
+from tests.settings_test_support import FILE_QUERIES
 
 INH, PRO = LadderSide.INHALT, LadderSide.PROZESS
 
@@ -126,8 +127,8 @@ def assign_env(tmp_path):
             lesson_repo=lessons,
             lesson_edit=LessonEditUseCase(lesson_repo=lessons),
             plan_repo=_Plans(),
-            plan_commands=PlanCommandsUseCase(lesson_repo=lessons),
-            tracked_write=TrackedWriteUseCase(env.history),
+            plan_commands=PlanCommandsUseCase(lesson_repo=lessons, file_queries=FILE_QUERIES),
+            tracked_write=TrackedWriteUseCase(env.history, file_queries=FILE_QUERIES),
         )
 
         def run(step: str, target_row: int, rung: int = ablage, merge: bool = False):

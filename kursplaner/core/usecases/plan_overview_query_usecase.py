@@ -16,6 +16,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     parse_ub_date_from_stem,
     ub_link_stem,
 )
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
 from kursplaner.core.usecases.lesson_context_query_usecase import LessonContextQueryUseCase
 
@@ -48,6 +49,8 @@ class PlanOverviewQueryUseCase:
         now_provider: Callable[[], datetime] | None = None,
         next_unit_global_cutoff_enabled_provider: Callable[[], bool] | None = None,
         next_unit_global_cutoff_time_provider: Callable[[], time] | None = None,
+        *,
+        file_queries: FileQueries,
     ):
         """Initialisiert den Überblicks-Use-Case.
 
@@ -66,7 +69,11 @@ class PlanOverviewQueryUseCase:
         Startzeit bestimmt werden (siehe `next_unit_policy`); unabhängig von
         `past_cutoff_time_provider`, das ein anderes Konzept bedient ("UB
         bereits abgehalten").
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
         self.ub_repo = ub_repo
         self._past_cutoff_time_provider = past_cutoff_time_provider
@@ -290,7 +297,7 @@ class PlanOverviewQueryUseCase:
             ub_path: Path | None = None
             if ub_repo is not None:
                 candidate = ub_repo.ub_markdown_path(ub_link)
-                if candidate.exists() and candidate.is_file():
+                if self.file_queries.is_file(candidate):
                     ub_path = candidate
 
             ub_date = parse_ub_date_from_stem(ub_path.stem if ub_path is not None else ub_link)

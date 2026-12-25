@@ -18,6 +18,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     ub_date_counts_as_past,
 )
 from kursplaner.core.domain.wiki_links import strip_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import AchievementRequirementsRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.ub_course_lookup import courses_by_lesson_stem
 
@@ -75,7 +76,19 @@ class QueryUbAchievementsUseCase:
         achievement_requirements_repo: AchievementRequirementsRepository,
         plan_repo: PlanRepository,
         past_cutoff_time_provider: Callable[[], time] | None = None,
+        *,
+        file_queries: FileQueries,
     ):
+        """Bindet die Repositories der UB-Auswertung.
+
+        Args:
+            ub_repo: UB-Dateien.
+            achievement_requirements_repo: Vorgaben der Achievements.
+            plan_repo: Plantabellen (Kurs und Stufe je Einheit).
+            past_cutoff_time_provider: Uhrzeit, ab der ein heutiger Termin als vergangen gilt.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.ub_repo = ub_repo
         self._achievement_requirements_repo = achievement_requirements_repo
         self._plan_repo = plan_repo
@@ -300,7 +313,7 @@ class QueryUbAchievementsUseCase:
         Die Jahrgangsstufe einer UB kommt ausschließlich aus dem Kurs ihrer Einheit
         (`ub_course_lookup.courses_by_lesson_stem`), nie aus einem UB-eigenen Feld.
         """
-        courses = courses_by_lesson_stem(self._plan_repo, unterricht_base_dir)
+        courses = courses_by_lesson_stem(self._plan_repo, unterricht_base_dir, self.file_queries)
 
         rows: list[dict[str, object]] = []
         now = self._now()

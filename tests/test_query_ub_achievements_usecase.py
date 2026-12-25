@@ -13,6 +13,7 @@ from kursplaner.core.domain.achievement_requirements import (
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.ports.repositories import AchievementRequirementsRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.query_ub_achievements_usecase import QueryUbAchievementsUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _FakeUbRepo:
@@ -121,6 +122,7 @@ def _usecase(
         ),
         plan_repo=cast(PlanRepository, plan_repo if plan_repo is not None else _plan_repo_for(repo.jahrgangsstufen)),
         past_cutoff_time_provider=past_cutoff_time_provider,
+        file_queries=FILE_QUERIES,
     )
 
 

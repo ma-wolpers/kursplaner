@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import UB_LESSON_KEY, ub_link_stem
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
 
@@ -24,7 +25,8 @@ class RemoveUnitUbLinkResult:
 class RemoveUnitUbLinkUseCase:
     """Entfernt eine UB-Verknüpfung aus der Einheit und synchronisiert die UB-Übersicht."""
 
-    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository):
+    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository, *, file_queries: FileQueries):
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
         self.ub_repo = ub_repo
 
@@ -40,7 +42,7 @@ class RemoveUnitUbLinkUseCase:
             return RemoveUnitUbLinkResult(proceed=False, error_message="Zeilenindex außerhalb der Planungstabelle.")
 
         lesson_path = self.lesson_repo.resolve_row_link_path(table, row_index)
-        if not isinstance(lesson_path, Path) or not lesson_path.exists() or not lesson_path.is_file():
+        if not isinstance(lesson_path, Path) or not self.file_queries.is_file(lesson_path):
             return RemoveUnitUbLinkResult(
                 proceed=False,
                 error_message="Keine verlinkte Einheit für die gewählte Zeile.",
@@ -63,7 +65,7 @@ class RemoveUnitUbLinkUseCase:
         self.lesson_repo.save_lesson_yaml(lesson)
 
         ub_file_deleted = False
-        if delete_ub_markdown and ub_path.exists() and ub_path.is_file():
+        if delete_ub_markdown and self.file_queries.is_file(ub_path):
             self.ub_repo.delete_ub_markdown(ub_path)
             ub_file_deleted = True
 

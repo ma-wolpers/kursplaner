@@ -31,6 +31,7 @@ from kursplaner.core.domain.oberthema_values import (
     distinct_raw_entries,
 )
 from kursplaner.core.domain.plan_table import PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository
 
 
@@ -66,12 +67,16 @@ class MigrateOberthemaListUseCase:
     _REASON_UNSUPPORTED = "Oberthema hat ein nicht unterstütztes Format"
     _REASON_MULTI_TOPIC = "mehrere Oberthemen, obwohl nur eine LZK mehrere tragen darf"
 
-    def __init__(self, *, lesson_repo: LessonRepository) -> None:
-        """Initialisiert den Use Case mit dem Lesson-Repository-Port."""
+    def __init__(self, *, lesson_repo: LessonRepository, file_queries: FileQueries) -> None:
+        """Initialisiert den Use Case mit dem Lesson-Repository-Port.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self._lesson_repo = lesson_repo
 
-    @staticmethod
-    def _linked_paths(day_columns: list[DayColumn]) -> list[Path]:
+    def _linked_paths(self, day_columns: list[DayColumn]) -> list[Path]:
         """Liefert die existierenden, ladbaren verlinkten Stunden-Dateien ohne Duplikate in Planreihenfolge.
 
         Fehler-Einheiten (`DayColumn.load_issue`) fallen weg: Ihr Kopf ist nicht
@@ -81,9 +86,9 @@ class MigrateOberthemaListUseCase:
         paths: list[Path] = []
         for day in day_columns:
             link = day.link
-            if day.load_issue is not None or not isinstance(link, Path) or not link.is_file():
+            if day.load_issue is not None or not isinstance(link, Path) or not self.file_queries.is_file(link):
                 continue
-            resolved = link.resolve()
+            resolved = self.file_queries.real_path(link)
             if resolved in seen:
                 continue
             seen.add(resolved)

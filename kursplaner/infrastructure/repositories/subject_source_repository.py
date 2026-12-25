@@ -8,7 +8,7 @@ from kursplaner.core.config.path_store import (
     PathValuesStore,
     resolve_fachinhalte_root,
 )
-from kursplaner.infrastructure.repositories.file_signature import file_mtime_ns
+from kursplaner.infrastructure.file_signature import file_mtime_ns
 from kursplaner.infrastructure.storage import (
     atomic_write_json,
     find_files,
@@ -209,7 +209,7 @@ class FileSystemSubjectSourceRepository:
         fachinhalte_root = resolve_fachinhalte_root(values, workspace)
 
         fachdidaktik_raw = values.get(FACHDIDAKTIK_DIR_KEY, "").strip()
-        fachdidaktik_candidate = workspace.resolve(fachdidaktik_raw) if fachdidaktik_raw else None
+        fachdidaktik_candidate = workspace.to_path(fachdidaktik_raw) if fachdidaktik_raw else None
         fachdidaktik_root = (
             fachdidaktik_candidate if fachdidaktik_candidate and is_dir(fachdidaktik_candidate) else None
         )

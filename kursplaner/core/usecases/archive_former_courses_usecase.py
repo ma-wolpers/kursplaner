@@ -16,6 +16,7 @@ from kursplaner.core.domain.course_lifecycle import (
     is_archived_course_path,
     is_former_course,
 )
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonFileRepository, PlanRepository
 
 
@@ -35,8 +36,13 @@ class ArchiveFormerCoursesUseCase:
     keine eigene Heuristik (siehe dortige Docstring-Begründung).
     """
 
-    def __init__(self, plan_repo: PlanRepository, lesson_file_repo: LessonFileRepository):
-        """Bindet Port-basierte Abhängigkeiten für Planzugriff und Dateisystemoperationen."""
+    def __init__(self, plan_repo: PlanRepository, lesson_file_repo: LessonFileRepository, *, file_queries: FileQueries):
+        """Bindet Port-basierte Abhängigkeiten für Planzugriff und Dateisystemoperationen.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self._plan_repo = plan_repo
         self._lesson_file_repo = lesson_file_repo
 
@@ -67,7 +73,7 @@ class ArchiveFormerCoursesUseCase:
         moved_any = False
 
         for markdown in self._plan_repo.list_plan_markdown_files(unterricht_dir):
-            if markdown.resolve() in skip_paths:
+            if self.file_queries.real_path(markdown) in skip_paths:
                 continue
 
             try:
@@ -77,7 +83,7 @@ class ArchiveFormerCoursesUseCase:
                 continue
 
             former = is_former_course(table, reference_day)
-            archived_now = is_archived_course_path(markdown, unterricht_dir)
+            archived_now = is_archived_course_path(markdown, unterricht_dir, self.file_queries)
             if former == archived_now:
                 continue
 

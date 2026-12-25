@@ -8,6 +8,7 @@ from kursplaner.core.domain.course_rhythm import parse_lesson_hours
 from kursplaner.core.domain.course_subject import short_subject_for_course_subject
 from kursplaner.core.domain.plan_table import PlanTableData, sanitize_hour_title
 from kursplaner.core.domain.wiki_links import strip_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import PlanRepository
 from kursplaner.core.usecases.lesson_commands_usecase import LessonCommandsUseCase
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
@@ -61,6 +62,8 @@ class ConvertToLzkUseCase:
         lesson_commands: LessonCommandsUseCase,
         plan_repo: PlanRepository,
         lesson_transfer: LessonTransferUseCase,
+        *,
+        file_queries: FileQueries,
     ):
         """Initialisiert den LZK-Konvertierungsablauf mit Plan- und Lesson-Kommandos.
 
@@ -69,14 +72,15 @@ class ConvertToLzkUseCase:
             lesson_commands: Operationen auf Stunden-Dateien.
             plan_repo: Repository zum Persistieren der Planung.
             lesson_transfer: Dateioperationen für optionale Löschvorgänge.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.plan_commands = plan_commands
         self.lesson_commands = lesson_commands
         self.plan_repo = plan_repo
         self.lesson_transfer = lesson_transfer
 
-    @staticmethod
-    def _existing_file(existing_link: Path | None) -> Path | None:
+    def _existing_file(self, existing_link: Path | None) -> Path | None:
         """Validiert einen bestehenden Link auf eine tatsächlich vorhandene Datei.
 
         Args:
@@ -85,7 +89,7 @@ class ConvertToLzkUseCase:
         Returns:
             Dateipfad bei existierender Datei, sonst ``None``.
         """
-        if isinstance(existing_link, Path) and existing_link.exists() and existing_link.is_file():
+        if isinstance(existing_link, Path) and self.file_queries.is_file(existing_link):
             return existing_link
         return None
 

@@ -21,7 +21,7 @@ from kursplaner.core.usecases.sync_ub_development_focus_usecase import SyncUbDev
 from kursplaner.core.usecases.ub_files import existing_ub_path, load_ub_grid_values
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body, parse_reflection
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 YAML = {"Bereich": ["Pädagogik"], "Langentwurf": False, "Beobachtungsschwerpunkt": "", "Einheit": "[[u]]"}
 CUSTOM = "\n## Eigene Notizen\n\nNicht verlieren!\n"
@@ -46,18 +46,18 @@ def test_ub_link_stem_and_path_come_from_one_place(tmp_path: Path):
     assert ub_link_stem({}) == ""
     path = repo.ub_markdown_path("ub 26-11-02")
     assert path.name == "ub 26-11-02.md"
-    assert existing_ub_path(repo, {"Unterrichtsbesuch": "[[ub 26-11-02]]"}) is None
+    assert existing_ub_path(repo, {"Unterrichtsbesuch": "[[ub 26-11-02]]"}, FILE_QUERIES) is None
     ub_yaml = with_ub_development_list(with_ub_development_list(YAML, UB_STEPS_FIELD, ["S"]), UB_RESOURCES_FIELD, ["Q"])
     repo.save_ub_markdown(path, ub_yaml, new_ub_body("R"))
-    assert existing_ub_path(repo, {"Unterrichtsbesuch": "[[ub 26-11-02]]"}) == path
+    assert existing_ub_path(repo, {"Unterrichtsbesuch": "[[ub 26-11-02]]"}, FILE_QUERIES) == path
     ub_yaml = with_ub_observation_focus(ub_yaml, "  Classroom-Management ")
     repo.save_ub_markdown(path, ub_yaml, new_ub_body("R"))
-    assert load_ub_grid_values(repo, {"Unterrichtsbesuch": "[[ub 26-11-02]]"}) == {
+    assert load_ub_grid_values(repo, {"Unterrichtsbesuch": "[[ub 26-11-02]]"}, FILE_QUERIES) == {
         UB_STEPS_FIELD: ["S"],
         UB_RESOURCES_FIELD: ["Q"],
         UB_YAML_KEY_BEOBACHTUNG: "Classroom-Management",
     }
-    assert load_ub_grid_values(repo, {}) == {
+    assert load_ub_grid_values(repo, {}, FILE_QUERIES) == {
         UB_STEPS_FIELD: [],
         UB_RESOURCES_FIELD: [],
         UB_YAML_KEY_BEOBACHTUNG: "",
@@ -76,7 +76,7 @@ def test_grid_sync_replaces_only_one_list(tmp_path: Path):
         '---\nStundentyp: Unterricht\nDauer: 2\nStundenthema: X\nUnterrichtsbesuch: "[[ub 26-11-02]]"\n---\n',
         encoding="utf-8",
     )
-    sync = SyncUbDevelopmentFocusUseCase(FileSystemLessonRepository(), ub_repo)
+    sync = SyncUbDevelopmentFocusUseCase(FileSystemLessonRepository(), ub_repo, file_queries=FILE_QUERIES)
 
     assert sync.save_list(lesson_path=lesson, field=UB_STEPS_FIELD, entries=["Neu"])
 
@@ -101,7 +101,7 @@ def test_grid_sync_replaces_only_observation_focus(tmp_path: Path):
     )
     without_ub = lessons / "h.md"
     without_ub.write_text("---\nStundentyp: Hospitation\nDauer: 2\nStundenthema: Y\n---\n", encoding="utf-8")
-    sync = SyncUbDevelopmentFocusUseCase(FileSystemLessonRepository(), ub_repo)
+    sync = SyncUbDevelopmentFocusUseCase(FileSystemLessonRepository(), ub_repo, file_queries=FILE_QUERIES)
 
     assert sync.observation_focus_from_ub(with_ub) is True
     assert sync.observation_focus_from_ub(without_ub) is False
@@ -117,7 +117,7 @@ def test_grid_sync_replaces_only_observation_focus(tmp_path: Path):
 
 def test_grid_values_stay_empty_without_ub_folder():
     """Ohne eingestellten UB-Ordner lädt die Einheit trotzdem; die UB-Zellen bleiben leer."""
-    assert load_ub_grid_values(ub_repo_in(None), {"Unterrichtsbesuch": "[[ub 26-11-02]]"}) == {
+    assert load_ub_grid_values(ub_repo_in(None), {"Unterrichtsbesuch": "[[ub 26-11-02]]"}, FILE_QUERIES) == {
         UB_STEPS_FIELD: [],
         UB_RESOURCES_FIELD: [],
         UB_YAML_KEY_BEOBACHTUNG: "",

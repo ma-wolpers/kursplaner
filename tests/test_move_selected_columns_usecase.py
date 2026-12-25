@@ -3,6 +3,7 @@ from typing import Any, cast
 
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.move_selected_columns_usecase import MoveSelectedColumnsUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _PlanRepoSpy:
@@ -51,6 +52,7 @@ def _build_usecase(plan_repo: _PlanRepoSpy, commands: _PlanCommandsSpy) -> MoveS
         plan_commands=cast(Any, commands),
         lesson_repo=cast(Any, _NoUnitsLessonRepo()),
         ub_repo=cast(Any, None),
+        file_queries=FILE_QUERIES,
     )
 
 
@@ -134,9 +136,10 @@ def test_swap_redates_the_ub_file_and_reports_paths_for_undo(tmp_path):
     lesson_repo = FileSystemLessonRepository()
     usecase = MoveSelectedColumnsUseCase(
         plan_repo=cast(Any, _PlanRepoSpy()),
-        plan_commands=PlanCommandsUseCase(lesson_repo),
+        plan_commands=PlanCommandsUseCase(lesson_repo, file_queries=FILE_QUERIES),
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
+        file_queries=FILE_QUERIES,
     )
 
     before = usecase.ub_paths_before(table, 0, 1)

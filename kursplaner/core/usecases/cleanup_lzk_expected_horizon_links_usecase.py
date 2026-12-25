@@ -8,7 +8,9 @@ from kursplaner.core.config.path_store import infer_obsidian_vault_root
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.expected_horizon_files import existing_horizon_file, resolve_horizon_link
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository
+from kursplaner.core.ports.storage_errors import StorageMissingError
 
 
 @dataclass(frozen=True)
@@ -22,7 +24,8 @@ class CleanupLzkExpectedHorizonLinksResult:
 class CleanupLzkExpectedHorizonLinksUseCase:
     """Removes stale LZK KH links and repairs malformed creation timestamps."""
 
-    def __init__(self, *, lesson_repo: LessonRepository) -> None:
+    def __init__(self, *, lesson_repo: LessonRepository, file_queries: FileQueries) -> None:
+        self.file_queries = file_queries
         self._lesson_repo = lesson_repo
 
     @staticmethod
@@ -37,9 +40,17 @@ class CleanupLzkExpectedHorizonLinksUseCase:
         except ValueError:
             return None
 
-    @staticmethod
-    def _iso_from_mtime(path: Path) -> str:
-        dt = datetime.fromtimestamp(path.stat().st_mtime).astimezone()
+    def _iso_from_mtime(self, path: Path) -> str:
+        """Änderungszeit von *path* als ISO-Zeitstempel (Sekunden, lokale Zone).
+
+        Raises:
+            StorageMissingError: *path* ist inzwischen verschwunden.
+            StorageError: *path* ist nicht prüfbar.
+        """
+        mtime_ns = self.file_queries.mtime_ns(path)
+        if mtime_ns is None:
+            raise StorageMissingError(f"Datei fehlt: {path}")
+        dt = datetime.fromtimestamp(mtime_ns / 1_000_000_000).astimezone()
         return dt.replace(microsecond=0).isoformat(timespec="seconds")
 
     def execute(
@@ -48,8 +59,8 @@ class CleanupLzkExpectedHorizonLinksUseCase:
         table: PlanTableData,
         day_columns: list[DayColumn],
     ) -> CleanupLzkExpectedHorizonLinksResult:
-        course_dir = table.markdown_path.parent.resolve()
-        vault_root = infer_obsidian_vault_root(course_dir)
+        course_dir = self.file_queries.real_path(table.markdown_path.parent)
+        vault_root = infer_obsidian_vault_root(course_dir, self.file_queries)
         cleared_links = 0
         repaired_timestamps = 0
 
@@ -58,7 +69,7 @@ class CleanupLzkExpectedHorizonLinksUseCase:
                 continue
 
             lesson_path = day.link
-            if not isinstance(lesson_path, Path) or not lesson_path.exists() or not lesson_path.is_file():
+            if not isinstance(lesson_path, Path) or not self.file_queries.is_file(lesson_path):
                 continue
 
             lesson = self._lesson_repo.load_lesson_yaml(lesson_path)
@@ -71,7 +82,9 @@ class CleanupLzkExpectedHorizonLinksUseCase:
                 # Pfad-Link ohne bekannte Vault-Wurzel: nicht prüfbar, also nicht löschen.
                 continue
             # KH-Instanz existiert, wenn ihre .md oder .pdf daliegt (reiner PDF-Export möglich).
-            existing = existing_horizon_file(markdown_path) if isinstance(markdown_path, Path) else None
+            existing = (
+                existing_horizon_file(markdown_path, self.file_queries) if isinstance(markdown_path, Path) else None
+            )
 
             if raw_link and existing is None:
                 yaml_data["Kompetenzhorizont"] = ""

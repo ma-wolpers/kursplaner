@@ -28,8 +28,13 @@ def make_day_column(
     rhythm: tuple[WeekdayRhythm, ...] = (),
     hidden_kinds_before: tuple[str, ...] = (),
     load_issue: UnitLoadIssue | None = None,
+    link_is_file: bool | None = None,
 ) -> DayColumn:
-    """Baut ein `DayColumn` mit sinnvollen Leer-Defaults; Tests überschreiben nur, was sie brauchen."""
+    """Baut ein `DayColumn` mit sinnvollen Leer-Defaults; Tests überschreiben nur, was sie brauchen.
+
+    *link_is_file* ``None`` heißt: wie der Use-Case echt abfragen (``link.is_file()``), damit
+    Tests mit Dateien unter ``tmp_path`` dasselbe sehen wie früher der Schnappschuss selbst.
+    """
     return DayColumn(
         row_index=row_index,
         datum=datum,
@@ -41,4 +46,5 @@ def make_day_column(
         rhythm=rhythm,
         hidden_kinds_before=hidden_kinds_before,
         load_issue=load_issue,
+        link_is_file=(link is not None and link.is_file()) if link_is_file is None else link_is_file,
     )

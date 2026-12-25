@@ -4,6 +4,7 @@ from pathlib import Path
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.cleanup_lzk_expected_horizon_links_usecase import CleanupLzkExpectedHorizonLinksUseCase
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _LessonRepoStub:
@@ -59,7 +60,7 @@ def test_cleanup_clears_missing_links_and_repairs_invalid_created_at(tmp_path):
         }
     )
 
-    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo).execute(
+    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo, file_queries=FILE_QUERIES).execute(
         table=_table(course_dir / "kurs.md"),
         day_columns=[
             make_day_column(link=lesson_missing, yaml={"Stundentyp": "LZK"}),
@@ -106,7 +107,7 @@ def test_cleanup_keeps_valid_link_to_other_vault_folder(tmp_path):
     (vault / "Archiv").mkdir()
     (vault / "Archiv" / "KH neu.md").write_text("ok", encoding="utf-8")
 
-    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo).execute(
+    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo, file_queries=FILE_QUERIES).execute(
         table=_table(course_dir / "kurs.md"), day_columns=[day]
     )
 
@@ -117,7 +118,7 @@ def test_cleanup_keeps_valid_link_to_other_vault_folder(tmp_path):
 def test_cleanup_clears_missing_link_to_other_vault_folder(tmp_path):
     _vault, course_dir, repo, lesson, day = _single_lzk_setup(tmp_path, "[[Archiv/KH weg]]")
 
-    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo).execute(
+    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo, file_queries=FILE_QUERIES).execute(
         table=_table(course_dir / "kurs.md"), day_columns=[day]
     )
 
@@ -128,7 +129,7 @@ def test_cleanup_clears_missing_link_to_other_vault_folder(tmp_path):
 def test_cleanup_keeps_path_link_when_vault_root_is_unknown(tmp_path):
     _vault, course_dir, repo, lesson, day = _single_lzk_setup(tmp_path, "[[Archiv/KH]]", with_vault=False)
 
-    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo).execute(
+    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo, file_queries=FILE_QUERIES).execute(
         table=_table(course_dir / "kurs.md"), day_columns=[day]
     )
 
@@ -142,7 +143,7 @@ def test_cleanup_keeps_a_link_whose_horizon_exists_only_as_pdf(tmp_path):
     (vault / "Archiv").mkdir()
     (vault / "Archiv" / "KH nur PDF.pdf").write_bytes(b"%PDF-1.4")
 
-    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo).execute(
+    result = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=repo, file_queries=FILE_QUERIES).execute(
         table=_table(course_dir / "kurs.md"), day_columns=[day]
     )
 

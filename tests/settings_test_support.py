@@ -14,9 +14,13 @@ from kursplaner.core.config.app_state_store import AppStateStore
 from kursplaner.core.config.path_store import UB_DIR_KEY, PathValuesStore
 from kursplaner.core.config.ui_preferences_store import UiPreferencesStore
 from kursplaner.core.config.workspace_paths import WorkspacePaths
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES
 from kursplaner.infrastructure.repositories.ub_repository import FileSystemUbRepository
 
-TEST_WORKSPACE = WorkspacePaths(Path(tempfile.gettempdir()) / "kursplaner-test-arbeitsbereich")
+FILE_QUERIES = STORAGE_FILE_QUERIES
+"""Echte Dateisystem-Abfragen für Tests (nur auf ``tmp_path``/synthetischen Pfaden)."""
+
+TEST_WORKSPACE = WorkspacePaths(Path(tempfile.gettempdir()) / "kursplaner-test-arbeitsbereich", FILE_QUERIES)
 """Synthetischer Arbeitsbereich für Pfad-Stores in Tests (wird nie angelegt)."""
 
 

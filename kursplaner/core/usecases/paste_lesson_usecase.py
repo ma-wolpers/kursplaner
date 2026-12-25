@@ -11,6 +11,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     ub_link_stem,
 )
 from kursplaner.core.domain.wiki_links import build_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.ports.storage_errors import UB_FOLDER_MISSING_MESSAGE
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
@@ -70,6 +71,8 @@ class PasteLessonUseCase:
         plan_commands: PlanCommandsUseCase,
         lesson_transfer: LessonTransferUseCase,
         ub_repo: UbRepository,
+        *,
+        file_queries: FileQueries,
     ):
         """Initialisiert den Einfügeablauf für kopierte Stunden.
 
@@ -78,7 +81,9 @@ class PasteLessonUseCase:
             plan_repo: Repository zum Persistieren der Planung.
             plan_commands: Planoperationen für Konfliktverschiebungen.
             lesson_transfer: Dateioperationen für Kopieren/Relinken.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
         self.plan_repo = plan_repo
         self.plan_commands = plan_commands
@@ -100,7 +105,7 @@ class PasteLessonUseCase:
             return None, None
 
         source_ub_path = self.ub_repo.ub_markdown_path(source_ub_stem)
-        if not source_ub_path.exists() or not source_ub_path.is_file():
+        if not self.file_queries.is_file(source_ub_path):
             lesson_data[UB_LESSON_KEY] = ""
             lesson.data = lesson_data
             self.lesson_repo.save_lesson_yaml(lesson)
@@ -135,7 +140,7 @@ class PasteLessonUseCase:
         lesson_path: Path,
     ) -> tuple[Path | None, Path | None]:
         """Löscht bei Ziel-Delete optional die verknüpfte UB-Datei und synchronisiert die Übersicht."""
-        if not lesson_path.exists() or not lesson_path.is_file():
+        if not self.file_queries.is_file(lesson_path):
             return None, None
 
         lesson = self.lesson_repo.load_lesson_yaml(lesson_path)
@@ -145,21 +150,20 @@ class PasteLessonUseCase:
             return None, None
 
         ub_path = self.ub_repo.ub_markdown_path(ub_stem)
-        if ub_path.exists() and ub_path.is_file():
+        if self.file_queries.is_file(ub_path):
             self.ub_repo.delete_ub_markdown(ub_path)
 
         overview_markdown = build_ub_overview_markdown(self.ub_repo)
         overview_path = self.ub_repo.save_ub_overview(overview_markdown)
         return ub_path, overview_path
 
-    @staticmethod
-    def validate_source(copied: Path) -> None:
+    def validate_source(self, copied: Path) -> None:
         """Prüft, ob die kopierte Quelldatei noch verfügbar ist.
 
         Args:
             copied: Pfad zur zuvor kopierten Stunden-Datei.
         """
-        if not copied.exists() or not copied.is_file():
+        if not self.file_queries.is_file(copied):
             raise RuntimeError(f"Kopierte Datei fehlt:\n{copied}")
 
     def read_source_content(self, source: Path) -> str:
@@ -169,7 +173,7 @@ class PasteLessonUseCase:
     def resolve_existing_target_link(self, table: PlanTableData, row_index: int) -> Path | None:
         """Liefert den aktuell verlinkten Zielpfad für den Paste-Konfliktdialog."""
         target_link = self.lesson_repo.resolve_row_link_path(table, row_index)
-        if isinstance(target_link, Path) and target_link.exists() and target_link.is_file():
+        if isinstance(target_link, Path) and self.file_queries.is_file(target_link):
             return target_link
         return None
 
@@ -190,7 +194,7 @@ class PasteLessonUseCase:
             Aufgelöste Konfliktstrategie für den weiteren Ablauf.
         """
         target_link = self.lesson_repo.resolve_row_link_path(table, row_index)
-        if not (isinstance(target_link, Path) and target_link.exists() and target_link.is_file()):
+        if not (isinstance(target_link, Path) and self.file_queries.is_file(target_link)):
             return PasteConflictResolution(proceed=True)
 
         normalized = (decision or "cancel").strip().lower()

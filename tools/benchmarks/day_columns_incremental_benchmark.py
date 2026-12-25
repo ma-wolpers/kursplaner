@@ -21,6 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from kursplaner.core.domain.plan_table import PlanTableData  # noqa: E402
 from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase  # noqa: E402
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES  # noqa: E402
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository  # noqa: E402
 
 
@@ -99,13 +100,17 @@ def run_benchmark(rows: int, edits: int) -> dict[str, float]:
         for i in range(edits):
             row_index = i % rows
             _write_lesson(lessons_dir / f"stunde-{row_index + 1}.md", row_index + 1000)
-            no_cache_usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=FileSystemLessonRepository())
+            no_cache_usecase = LoadPlanDetailUseCase(
+                plan_repo=None, lesson_repo=FileSystemLessonRepository(), file_queries=STORAGE_FILE_QUERIES
+            )
             no_cache_usecase.build_day_columns(table)
         full_no_cache = time.perf_counter() - start
 
         # 2) Voller Rebuild mit Cache (Item 1b isoliert).
         cached_repo = FileSystemLessonRepository()
-        cached_usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=cached_repo)
+        cached_usecase = LoadPlanDetailUseCase(
+            plan_repo=None, lesson_repo=cached_repo, file_queries=STORAGE_FILE_QUERIES
+        )
         cached_usecase.build_day_columns(table)  # Kaltstart fuellt den Cache, nicht mitgezaehlt
 
         start = time.perf_counter()
@@ -117,7 +122,7 @@ def run_benchmark(rows: int, edits: int) -> dict[str, float]:
 
         # 3) Einzelzeilen-Patch mit Cache -- der tatsaechlich ausgelieferte Zustand.
         incr_repo = FileSystemLessonRepository()
-        incr_usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=incr_repo)
+        incr_usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=incr_repo, file_queries=STORAGE_FILE_QUERIES)
         previous = incr_usecase.build_day_columns(table)  # Kaltstart, nicht mitgezaehlt
 
         start = time.perf_counter()

@@ -14,6 +14,7 @@ from kursplaner.core.usecases.tracked_write_usecase import TrackedWriteUseCase
 from kursplaner.infrastructure.repositories.command_repository import FileSystemCommandRepository
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
 from kursplaner.infrastructure.repositories.markdown_section_files import write_body_section
+from tests.settings_test_support import FILE_QUERIES
 
 DOC = "---\nStundentyp: Unterricht\n## Ideen: kein Abschnitt\ndocument_type: kurzentwurf\n---\n\n# Verlauf\n\nText\n"
 
@@ -45,14 +46,19 @@ def test_tracked_file_action_rolls_back_every_file_on_error(tmp_path):
     first, second = tmp_path / "a.md", tmp_path / "b.md"
     first.write_text("A", encoding="utf-8")
     second.write_text("B", encoding="utf-8")
-    history = HistoryUseCase(CommandExecutorUseCase(command_repo=FileSystemCommandRepository()))
+    history = HistoryUseCase(
+        CommandExecutorUseCase(command_repo=FileSystemCommandRepository(), file_queries=FILE_QUERIES),
+        file_queries=FILE_QUERIES,
+    )
 
     def action():
         first.write_text("A2", encoding="utf-8")
         raise OSError("kaputt")
 
     with pytest.raises(OSError):
-        TrackedWriteUseCase(history).run_tracked_file_action(label="x", paths=[first, second], action=action)
+        TrackedWriteUseCase(history, file_queries=FILE_QUERIES).run_tracked_file_action(
+            label="x", paths=[first, second], action=action
+        )
     assert (first.read_text(encoding="utf-8"), second.read_text(encoding="utf-8")) == ("A", "B")
     assert history.undo_stack == []
 

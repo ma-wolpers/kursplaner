@@ -125,7 +125,7 @@ class FileSystemUbRepository(UbFileAccess):
 
     def _configured_root(self) -> Path | None:
         raw = self._path_values.load_values().get(UB_DIR_KEY, "").strip()
-        return self._path_values.workspace.resolve(raw) if raw else None
+        return self._path_values.workspace.to_path(raw) if raw else None
 
     def has_ub_folder(self) -> bool:
         """``True``, wenn im Pfadfeld „UB-Ordner“ ein Ordner eingestellt ist."""

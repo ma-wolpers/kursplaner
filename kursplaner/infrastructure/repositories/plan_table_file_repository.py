@@ -36,6 +36,7 @@ from kursplaner.core.domain.yaml_registry import (
     parse_yaml_frontmatter,
     render_yaml_frontmatter,
 )
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES
 from kursplaner.infrastructure.repositories.plan_table_markdown_io import (
     PLAN_DATE_RE,
     _parse_plan_metadata,
@@ -78,7 +79,7 @@ def _resolve_hours_link(plan_path: Path, content: str) -> Path | None:
         return None
 
     # Ziel ohne Endung: `.md`, dann `.ebw` (Blattwerk-Kurzentwurf), siehe `lesson_files`.
-    candidate = resolve_lesson_file(plan_path.parent, target)
+    candidate = resolve_lesson_file(plan_path.parent, target, STORAGE_FILE_QUERIES)
     if candidate is not None:
         return candidate
 
@@ -86,7 +87,7 @@ def _resolve_hours_link(plan_path: Path, content: str) -> Path | None:
     managed_prefixes = tuple(f"{name.lower()}/" for name in managed_lesson_dir_names())
     if not target_lower.startswith(managed_prefixes):
         for dir_name in managed_lesson_dir_names():
-            alt = resolve_lesson_file(plan_path.parent / dir_name, target)
+            alt = resolve_lesson_file(plan_path.parent / dir_name, target, STORAGE_FILE_QUERIES)
             if alt is not None:
                 return alt
 
@@ -282,7 +283,7 @@ def managed_lesson_stems(plan_dir: Path) -> set[str]:
     """
     stems: set[str] = set()
     for dir_name in managed_lesson_dir_names():
-        stems |= lesson_stems(plan_dir / dir_name)
+        stems |= lesson_stems(plan_dir / dir_name, STORAGE_FILE_QUERIES)
     return stems
 
 

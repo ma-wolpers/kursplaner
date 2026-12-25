@@ -2,6 +2,7 @@ from pathlib import Path
 
 from kursplaner.core.usecases.command_executor_usecase import CommandEntry, FileDelta
 from kursplaner.core.usecases.history_usecase import HistoryUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _CommandExecutorStub:
@@ -27,7 +28,7 @@ def _entry(label: str) -> CommandEntry:
 
 
 def test_list_recent_undo_entries_returns_newest_first_with_limit():
-    history = HistoryUseCase(command_executor=_CommandExecutorStub())
+    history = HistoryUseCase(command_executor=_CommandExecutorStub(), file_queries=FILE_QUERIES)
     history.undo_stack = [_entry("A"), _entry("B"), _entry("C")]
 
     recent = history.list_recent_undo_entries(limit=2)
@@ -38,7 +39,7 @@ def test_list_recent_undo_entries_returns_newest_first_with_limit():
 
 def test_execute_undo_to_recent_index_undoes_prefix_from_top():
     executor = _CommandExecutorStub()
-    history = HistoryUseCase(command_executor=executor)
+    history = HistoryUseCase(command_executor=executor, file_queries=FILE_QUERIES)
     first = _entry("A")
     second = _entry("B")
     third = _entry("C")

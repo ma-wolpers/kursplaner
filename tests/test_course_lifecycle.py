@@ -10,6 +10,7 @@ from kursplaner.core.domain.course_lifecycle import (
     last_plan_date,
 )
 from kursplaner.core.domain.plan_table import PlanTableData
+from tests.settings_test_support import FILE_QUERIES
 
 
 def _table(rows: list[list[str]]) -> PlanTableData:
@@ -66,5 +67,5 @@ def test_course_archive_root_and_path_detection():
 
     archived_plan = archive_root / "Mat 11.1 26-2" / "Mat 11.1 26-2.md"
     active_plan = unterricht_dir / "Mat 11.1 26-2" / "Mat 11.1 26-2.md"
-    assert is_archived_course_path(archived_plan, unterricht_dir) is True
-    assert is_archived_course_path(active_plan, unterricht_dir) is False
+    assert is_archived_course_path(archived_plan, unterricht_dir, FILE_QUERIES) is True
+    assert is_archived_course_path(active_plan, unterricht_dir, FILE_QUERIES) is False

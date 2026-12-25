@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from kursplaner.core.ports.file_queries import FileQueries
+
 
 @dataclass(frozen=True)
 class CourseFileRelations:
@@ -29,9 +31,9 @@ def utc_timestamp() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def unique_sorted_paths(paths: list[Path]) -> tuple[Path, ...]:
-    """Normalize paths to unique absolute values with stable ordering."""
-    normalized = {path.expanduser().resolve() for path in paths}
+def unique_sorted_paths(paths: list[Path], queries: FileQueries) -> tuple[Path, ...]:
+    """Normalize paths to unique absolute values with stable ordering (resolved via *queries*)."""
+    normalized = {queries.real_path(path.expanduser()) for path in paths}
     return tuple(sorted(normalized, key=lambda item: str(item).lower()))
 
 

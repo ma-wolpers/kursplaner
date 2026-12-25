@@ -13,6 +13,7 @@ from kursplaner.core.flows.lesson_transfer_flow import LessonTransferFlow
 from kursplaner.core.flows.lzk_lesson_flow import LzkLessonFlow
 from kursplaner.core.flows.plan_lesson_flow import PlanLessonFlow
 from kursplaner.core.flows.school_wide_cancellation_flow import SchoolWideCancellationFlow
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import KompetenzGraphRepository, LessonIndexRepository, PlanRepository
 from kursplaner.core.ports.settings_document import SchoolWideCancellationsStore
 from kursplaner.core.usecases.action_button_state_usecase import ActionButtonStateUseCase
@@ -168,6 +169,8 @@ class GuiDependencies:
     """
 
     max_history: int
+    file_queries: FileQueries
+    """Dateisystem-Abfragen (Kern-Port) für die wenigen GUI-Stellen, die Domänenfunktionen aufrufen."""
     plan_repo: PlanRepository
     list_lessons_usecase: ListLessonsUseCase
     load_plan_detail_usecase: LoadPlanDetailUseCase
@@ -286,6 +289,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
     settings = build_settings_stores(program_root)
     preferences = settings.ui_preferences
     workspace = settings.path_values.workspace
+    file_queries = settings.file_queries
     plan_repo = FileSystemPlanRepository()
     calendar_repo = FileSystemCalendarRepository()
     lesson_repo = FileSystemLessonRepository()
@@ -305,10 +309,15 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
         next_unit_global_cutoff_enabled_provider=preferences.next_unit_global_cutoff_enabled,
         next_unit_global_cutoff_time_provider=preferences.load_next_unit_cutoff_time,
+        file_queries=file_queries,
     )
-    list_lessons_usecase = ListLessonsUseCase(plan_repo=plan_repo, plan_overview_query=plan_overview_query)
-    load_plan_detail_usecase = LoadPlanDetailUseCase(plan_repo=plan_repo, lesson_repo=lesson_repo, ub_repo=ub_repo)
-    plan_commands = PlanCommandsUseCase(lesson_repo=lesson_repo)
+    list_lessons_usecase = ListLessonsUseCase(
+        plan_repo=plan_repo, plan_overview_query=plan_overview_query, file_queries=file_queries
+    )
+    load_plan_detail_usecase = LoadPlanDetailUseCase(
+        plan_repo=plan_repo, lesson_repo=lesson_repo, ub_repo=ub_repo, file_queries=file_queries
+    )
+    plan_commands = PlanCommandsUseCase(lesson_repo=lesson_repo, file_queries=file_queries)
     lesson_commands = LessonCommandsUseCase(lesson_repo=lesson_repo)
     lesson_edit = LessonEditUseCase(lesson_repo=lesson_repo)
     lesson_transfer = LessonTransferUseCase(
@@ -323,6 +332,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         lesson_commands=lesson_commands,
         plan_repo=plan_repo,
         lesson_transfer=lesson_transfer,
+        file_queries=file_queries,
     )
     lzk_lesson_flow = LzkLessonFlow(convert_to_lzk=convert_to_lzk)
     plan_regular_lesson = PlanRegularLessonUseCase(
@@ -332,6 +342,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         lesson_transfer=lesson_transfer,
         subject_sources=subject_sources,
         lesson_context_query=lesson_context_query,
+        file_queries=file_queries,
     )
     plan_lesson_flow = PlanLessonFlow(plan_regular_lesson=plan_regular_lesson)
     unit_warnings_usecase = UnitWarningsUseCase(lesson_repo=lesson_repo, lesson_edit=lesson_edit)
@@ -342,12 +353,14 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         lesson_file_repo=lesson_file_repo,
         ub_repo=ub_repo,
         unit_warnings=unit_warnings_usecase,
+        file_queries=file_queries,
     )
     convert_to_hospitation = ConvertToHospitationUseCase(
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
         lesson_commands=lesson_commands,
         lesson_transfer=lesson_transfer,
+        file_queries=file_queries,
     )
     paste_lesson = PasteLessonUseCase(
         lesson_repo=lesson_repo,
@@ -355,25 +368,32 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         plan_commands=plan_commands,
         lesson_transfer=lesson_transfer,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     lesson_transfer_flow = LessonTransferFlow(paste_lesson=paste_lesson)
 
     command_repo = FileSystemCommandRepository()
-    command_executor = CommandExecutorUseCase(command_repo=command_repo)
+    command_executor = CommandExecutorUseCase(command_repo=command_repo, file_queries=file_queries)
     history_usecase = HistoryUseCase(
         command_executor=command_executor,
         max_history=max_history,
+        file_queries=file_queries,
     )
-    tracked_write_usecase = TrackedWriteUseCase(history_usecase=history_usecase)
-    rebuild_plan_index = RebuildPlanIndexUseCase(plan_repo=plan_repo)
-    rebuild_subject_source_index = RebuildSubjectSourceIndexUseCase(subject_source_repo=subject_source_repo)
+    tracked_write_usecase = TrackedWriteUseCase(history_usecase=history_usecase, file_queries=file_queries)
+    rebuild_plan_index = RebuildPlanIndexUseCase(plan_repo=plan_repo, file_queries=file_queries)
+    rebuild_subject_source_index = RebuildSubjectSourceIndexUseCase(
+        subject_source_repo=subject_source_repo, file_queries=file_queries
+    )
     rebuild_lesson_index = RebuildLessonIndexUseCase(lesson_index_repo=lesson_index_repo)
     invalidate_lesson_index = InvalidateLessonIndexUseCase(lesson_index_repo=lesson_index_repo)
-    repair_lesson_yaml_frontmatter_usecase = RepairLessonYamlFrontmatterUseCase(lesson_repo=lesson_repo)
+    repair_lesson_yaml_frontmatter_usecase = RepairLessonYamlFrontmatterUseCase(
+        lesson_repo=lesson_repo, file_queries=file_queries
+    )
     invalidate_repository_caches = InvalidateRepositoryCachesUseCase(
         plan_repo=plan_repo,
         subject_source_repo=subject_source_repo,
         kompetenzgraph_repo=kompetenzgraph_repo,
+        file_queries=file_queries,
     )
     load_kompetenz_graph_usecase = (
         LoadKompetenzGraphUseCase(kompetenzgraph_repo=kompetenzgraph_repo) if KOMPETENZGRAPH_YAML_AVAILABLE else None
@@ -398,36 +418,42 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         lesson_repo=lesson_repo,
         lesson_file_repo=lesson_file_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     rename_linked_file_for_row = RenameLinkedFileForRowUseCase(
         plan_repo=plan_repo,
         lesson_transfer=lesson_transfer,
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     move_selected_columns = MoveSelectedColumnsUseCase(
         plan_repo=plan_repo,
         plan_commands=plan_commands,
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     action_button_state_usecase = ActionButtonStateUseCase(
         move_selected_columns=move_selected_columns,
+        file_queries=file_queries,
     )
     # expose rename usecase to adapters
     find_markdown_for_selected = FindMarkdownForSelectedUseCase(
         plan_repo=plan_repo,
         lesson_transfer=lesson_transfer,
+        file_queries=file_queries,
     )
     restore_selected_from_cancel = RestoreSelectedFromCancelUseCase(
         plan_repo=plan_repo,
         plan_commands=plan_commands,
     )
-    row_display_mode_usecase = RowDisplayModeUseCase()
+    row_display_mode_usecase = RowDisplayModeUseCase(file_queries=file_queries)
     column_visibility_projection_usecase = ColumnVisibilityProjectionUseCase()
     sync_ub_development_focus_usecase = SyncUbDevelopmentFocusUseCase(
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     save_cell_value = SaveCellValueUseCase(
         lesson_edit=lesson_edit,
@@ -435,6 +461,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         lesson_transfer=lesson_transfer,
         row_display_mode_usecase=row_display_mode_usecase,
         sync_ub_development_focus_usecase=sync_ub_development_focus_usecase,
+        file_queries=file_queries,
     )
     path_settings_usecase = PathSettingsUseCase(settings.path_values)
     create_plan_usecase = CreatePlanUseCase(
@@ -534,7 +561,9 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         else None
     )
     export_expected_horizon_pdf_usecase = (
-        ExportExpectedHorizonUseCase(renderer=ExpectedHorizonPdfRenderer(), publisher=export_publisher)
+        ExportExpectedHorizonUseCase(
+            renderer=ExpectedHorizonPdfRenderer(), publisher=export_publisher, file_queries=file_queries
+        )
         if REPORTLAB_AVAILABLE
         else None
     )
@@ -543,6 +572,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         renderer=ExpectedHorizonMarkdownRenderer(),
         publisher=export_publisher,
         existing_reader=expected_horizon_reader,
+        file_queries=file_queries,
     )
     expected_horizon_topic_query_usecase = ExpectedHorizonTopicQueryUseCase()
     export_lzk_expected_horizon_usecase = (
@@ -551,6 +581,7 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
             export_markdown_usecase=export_expected_horizon_markdown_usecase,
             export_pdf_usecase=export_expected_horizon_pdf_usecase,
             topic_query=expected_horizon_topic_query_usecase,
+            file_queries=file_queries,
         )
         if export_expected_horizon_pdf_usecase is not None
         else None
@@ -560,50 +591,59 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         if REPORTLAB_AVAILABLE
         else None
     )
-    cleanup_lzk_expected_horizon_links_usecase = CleanupLzkExpectedHorizonLinksUseCase(lesson_repo=lesson_repo)
-    migrate_oberthema_list_usecase = MigrateOberthemaListUseCase(lesson_repo=lesson_repo)
+    cleanup_lzk_expected_horizon_links_usecase = CleanupLzkExpectedHorizonLinksUseCase(
+        lesson_repo=lesson_repo, file_queries=file_queries
+    )
+    migrate_oberthema_list_usecase = MigrateOberthemaListUseCase(lesson_repo=lesson_repo, file_queries=file_queries)
     reconcile_plan_topic_links_usecase = ReconcilePlanTopicLinksUseCase(plan_repo=plan_repo)
-    sync_unit_errors_usecase = SyncUnitErrorsUseCase(lesson_repo=lesson_repo)
+    sync_unit_errors_usecase = SyncUnitErrorsUseCase(lesson_repo=lesson_repo, file_queries=file_queries)
     daily_course_log_usecase = DailyCourseLogUseCase(
         plan_repo=plan_repo,
         lesson_repo=lesson_repo,
         archive=settings.daily_log_archive,
         workspace=workspace,
+        file_queries=file_queries,
     )
     daily_log_state_usecase = DailyLogStateUseCase(settings.app_state)
     mark_unit_as_ub_usecase = MarkUnitAsUbUseCase(
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     remove_unit_ub_link_usecase = RemoveUnitUbLinkUseCase(
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     reconcile_ub_overview_usecase = ReconcileUbOverviewUseCase(
         lesson_repo=lesson_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
     query_ub_achievements_usecase = QueryUbAchievementsUseCase(
         ub_repo=ub_repo,
         achievement_requirements_repo=FileSystemAchievementRequirementsRepository(),
         plan_repo=plan_repo,
         past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
+        file_queries=file_queries,
     )
     query_ub_plan_usecase = QueryUbPlanUseCase(
         ub_repo=ub_repo,
         plan_repo=plan_repo,
         past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
+        file_queries=file_queries,
     )
     load_last_ub_insights_usecase = LoadLastUbInsightsUseCase(
         ub_repo=ub_repo,
         past_cutoff_time_provider=preferences.load_ub_past_cutoff_time,
     )
     sync_lesson_folders_by_date_usecase = SyncLessonFoldersByDateUseCase(
-        lesson_repo=lesson_repo, lesson_file_repo=lesson_file_repo
+        lesson_repo=lesson_repo, lesson_file_repo=lesson_file_repo, file_queries=file_queries
     )
     archive_former_courses_usecase = ArchiveFormerCoursesUseCase(
         plan_repo=plan_repo,
         lesson_file_repo=lesson_file_repo,
+        file_queries=file_queries,
     )
     file_relation_registry_repo = FileSystemFileRelationRegistryRepository(settings.file_relation_registry_path)
     rebuild_file_relation_registry_usecase = RebuildFileRelationRegistryUseCase(
@@ -611,10 +651,12 @@ def build_gui_dependencies(program_root: Path, *, max_history: int = DEFAULT_MAX
         lesson_repo=lesson_repo,
         relation_registry_repo=file_relation_registry_repo,
         ub_repo=ub_repo,
+        file_queries=file_queries,
     )
 
     return GuiDependencies(
         max_history=max_history,
+        file_queries=file_queries,
         plan_repo=plan_repo,
         list_lessons_usecase=list_lessons_usecase,
         load_plan_detail_usecase=load_plan_detail_usecase,

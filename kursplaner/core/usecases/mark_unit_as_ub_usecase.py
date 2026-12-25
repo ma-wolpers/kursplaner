@@ -18,6 +18,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     with_ub_observation_focus,
 )
 from kursplaner.core.domain.wiki_links import build_wiki_link
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, UbRepository
 from kursplaner.core.ports.storage_errors import UB_FOLDER_MISSING_MESSAGE
 from kursplaner.core.usecases.ub_files import existing_ub_path
@@ -39,8 +40,13 @@ class MarkUnitAsUbResult:
 class MarkUnitAsUbUseCase:
     """Erstellt/aktualisiert UB-Markdowns und verknuepft die Einheit-YAML."""
 
-    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository):
-        """Initialisiert den Use Case mit Port-basierten Repositoryabhaengigkeiten."""
+    def __init__(self, lesson_repo: LessonRepository, ub_repo: UbRepository, *, file_queries: FileQueries):
+        """Initialisiert den Use Case mit Port-basierten Repositoryabhaengigkeiten.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
         self.ub_repo = ub_repo
 
@@ -72,7 +78,7 @@ class MarkUnitAsUbUseCase:
             return MarkUnitAsUbResult(proceed=False, error_message=str(exc))
 
         lesson_path = self.lesson_repo.resolve_row_link_path(table, row_index)
-        if not isinstance(lesson_path, Path) or not lesson_path.exists() or not lesson_path.is_file():
+        if not isinstance(lesson_path, Path) or not self.file_queries.is_file(lesson_path):
             return MarkUnitAsUbResult(proceed=False, error_message="Keine verlinkte Einheit für die gewählte Zeile.")
 
         lesson = self.lesson_repo.load_lesson_yaml(lesson_path)
@@ -91,7 +97,7 @@ class MarkUnitAsUbUseCase:
             course_subject = normalize_course_subject(str(table.metadata.get("Kursfach", "")))
             bereich.append(course_subject)
 
-        ub_path = existing_ub_path(self.ub_repo, lesson_data)
+        ub_path = existing_ub_path(self.ub_repo, lesson_data, self.file_queries)
         if ub_path is None:
             desired_stem = build_ub_stem(date_text)
             ub_path = self.ub_repo.unique_ub_markdown_path(desired_stem)
@@ -101,7 +107,7 @@ class MarkUnitAsUbUseCase:
         # wird nicht überschrieben – der Fehler geht an die Nutzerin.
         body = new_ub_body()
         existing_yaml: dict[str, object] = {}
-        if ub_path.exists() and ub_path.is_file():
+        if self.file_queries.is_file(ub_path):
             existing_yaml, body = self.ub_repo.load_ub_markdown(ub_path)
 
         ub_yaml = with_ub_observation_focus(

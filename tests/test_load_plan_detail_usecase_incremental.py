@@ -15,6 +15,7 @@ from pathlib import Path
 from kursplaner.core.domain.plan_table import LessonYamlData, PlanTableData
 from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
+from tests.settings_test_support import FILE_QUERIES
 
 _METADATA = {"Lerngruppe": "[[GK blau-1]]"}
 
@@ -64,7 +65,7 @@ def _setup(
 
     links = [f"[[lesson_{i}]]" for i in range(num_rows)]
     table = _build_table(plan_path, links)
-    usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=repo)
+    usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=repo, file_queries=FILE_QUERIES)
     return usecase, table, repo, plan_dir
 
 
@@ -162,7 +163,7 @@ def test_incremental_rebuilds_all_rows_sharing_the_same_linked_file(tmp_path):
     _write_lesson(repo, plan_dir / "Einheiten" / "lesson_2.md", stundenthema="Thema 2")
 
     table = _build_table(plan_path, ["[[lesson_shared]]", "[[lesson_shared]]", "[[lesson_2]]"])
-    usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=repo)
+    usecase = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=repo, file_queries=FILE_QUERIES)
     baseline = usecase.build_day_columns(table)
 
     _write_lesson(repo, plan_dir / "Einheiten" / "lesson_shared.md", stundenthema="Aktualisiertes Thema")

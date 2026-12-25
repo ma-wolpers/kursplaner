@@ -19,6 +19,7 @@ from kursplaner.core.domain.unterrichtsbesuch_policy import (
     UB_STEPS_FIELD,
     ub_link_stem,
 )
+from kursplaner.core.ports.file_queries import FileQueries
 
 RowDef = tuple[str, str]
 
@@ -87,8 +88,13 @@ class RowDisplayModeUseCase:
     MODE_AUSFALL = KIND_AUSFALL
     MODE_HOSPITATION = KIND_HOSPITATION
 
-    def __init__(self) -> None:
-        """Initialisiert die statischen Modusdefinitionen."""
+    def __init__(self, *, file_queries: FileQueries) -> None:
+        """Initialisiert die statischen Modusdefinitionen.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self._definitions: dict[str, RowDisplayModeDefinition] = {
             self.MODE_UNTERRICHT: RowDisplayModeDefinition(
                 key=self.MODE_UNTERRICHT,
@@ -283,8 +289,7 @@ class RowDisplayModeUseCase:
                 seen[field_key][1].append(abbrev)
         return [(k, seen[k][0], " ".join(seen[k][1])) for k in order]
 
-    @staticmethod
-    def is_linked_day(day: DayColumn) -> bool:
+    def is_linked_day(self, day: DayColumn) -> bool:
         """Prüft, ob eine Spalte auf eine existierende, verlinkte Stunden-Datei zeigt.
 
         Einzige Quelle der Wahrheit für diese Prüfung; vorher unabhängig in
@@ -293,7 +298,7 @@ class RowDisplayModeUseCase:
         Tagen den Zeilenfilter umgehen konnte.
         """
         link_obj = day.link
-        return isinstance(link_obj, Path) and link_obj.exists() and link_obj.is_file()
+        return isinstance(link_obj, Path) and self.file_queries.is_file(link_obj)
 
     def is_editable(self, field_key: str, day: DayColumn, settings: "RowFilterSettings | None" = None) -> bool:
         """Ermittelt fachlich, ob ein Feld für eine Spalte editierbar sein darf.

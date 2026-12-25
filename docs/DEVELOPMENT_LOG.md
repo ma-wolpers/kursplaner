@@ -7,6 +7,15 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Etappe B, Kern: Abfrage-Port `FileQueries` über die Verdrahtung (2026-12-25, bw-gui-Plan 4.3, Nutzerentscheidung „Port über Verdrahtung“).**
+  - Port `core/ports/file_queries.py`, Implementierung `infrastructure/file_queries.py`; `build_settings_stores` baut ihn (`SettingsStores.file_queries`), Verdrahtung und `GuiDependencies` reichen ihn weiter.
+  - 39 Use-Cases mit Pflicht-Schlüsselwort `file_queries` (Docstrings ergänzt); zwölf `@staticmethod`s, die abfragen, sind jetzt Instanzmethoden (u. a. `LoadPlanDetailUseCase.rows_linking`, `RowDisplayModeUseCase.is_linked_day`, `PathSettingsUseCase.suggest_initial_dir`); die GUI ruft `rows_linking` über `gui_dependencies.load_plan_detail_usecase`.
+  - Domänenfunktionen mit `queries`-Parameter (Liste in ARCHITEKTUR_KERN §43); `DayColumn.link_is_file` vom bauenden Use-Case, `is_valid_unterricht_link` rein.
+  - `WorkspacePaths(root, queries)` (Port zählt nicht zum Wert), `resolve` → `to_path`; Aufrufer in Kern, Infrastruktur, CLI und `tools/` umgestellt.
+  - `_contains_markdown_files` fängt nur noch `StorageError` (vorher `except Exception`); die Kompetenz-Textsuche `StorageError` statt `OSError` – im Paket gibt es kein `except OSError` mehr.
+  - Zeilenfilter-Dialog baut keinen eigenen `RowDisplayModeUseCase` mehr, sondern bekommt `app.row_display_mode_usecase`; der Kompetenzgraph-Dialog bekommt `file_queries` für seinen Textsuch-Index.
+  - `file_signature.py` nach `infrastructure/` verschoben (Importzyklus `file_queries` ↔ `repositories`).
+  - Guard `query` im Paket 175 → 0; `tests/test_no_raw_file_io.py` auf `BINDING`; neuer `tests/test_file_queries_port.py`; Tests bauen Use-Cases mit `FILE_QUERIES` (`tests/settings_test_support.py`), die `DayColumn`-Fabrik fragt `link_is_file` echt ab.
 - [intern] **Etappe B, GUI und CLI: Abfragen über `bw_gui.files.query` (2026-12-25, bw-gui-Plan 4.3).** Alle Abfragen in 11 Adapter-Modulen (`exists`/`is_file`/`is_dir`/`resolve`, ein `stat` → `file_entry`); Guard `query` in `adapters/` 58 → 2 Fehlalarme (`workspace.resolve` in `planer_cli.py`, Kernteil). Tot und entfernt: `LessonConversionController.markdown_stems_from_folder` (Kopie der Fachquellen-Suche) und `find_named_child` (Ordnernamen-Suche, seit 2026-12-24 abgeschafft). Zeilenlimit §28 nachgeführt.
 - [intern] **Etappe B, Infrastruktur: Abfragen über die Fassade (2026-12-25, bw-gui-Plan 4.3).**
   - `storage.py` reicht `list_entries`, `find_files`, `real_path` (übersetzt) und `path_exists`/`is_file`/`is_dir` (werfen nie) weiter; braucht bw-gui `93ee6c0` (leerer Text ist kein Pfad, `real_path`) und `57a8884` (`Entry.ctime_ns`).

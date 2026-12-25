@@ -13,6 +13,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from kursplaner.core.domain.plan_table import PlanTableData  # noqa: E402
 from kursplaner.core.usecases.plan_overview_query_usecase import PlanOverviewQueryUseCase  # noqa: E402
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES  # noqa: E402
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository  # noqa: E402
 
 
@@ -61,7 +62,7 @@ def run_benchmark(rows: int, iterations: int) -> tuple[float, float]:
         table = _build_plan_table(root, rows)
 
         lesson_repo = FileSystemLessonRepository()
-        usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo)
+        usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, file_queries=STORAGE_FILE_QUERIES)
 
         start = time.perf_counter()
         for _ in range(iterations):

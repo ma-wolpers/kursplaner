@@ -4,6 +4,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.list_lessons_usecase import ListLessonsUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _FakePlanRepo:
@@ -46,7 +47,9 @@ def test_list_lessons_populates_grade_level_from_course_stufe(tmp_path):
     markdown_path = course_dir / "Mathe Kurs.md"
     table = _table(markdown_path, stufe="7")
 
-    usecase = ListLessonsUseCase(plan_repo=_FakePlanRepo([table]), plan_overview_query=_FakePlanOverviewQuery())
+    usecase = ListLessonsUseCase(
+        plan_repo=_FakePlanRepo([table]), plan_overview_query=_FakePlanOverviewQuery(), file_queries=FILE_QUERIES
+    )
     result = usecase.execute(tmp_path)
 
     assert len(result.lessons) == 1
@@ -59,7 +62,9 @@ def test_list_lessons_leaves_grade_level_none_for_missing_or_invalid_stufe(tmp_p
     markdown_path = course_dir / "Ohne Stufe.md"
     table = _table(markdown_path, stufe=None)
 
-    usecase = ListLessonsUseCase(plan_repo=_FakePlanRepo([table]), plan_overview_query=_FakePlanOverviewQuery())
+    usecase = ListLessonsUseCase(
+        plan_repo=_FakePlanRepo([table]), plan_overview_query=_FakePlanOverviewQuery(), file_queries=FILE_QUERIES
+    )
     result = usecase.execute(tmp_path)
 
     assert len(result.lessons) == 1

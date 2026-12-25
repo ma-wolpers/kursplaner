@@ -4,6 +4,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.lesson_files import DEFAULT_LESSON_SUFFIX, is_lesson_file
 from kursplaner.core.ports.storage_errors import StorageExistsError
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES
 from kursplaner.infrastructure.storage import (
     atomic_write_text,
     delete_file,
@@ -20,7 +21,7 @@ class FileSystemLessonFileRepository:
 
     def is_existing_markdown(self, path: Path) -> bool:
         """Prüft, ob ein Pfad auf eine existierende Stundendatei (``.md``/``.ebw``) zeigt."""
-        return is_lesson_file(path)
+        return is_lesson_file(path, STORAGE_FILE_QUERIES)
 
     def ensure_directory(self, path: Path) -> None:
         """Stellt sicher, dass ein Verzeichnis rekursiv existiert."""

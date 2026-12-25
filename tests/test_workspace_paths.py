@@ -19,29 +19,29 @@ from kursplaner.core.config.workspace_paths import WorkspacePaths
 from kursplaner.infrastructure.config import build_settings_stores
 from kursplaner.infrastructure.repositories.kompetenzkatalog_repository import FileSystemKompetenzkatalogRepository
 from kursplaner.infrastructure.storage import resource_path
-from tests.settings_test_support import memory_path_values
+from tests.settings_test_support import FILE_QUERIES, memory_path_values
 
 
 def test_workspace_is_two_levels_above_the_program_folder(tmp_path):
     program_root = tmp_path / "Code" / "kursplaner"
 
-    assert WorkspacePaths.for_program_root(program_root).root == tmp_path
+    assert WorkspacePaths.for_program_root(program_root, FILE_QUERIES).root == tmp_path
 
 
 def test_values_inside_the_workspace_are_stored_relative_and_resolve_back(tmp_path):
-    workspace = WorkspacePaths(tmp_path)
+    workspace = WorkspacePaths(tmp_path, FILE_QUERIES)
     target = tmp_path / "Vault" / "Kurse"
 
     stored = workspace.normalize(str(target))
 
     assert stored == "Vault/Kurse"
-    assert workspace.resolve(stored) == target.resolve()
+    assert workspace.to_path(stored) == target.resolve()
 
 
 def test_values_on_another_drive_keep_their_drive(tmp_path):
-    workspace = WorkspacePaths(Path("Q:/arbeitsbereich"))
+    workspace = WorkspacePaths(Path("Q:/arbeitsbereich"), FILE_QUERIES)
 
-    assert workspace.resolve("__abs__/z/Kurse/Mathe") == Path("Z:/Kurse/Mathe").resolve()
+    assert workspace.to_path("__abs__/z/Kurse/Mathe") == Path("Z:/Kurse/Mathe").resolve()
     assert workspace.normalize("") == ""
 
 
@@ -54,7 +54,7 @@ def test_fresh_store_asks_for_every_path_except_the_optional_manifest():
     store = memory_path_values()
     values = store.load_values()
 
-    issues = validate_paths(get_managed_paths(values, store.workspace), values)
+    issues = validate_paths(get_managed_paths(values, store.workspace), store.workspace.queries, values)
 
     asked = {issue.key for issue in issues}
     assert UNTERRICHT_DIR_KEY in asked and CALENDAR_DIR_KEY in asked
@@ -79,5 +79,5 @@ def test_settings_files_live_under_the_program_folder_config(tmp_path):
     config = program_root / "config"
     assert stores.file_relation_registry_path == config / "file_relation_registry.json"
     assert stores.kompetenzgraph_cache_path == config / "kompetenzgraph_cache.json"
-    assert stores.path_values.workspace == WorkspacePaths(tmp_path)
+    assert stores.path_values.workspace == WorkspacePaths(tmp_path, FILE_QUERIES)
     assert not config.exists()  # gebaut wird ohne Dateizugriff

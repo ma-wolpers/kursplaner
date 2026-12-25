@@ -10,6 +10,7 @@ from kursplaner.core.domain.lesson_yaml_policy import LIST_FIELDS
 from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date, read_yaml_oberthema
 from kursplaner.core.domain.wiki_links import wiki_link_display_text
 from kursplaner.core.ports.daily_log_archive import DailyLogArchive
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository
 from kursplaner.core.ports.storage_errors import StorageExistsError
 
@@ -52,6 +53,8 @@ class DailyCourseLogUseCase:
         lesson_repo: LessonRepository,
         archive: DailyLogArchive,
         workspace: WorkspacePaths,
+        *,
+        file_queries: FileQueries,
     ):
         """Initialisiert den Use Case mit Port-basierten Repositories.
 
@@ -60,7 +63,9 @@ class DailyCourseLogUseCase:
             lesson_repo: Liefert die Einheiten-Daten.
             archive: Ablage der Tageslogs (eine Datei pro Tag, nie überschrieben).
             workspace: Bezug der im Log relativ gespeicherten Pfade.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.lesson_repo = lesson_repo
         self._archive = archive
@@ -122,7 +127,9 @@ class DailyCourseLogUseCase:
         try:
             from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
 
-            day_columns = LoadPlanDetailUseCase(self.plan_repo, self.lesson_repo).build_day_columns(table)
+            day_columns = LoadPlanDetailUseCase(
+                self.plan_repo, self.lesson_repo, file_queries=self.file_queries
+            ).build_day_columns(table)
         except Exception:
             return []
 
@@ -156,10 +163,9 @@ class DailyCourseLogUseCase:
 
         return units
 
-    @staticmethod
-    def _safe_relative(path: Path, base_dir: Path) -> str:
+    def _safe_relative(self, path: Path, base_dir: Path) -> str:
         try:
-            return str(path.resolve().relative_to(base_dir.resolve()))
+            return str(self.file_queries.real_path(path).relative_to(self.file_queries.real_path(base_dir)))
         except Exception:
             return str(path)
 

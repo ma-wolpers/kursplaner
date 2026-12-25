@@ -30,6 +30,7 @@ class RowFilterDialog(ScrollablePopupWindow):
         master,
         *,
         current: RowFilterSettings,
+        use_case: RowDisplayModeUseCase,
         theme_key: str | None = None,
     ) -> None:
         """Initialisiert den Dialog und baut die UI auf.
@@ -38,6 +39,8 @@ class RowFilterDialog(ScrollablePopupWindow):
             master: Elternfenster für den modalen Dialog.
             current: Aktuell aktive ``RowFilterSettings``; Checkboxen werden
                 daraus vorbelegt (fehlende Felder → Standard-Moduszugehörigkeit).
+            use_case: Modus-Definitionen der App (``app.row_display_mode_usecase``,
+                aus der Verdrahtung; der Dialog baut keinen eigenen).
             theme_key: Optionaler Theme-Name; ``None`` übernimmt das Parent-Theme.
         """
         super().__init__(
@@ -48,7 +51,7 @@ class RowFilterDialog(ScrollablePopupWindow):
             theme_key=theme_key,
         )
         self.result: RowFilterSettings | None = None
-        self._use_case = RowDisplayModeUseCase()
+        self._use_case = use_case
         self._mode_order = [mode_def.key for mode_def in self._use_case.available_modes()]
         self._vars: dict[tuple[str, str], ui.BooleanVar] = {}
         self._grid_widgets: dict[tuple[int, int], Checkbox] = {}
@@ -186,6 +189,7 @@ def ask_row_filter(
     master,
     *,
     current: RowFilterSettings,
+    use_case: RowDisplayModeUseCase,
     theme_key: str | None = None,
 ) -> RowFilterSettings | None:
     """Öffnet den Zeilenfelder-Dialog modal und gibt bestätigte Settings zurück.
@@ -193,12 +197,13 @@ def ask_row_filter(
     Args:
         master: Elternfenster.
         current: Aktuell aktive ``RowFilterSettings``.
+        use_case: Modus-Definitionen der App (``app.row_display_mode_usecase``).
         theme_key: Optionaler Theme-Name.
 
     Returns:
         Die neuen ``RowFilterSettings`` wenn der Nutzer „Übernehmen" geklickt hat,
         sonst ``None``.
     """
-    dialog = RowFilterDialog(master, current=current, theme_key=theme_key)
+    dialog = RowFilterDialog(master, current=current, use_case=use_case, theme_key=theme_key)
     dialog.wait_window()
     return dialog.result

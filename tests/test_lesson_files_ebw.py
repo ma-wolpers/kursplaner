@@ -21,6 +21,7 @@ from kursplaner.infrastructure.repositories.plan_table_file_repository import (
     load_linked_lesson_yaml,
     save_linked_lesson_yaml,
 )
+from tests.settings_test_support import FILE_QUERIES
 
 LESSON = "---\nStundentyp: Unterricht\nDauer: 2\nStundenthema: Brüche\ndocument_type: kurzentwurf\n---\n#einstieg\nS> Hallo\n"
 
@@ -53,9 +54,9 @@ def test_suffix_helpers(tmp_path):
     _lesson(tmp_path, "cd34ef.md")
     _lesson(tmp_path, "notiz.txt")
 
-    assert is_lesson_file(ebw) and not is_lesson_file(tmp_path / "notiz.txt")
-    assert [p.name for p in list_lesson_files(tmp_path)] == ["ab12cd.ebw", "cd34ef.md"]
-    assert lesson_stems(tmp_path) == {"ab12cd", "cd34ef"}
+    assert is_lesson_file(ebw, FILE_QUERIES) and not is_lesson_file(tmp_path / "notiz.txt", FILE_QUERIES)
+    assert [p.name for p in list_lesson_files(tmp_path, FILE_QUERIES)] == ["ab12cd.ebw", "cd34ef.md"]
+    assert lesson_stems(tmp_path, FILE_QUERIES) == {"ab12cd", "cd34ef"}
     assert (
         strip_lesson_suffix("x.EBW") == "x"
         and strip_lesson_suffix("x.md") == "x"
@@ -65,11 +66,11 @@ def test_suffix_helpers(tmp_path):
 
 def test_resolve_prefers_md_then_ebw(tmp_path):
     _lesson(tmp_path, "a.ebw")
-    assert resolve_lesson_file(tmp_path, "a").name == "a.ebw"
+    assert resolve_lesson_file(tmp_path, "a", FILE_QUERIES).name == "a.ebw"
     _lesson(tmp_path, "a.md")
-    assert resolve_lesson_file(tmp_path, "a").name == "a.md"
-    assert resolve_lesson_file(tmp_path, "a.ebw").name == "a.ebw"
-    assert resolve_lesson_file(tmp_path, "fehlt") is None
+    assert resolve_lesson_file(tmp_path, "a", FILE_QUERIES).name == "a.md"
+    assert resolve_lesson_file(tmp_path, "a.ebw", FILE_QUERIES).name == "a.ebw"
+    assert resolve_lesson_file(tmp_path, "fehlt", FILE_QUERIES) is None
 
 
 def test_plan_row_link_resolves_ebw_in_einheiten_and_alteinheiten(tmp_path):

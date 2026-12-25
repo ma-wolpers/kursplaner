@@ -16,6 +16,7 @@ from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseC
 from kursplaner.core.usecases.repair_lesson_yaml_frontmatter_usecase import RepairLessonYamlFrontmatterUseCase
 from kursplaner.core.usecases.sync_unit_errors_usecase import SyncUnitErrorsUseCase
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
+from tests.settings_test_support import FILE_QUERIES
 
 _VALID = '---\nStundentyp: Unterricht\nDauer: 2\nStundenthema: "Brüche"\n---\n\n# Ideen\nText\n'
 _NO_HEAD = "# Nur Notizen\nkein YAML\n"
@@ -50,13 +51,13 @@ def _plan(tmp_path: Path, texts: dict[str, str | None]) -> tuple[PlanTableData, 
 
 
 def _usecase() -> LoadPlanDetailUseCase:
-    return LoadPlanDetailUseCase(plan_repo=None, lesson_repo=FileSystemLessonRepository())
+    return LoadPlanDetailUseCase(plan_repo=None, lesson_repo=FileSystemLessonRepository(), file_queries=FILE_QUERIES)
 
 
 def _load_course(table: PlanTableData) -> list:
     """Wie `load_selected_table`: schreibfrei laden, ``fehler`` abgleichen, bei Änderung neu laden."""
     day_columns = _usecase().build_day_columns(table)
-    if SyncUnitErrorsUseCase(FileSystemLessonRepository()).execute(day_columns).written:
+    if SyncUnitErrorsUseCase(FileSystemLessonRepository(), file_queries=FILE_QUERIES).execute(day_columns).written:
         day_columns = _usecase().build_day_columns(table)
     return day_columns
 
@@ -164,7 +165,7 @@ def test_plan_loading_itself_never_writes(tmp_path):
 def test_sync_reports_nothing_for_a_consistent_course(tmp_path):
     table, _units = _plan(tmp_path, {"aa11aa": _VALID, "bb22bb": _NO_DAUER})
     _load_course(table)
-    sync = SyncUnitErrorsUseCase(FileSystemLessonRepository())
+    sync = SyncUnitErrorsUseCase(FileSystemLessonRepository(), file_queries=FILE_QUERIES)
 
     assert sync.execute(_usecase().build_day_columns(table)).written == ()
 
@@ -176,7 +177,7 @@ def test_repair_of_file_without_head_needs_type_and_keeps_body(tmp_path):
     table, units = _plan(tmp_path, {"aa11aa": _NO_HEAD})
     path = units / "aa11aa.md"
     _load_course(table)
-    repair = RepairLessonYamlFrontmatterUseCase(FileSystemLessonRepository())
+    repair = RepairLessonYamlFrontmatterUseCase(FileSystemLessonRepository(), file_queries=FILE_QUERIES)
 
     assert repair.existing_type(path) is None
     with pytest.raises(RuntimeError):
@@ -195,7 +196,7 @@ def test_repair_keeps_existing_keys_and_type(tmp_path):
     table, units = _plan(tmp_path, {"aa11aa": _NO_DAUER})
     path = units / "aa11aa.md"
     _load_course(table)
-    repair = RepairLessonYamlFrontmatterUseCase(FileSystemLessonRepository())
+    repair = RepairLessonYamlFrontmatterUseCase(FileSystemLessonRepository(), file_queries=FILE_QUERIES)
 
     assert repair.existing_type(path) == "LZK"
     repair.execute(lesson_path=path, stundentyp="Unterricht")

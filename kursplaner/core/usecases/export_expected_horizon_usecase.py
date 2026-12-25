@@ -21,6 +21,7 @@ from kursplaner.core.domain.plan_table import PlanTableData, parse_plan_row_date
 from kursplaner.core.domain.wiki_links import strip_wiki_link, wiki_link_display_text
 from kursplaner.core.ports.expected_horizon import ExistingExpectedHorizonReaderPort
 from kursplaner.core.ports.export_publisher import ExportPublisher
+from kursplaner.core.ports.file_queries import FileQueries
 
 __all__ = [
     "ExpectedHorizonDocument",
@@ -102,6 +103,8 @@ class ExportExpectedHorizonUseCase:
         renderer: ExpectedHorizonRendererPort,
         publisher: ExportPublisher,
         existing_reader: ExistingExpectedHorizonReaderPort | None = None,
+        *,
+        file_queries: FileQueries,
     ):
         """Initialisiert den Export mit Renderer, Publisher und optionalem Leser für die Merge-Quelle.
 
@@ -110,7 +113,9 @@ class ExportExpectedHorizonUseCase:
             publisher: Schreibt die Datei an das Ziel (Sperr-Prüfung, atomar, ggf. Öffnen).
             existing_reader: Nur für Formate mit Bewertungsspalten (Markdown):
                 liest eine bestehende KH-Datei, deren AFB/Aufg/Pkte übernommen werden.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self._renderer = renderer
         self._publisher = publisher
         self._existing_reader = existing_reader
@@ -211,8 +216,8 @@ class ExportExpectedHorizonUseCase:
                     lines_by_topic.setdefault(topic, []).extend(cls._lines_for_day(day, goals))
         return tuple(ExpectedHorizonSection(topic, tuple(lines)) for topic, lines in lines_by_topic.items())
 
-    @staticmethod
     def default_adhoc_output_path(
+        self,
         table: PlanTableData,
         *,
         topics: Sequence[str],
@@ -226,7 +231,7 @@ class ExportExpectedHorizonUseCase:
         `expected_horizon_files.default_adhoc_horizon_filename`).
         """
         name = default_adhoc_horizon_filename(topics, cutoff_date=cutoff.day, created_at=now, extension=extension)
-        return table.markdown_path.parent.resolve() / name
+        return self.file_queries.real_path(table.markdown_path.parent) / name
 
     def execute(
         self,

@@ -6,6 +6,7 @@ from kursplaner.core.domain.course_lifecycle import is_archived_course_path
 from kursplaner.core.domain.models import LessonOverviewItem, ListLessonsResult
 from kursplaner.core.domain.warning_marker import warning_text
 from kursplaner.core.domain.yaml_registry import parse_stufe
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import PlanRepository
 from kursplaner.core.usecases.plan_overview_query_usecase import PlanOverviewQueryUseCase
 
@@ -20,13 +21,17 @@ class ListLessonsUseCase:
     markierbare Overview-Items mit `load_error` zurück.
     """
 
-    def __init__(self, plan_repo: PlanRepository, plan_overview_query: PlanOverviewQueryUseCase):
+    def __init__(
+        self, plan_repo: PlanRepository, plan_overview_query: PlanOverviewQueryUseCase, *, file_queries: FileQueries
+    ):
         """Initialisiert den Übersicht-Use-Case mit injizierter Query-Abhängigkeit.
 
         Args:
             plan_repo: Port für Zugriff auf verfügbare Plan-Markdown-Dateien.
             plan_overview_query: Read-Use-Case zur Berechnung der Kennzahlen je Plan.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.plan_overview_query = plan_overview_query
 
@@ -36,13 +41,13 @@ class ListLessonsUseCase:
         Auch bei Fehlern einzelner Unterrichtsdateien wird der Rest vollständig
         geladen; fehlerhafte Einträge bleiben sichtbar und erhalten Markertext.
         """
-        if not base_dir.exists() or not base_dir.is_dir():
+        if not self.file_queries.is_dir(base_dir):
             return ListLessonsResult(lessons=[], warnings=[])
 
         items: list[LessonOverviewItem] = []
         warnings: list[str] = []
         for markdown in self.plan_repo.list_plan_markdown_files(base_dir):
-            is_archived = is_archived_course_path(markdown, base_dir)
+            is_archived = is_archived_course_path(markdown, base_dir, self.file_queries)
             try:
                 table = self.plan_repo.load_plan_table(markdown)
             except Exception as exc:

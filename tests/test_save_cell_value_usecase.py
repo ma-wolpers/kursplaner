@@ -3,6 +3,7 @@ from typing import Any, cast
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.ports.storage_errors import UB_FOLDER_MISSING_MESSAGE, UbFolderMissingError
 from kursplaner.core.usecases.save_cell_value_usecase import SaveCellValueResult, SaveCellValueUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 
 class _LessonEditStub:
@@ -80,6 +81,7 @@ def test_execute_ub_steps_saves_only_that_list(tmp_path):
         lesson_transfer=cast(Any, _LessonTransferStub()),
         row_display_mode_usecase=cast(Any, _RowDisplayModeStub()),
         sync_ub_development_focus_usecase=cast(Any, ub_sync),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(
@@ -123,6 +125,7 @@ def test_execute_ub_resources_fails_cleanly_when_no_ub_link(tmp_path):
         lesson_transfer=cast(Any, _LessonTransferStub()),
         row_display_mode_usecase=cast(Any, _RowDisplayModeStub()),
         sync_ub_development_focus_usecase=cast(Any, ub_sync),
+        file_queries=FILE_QUERIES,
     )
 
     result = usecase.execute(
@@ -163,6 +166,7 @@ def _save_observation_focus(tmp_path, ub_sync: _UbSyncStub) -> tuple[SaveCellVal
         lesson_transfer=cast(Any, _LessonTransferStub()),
         row_display_mode_usecase=cast(Any, _RowDisplayModeStub()),
         sync_ub_development_focus_usecase=cast(Any, ub_sync),
+        file_queries=FILE_QUERIES,
     )
     result = usecase.execute(
         table=table,

@@ -9,6 +9,7 @@ from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
 from kursplaner.core.usecases.plan_overview_query_usecase import PlanOverviewQueryUseCase
 from kursplaner.infrastructure.repositories.markdown_repositories import FileSystemLessonRepository
+from tests.settings_test_support import FILE_QUERIES
 
 NOW = datetime(2026, 11, 10, 7, 0)
 
@@ -55,8 +56,10 @@ def _table(tmp_path: Path) -> PlanTableData:
 def test_day_column_data_gives_identical_summary_to_disk_read(tmp_path):
     table = _table(tmp_path)
     lesson_repo = FileSystemLessonRepository()
-    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, now_provider=lambda: NOW)
-    day_columns = LoadPlanDetailUseCase(plan_repo=None, lesson_repo=lesson_repo).build_day_columns(table)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=lesson_repo, now_provider=lambda: NOW, file_queries=FILE_QUERIES)
+    day_columns = LoadPlanDetailUseCase(
+        plan_repo=None, lesson_repo=lesson_repo, file_queries=FILE_QUERIES
+    ).build_day_columns(table)
 
     from_disk = usecase.summarize_plan(table)
     from_columns = usecase.summarize_plan(table, lessons_by_row={day.row_index: day.yaml for day in day_columns})
@@ -73,7 +76,7 @@ def test_lessons_by_row_avoids_reading_lesson_files(tmp_path):
         def load_lessons_for_rows(self, *_args, **_kwargs):
             raise AssertionError("darf mit lessons_by_row nicht von der Platte lesen")
 
-    usecase = PlanOverviewQueryUseCase(lesson_repo=_NoDiskRepo(), now_provider=lambda: NOW)
+    usecase = PlanOverviewQueryUseCase(lesson_repo=_NoDiskRepo(), now_provider=lambda: NOW, file_queries=FILE_QUERIES)
 
     theme, *_rest = usecase.summarize_plan(table, lessons_by_row={1: {"Stundenthema": "Aus dem Speicher"}})
 

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.plan_table import COLUMN_DATUM, PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.ub_redating import redate_ub_of_unit, ub_files_of_unit
@@ -37,8 +38,15 @@ class MoveSelectedColumnsUseCase:
         plan_commands: PlanCommandsUseCase,
         lesson_repo: LessonRepository,
         ub_repo: UbRepository,
+        *,
+        file_queries: FileQueries,
     ):
-        """Initialisiert Move-Use-Case mit Tauschlogik, Planpersistenz und UB-Umdatierung."""
+        """Initialisiert Move-Use-Case mit Tauschlogik, Planpersistenz und UB-Umdatierung.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.plan_commands = plan_commands
         self.lesson_repo = lesson_repo
@@ -49,7 +57,7 @@ class MoveSelectedColumnsUseCase:
         found = []
         for row in rows:
             link = self.lesson_repo.resolve_row_link_path(table, row)
-            if isinstance(link, Path) and link.is_file():
+            if isinstance(link, Path) and self.file_queries.is_file(link):
                 found.append((row, link))
         return found
 
@@ -58,7 +66,7 @@ class MoveSelectedColumnsUseCase:
         return tuple(
             path
             for _row, link in self._unit_paths(table, (row_a, row_b))
-            for path in ub_files_of_unit(self.lesson_repo, self.ub_repo, link)
+            for path in ub_files_of_unit(self.lesson_repo, self.ub_repo, link, self.file_queries)
         )
 
     def _redate_ubs(self, table: PlanTableData, rows: tuple[int, ...]) -> tuple[Path, ...]:
@@ -72,6 +80,7 @@ class MoveSelectedColumnsUseCase:
                 ub_repo=self.ub_repo,
                 lesson_path=link,
                 date_text=date_text,
+                queries=self.file_queries,
             )
             if ub_path is not None:
                 written.append(ub_path)

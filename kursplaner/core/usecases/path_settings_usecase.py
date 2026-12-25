@@ -54,7 +54,7 @@ class PathSettingsUseCase:
 
     def resolve_value(self, raw: str) -> Path:
         """Löst einen gespeicherten oder eingegebenen Pfadwert absolut auf (relativ zum Arbeitsbereich)."""
-        return self.workspace.resolve(raw)
+        return self.workspace.to_path(raw)
 
     def to_managed_paths(self, values: dict[str, str] | None = None) -> ManagedPaths:
         """Konvertiert rohe Stringwerte in das typisierte `ManagedPaths`-Modell."""
@@ -62,7 +62,7 @@ class PathSettingsUseCase:
 
     def validate_values(self, values: dict[str, str]) -> list[PathIssue]:
         """Validiert Pfadwerte und liefert strukturierte Issues zurück."""
-        return validate_paths(get_managed_paths(values, self.workspace), values)
+        return validate_paths(get_managed_paths(values, self.workspace), self.workspace.queries, values)
 
     @staticmethod
     def path_field_definitions() -> tuple[PathFieldDefinition, ...]:
@@ -79,12 +79,12 @@ class PathSettingsUseCase:
         issues = self.validate_values(values)
         return issues[0] if issues else None
 
-    @staticmethod
-    def suggest_initial_dir(problem_path: Path) -> str:
-        """Schlägt ein sinnvolles Startverzeichnis für Dateidialoge vor."""
-        if problem_path.exists() and problem_path.is_dir():
+    def suggest_initial_dir(self, problem_path: Path) -> str:
+        """Schlägt ein sinnvolles Startverzeichnis für Dateidialoge vor (Abfragen über den Arbeitsbereich)."""
+        queries = self.workspace.queries
+        if queries.is_dir(problem_path):
             return str(problem_path)
-        if problem_path.parent.exists() and problem_path.parent.is_dir():
+        if queries.is_dir(problem_path.parent):
             return str(problem_path.parent)
         return str(Path.home())
 

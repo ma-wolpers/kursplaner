@@ -298,6 +298,7 @@ class MainWindowActionController:
             initial_filter=initial_filter,
             compute_view_usecase=self.app.gui_dependencies.compute_kompetenz_graph_view_usecase,
             load_body_usecase=self.app.gui_dependencies.load_kompetenz_graph_body_usecase,
+            file_queries=self.app.gui_dependencies.file_queries,
             theme_key=self.app.theme_var.get(),
             import_target=target,
         )
@@ -308,6 +309,7 @@ class MainWindowActionController:
         settings = ask_row_filter(
             self.app,
             current=self.app.row_filter_settings,
+            use_case=self.app.row_display_mode_usecase,
             theme_key=self.app.theme_var.get(),
         )
         if settings is None:
@@ -418,7 +420,7 @@ class MainWindowActionController:
                 linked_paths.add(file_query.real_path(link))
 
         shadow_files: list[pathlib.Path] = []
-        for candidate in list_lesson_files(lesson_dir):
+        for candidate in list_lesson_files(lesson_dir, self.app.gui_dependencies.file_queries):
             resolved = file_query.real_path(candidate)
             if resolved in linked_paths:
                 continue

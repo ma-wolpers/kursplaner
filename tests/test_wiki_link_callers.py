@@ -15,6 +15,7 @@ from kursplaner.core.domain.yaml_registry import _is_valid_lerngruppe, _yaml_sca
 from kursplaner.core.usecases.lesson_transfer_usecase import LessonTransferUseCase
 from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
+from tests.settings_test_support import FILE_QUERIES
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,5 +84,5 @@ def test_transfer_appends_when_there_is_no_link():
 
 def test_restore_from_cancel_keeps_the_link_target_of_a_legacy_row():
     table = _table("Ausfall [[einheit|Bruchrechnung]]")
-    PlanCommandsUseCase(None).restore_from_cancel(table, 0)  # type: ignore[arg-type]
+    PlanCommandsUseCase(None, file_queries=FILE_QUERIES).restore_from_cancel(table, 0)  # type: ignore[arg-type]
     assert table.rows[0][2] == '`= link("einheit", [[einheit]].Stundenthema)`'

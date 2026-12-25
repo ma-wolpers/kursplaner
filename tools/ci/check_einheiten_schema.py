@@ -37,6 +37,7 @@ from kursplaner.core.domain.lesson_naming import is_random_lesson_stem  # noqa: 
 from kursplaner.core.domain.lesson_yaml_policy import ALL_LESSON_YAML_KEYS  # noqa: E402
 from kursplaner.core.domain.unit_status import UNIT_ERROR_KEY  # noqa: E402
 from kursplaner.core.domain.yaml_registry import LESSON_SCHEMA, parse_yaml_frontmatter  # noqa: E402
+from kursplaner.infrastructure.file_queries import STORAGE_FILE_QUERIES  # noqa: E402
 
 KNOWN_KEYS = ALL_LESSON_YAML_KEYS | {BLATTWERK_MARKER_KEY, UNIT_ERROR_KEY}
 """Alle Felder, die irgendein Stundentyp tragen darf, plus Blattwerk-Marker und Ladefehler-Key.
@@ -55,7 +56,11 @@ def lesson_files_under(root: Path) -> list[Path]:
     Returns:
         Sortierte Liste der Dateien.
     """
-    return sorted(path for path in root.rglob("*") if is_lesson_file(path) and is_lesson_dir_name(path.parent.name))
+    return sorted(
+        path
+        for path in root.rglob("*")
+        if is_lesson_file(path, STORAGE_FILE_QUERIES) and is_lesson_dir_name(path.parent.name)
+    )
 
 
 def check_lesson_file(path: Path) -> list[str]:

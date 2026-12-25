@@ -6,6 +6,7 @@ from pathlib import Path
 from kursplaner.core.domain.course_rhythm import parse_lesson_hours
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.domain.plan_table import PlanTableData
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonRepository, PlanRepository
 from kursplaner.core.usecases.lesson_commands_usecase import LessonCommandsUseCase
 from kursplaner.core.usecases.lesson_context_query_usecase import LessonContextQueryUseCase
@@ -75,6 +76,8 @@ class PlanRegularLessonUseCase:
         lesson_transfer: LessonTransferUseCase,
         subject_sources: SubjectSourcesUseCase,
         lesson_context_query: LessonContextQueryUseCase,
+        *,
+        file_queries: FileQueries,
     ):
         """Initialisiert den Ablauf zur Planung regulärer Unterrichtsstunden.
 
@@ -85,7 +88,9 @@ class PlanRegularLessonUseCase:
             lesson_transfer: Dateioperationen für Rename/Relink.
             subject_sources: Fachquellen-UseCase für Inhalte/Methodik-Auswahl.
             lesson_context_query: Query-UseCase für Planableitungen wie Oberthema.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.lesson_repo = lesson_repo
         self.lesson_commands = lesson_commands
         self.plan_repo = plan_repo
@@ -136,8 +141,7 @@ class PlanRegularLessonUseCase:
             methodik_options=methodik_options,
         )
 
-    @staticmethod
-    def has_existing_link(link: Path | None) -> bool:
+    def has_existing_link(self, link: Path | None) -> bool:
         """Prüft, ob ein gültiger und existierender Stundenlink vorliegt.
 
         Args:
@@ -146,7 +150,7 @@ class PlanRegularLessonUseCase:
         Returns:
             ``True`` bei vorhandener Datei.
         """
-        return isinstance(link, Path) and link.exists() and link.is_file()
+        return isinstance(link, Path) and self.file_queries.is_file(link)
 
     def resolve_existing_link(self, table: PlanTableData, row_index: int) -> Path | None:
         """Liest den aktuell verlinkten Stundenpfad der Zielzeile.

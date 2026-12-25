@@ -4,12 +4,13 @@ from kursplaner.adapters.gui.grid_renderer import GridRenderer
 from kursplaner.core.domain.day_column import DayColumn
 from kursplaner.core.usecases.row_display_mode_usecase import RowDisplayModeUseCase, RowFilterSettings
 from tests.day_column_factory import make_day_column
+from tests.settings_test_support import FILE_QUERIES
 
 
 def _make_app(field_mode_overrides: dict[str, frozenset[str]] | None = None) -> SimpleNamespace:
     return SimpleNamespace(
         row_filter_settings=RowFilterSettings(field_mode_overrides=field_mode_overrides or {}),
-        row_display_mode_usecase=RowDisplayModeUseCase(),
+        row_display_mode_usecase=RowDisplayModeUseCase(file_queries=FILE_QUERIES),
     )
 
 
@@ -166,7 +167,7 @@ def test_observation_focus_row_respects_filter_for_ub_day(tmp_path):
 
 
 def test_ausfallgrund_override_shows_reason_only_on_ausfall_days(tmp_path):
-    every_mode = frozenset(mode.key for mode in RowDisplayModeUseCase().available_modes())
+    every_mode = frozenset(mode.key for mode in RowDisplayModeUseCase(file_queries=FILE_QUERIES).available_modes())
     app = _make_app(field_mode_overrides={"Ausfallgrund": every_mode})
     renderer = GridRenderer(app)
 
@@ -175,21 +176,21 @@ def test_ausfallgrund_override_shows_reason_only_on_ausfall_days(tmp_path):
 
 
 def test_oberthema_is_editable_on_unlinked_unterricht_day():
-    use_case = RowDisplayModeUseCase()
+    use_case = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     day = _unlinked_day()
 
     assert use_case.is_editable("Oberthema", day) is True
 
 
 def test_oberthema_is_not_editable_on_unlinked_ausfall_day():
-    use_case = RowDisplayModeUseCase()
+    use_case = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     day = _unlinked_ausfall_day()
 
     assert use_case.is_editable("Oberthema", day) is False
 
 
 def test_ausfallgrund_is_never_editable():
-    use_case = RowDisplayModeUseCase()
+    use_case = RowDisplayModeUseCase(file_queries=FILE_QUERIES)
     day = _unlinked_ausfall_day()
 
     assert use_case.is_editable("Ausfallgrund", day) is False

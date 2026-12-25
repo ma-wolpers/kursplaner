@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import CommandRepository
 
 
@@ -35,12 +36,14 @@ class CommandExecutorUseCase:
     Die Klasse bündelt Anwendungslogik zwischen Domain-Regeln und Port-basiertem I/O.
     """
 
-    def __init__(self, command_repo: CommandRepository):
+    def __init__(self, command_repo: CommandRepository, *, file_queries: FileQueries):
         """Initialisiert den Command-Executor mit einem Port für Dateizugriffe.
 
         Args:
             command_repo: Port für das Lesen/Schreiben von Dateiinhalten.
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
         """
+        self.file_queries = file_queries
         self.command_repo = command_repo
 
     def capture(self, paths: list[Path]) -> dict[Path, str | None]:
@@ -53,7 +56,9 @@ class CommandExecutorUseCase:
             Mapping aus Dateipfad auf Dateiinhalt oder ``None`` bei nicht vorhandener Datei.
         """
         snapshot: dict[Path, str | None] = {}
-        unique = sorted({path.expanduser().resolve() for path in paths}, key=lambda item: str(item).lower())
+        unique = sorted(
+            {self.file_queries.real_path(path.expanduser()) for path in paths}, key=lambda item: str(item).lower()
+        )
         for path in unique:
             snapshot[path] = self.command_repo.read_file_content(path)
         return snapshot

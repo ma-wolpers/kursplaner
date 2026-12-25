@@ -5,6 +5,7 @@ from pathlib import Path
 
 from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.domain.unterrichtsbesuch_policy import ub_link_stem
+from kursplaner.core.ports.file_queries import FileQueries
 from kursplaner.core.ports.repositories import LessonFileRepository, LessonRepository, PlanRepository, UbRepository
 from kursplaner.core.usecases.plan_commands_usecase import PlanCommandsUseCase
 from kursplaner.core.usecases.ub_overview_builder import build_ub_overview_markdown
@@ -31,8 +32,15 @@ class ClearSelectedLessonUseCase:
         lesson_repo: LessonRepository,
         lesson_file_repo: LessonFileRepository,
         ub_repo: UbRepository,
+        *,
+        file_queries: FileQueries,
     ):
-        """Initialisiert Use Case mit Plan-Repository und Plan-Command-Funktionen."""
+        """Initialisiert Use Case mit Plan-Repository und Plan-Command-Funktionen.
+
+        Args:
+            file_queries: Dateisystem-Abfragen (Port, Prinzip F Etappe B).
+        """
+        self.file_queries = file_queries
         self.plan_repo = plan_repo
         self.plan_commands = plan_commands
         self.lesson_repo = lesson_repo
@@ -71,7 +79,7 @@ class ClearSelectedLessonUseCase:
         ub_stem = ""
         ub_path: Path | None = None
 
-        if isinstance(lesson_path, Path) and lesson_path.exists() and lesson_path.is_file():
+        if isinstance(lesson_path, Path) and self.file_queries.is_file(lesson_path):
             lesson = self.lesson_repo.load_lesson_yaml(lesson_path)
             lesson_data = lesson.data if isinstance(lesson.data, dict) else {}
             ub_stem = ub_link_stem(lesson_data)
@@ -84,7 +92,7 @@ class ClearSelectedLessonUseCase:
         if delete_lesson_markdown and isinstance(lesson_path, Path):
             self.lesson_file_repo.delete_file(lesson_path)
 
-        if delete_ub_markdown and isinstance(ub_path, Path) and ub_path.exists() and ub_path.is_file():
+        if delete_ub_markdown and isinstance(ub_path, Path) and self.file_queries.is_file(ub_path):
             self.ub_repo.delete_ub_markdown(ub_path)
 
         overview_path: Path | None = None
@@ -92,9 +100,7 @@ class ClearSelectedLessonUseCase:
             overview_markdown = build_ub_overview_markdown(self.ub_repo)
             overview_path = self.ub_repo.save_ub_overview(overview_markdown)
 
-        shadow_link = (
-            lesson_path if isinstance(lesson_path, Path) and lesson_path.exists() and lesson_path.is_file() else None
-        )
+        shadow_link = lesson_path if isinstance(lesson_path, Path) and self.file_queries.is_file(lesson_path) else None
         return ClearSelectedLessonResult(
             shadow_link=shadow_link,
             lesson_path=lesson_path,

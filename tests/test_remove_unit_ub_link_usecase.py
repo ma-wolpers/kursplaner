@@ -4,7 +4,7 @@ from kursplaner.core.domain.plan_table import PlanTableData
 from kursplaner.core.usecases.remove_unit_ub_link_usecase import RemoveUnitUbLinkUseCase
 from kursplaner.core.usecases.ub_markdown_sections import new_ub_body
 from kursplaner.infrastructure.repositories.lesson_repository import FileSystemLessonRepository
-from tests.settings_test_support import ub_repo_in
+from tests.settings_test_support import FILE_QUERIES, ub_repo_in
 
 
 def _write_unterricht_lesson(path: Path, ub_link: str):
@@ -61,7 +61,7 @@ def test_remove_unit_ub_link_clears_lesson_reference_and_keeps_ub_file(tmp_path)
     )
 
     table = _table(plan_dir / "Mathe Kurs.md", lesson_path.stem)
-    usecase = RemoveUnitUbLinkUseCase(FileSystemLessonRepository(), ub_repo)
+    usecase = RemoveUnitUbLinkUseCase(FileSystemLessonRepository(), ub_repo, file_queries=FILE_QUERIES)
 
     result = usecase.execute(
         table=table,
@@ -100,7 +100,7 @@ def test_remove_unit_ub_link_can_delete_ub_file(tmp_path):
     )
 
     table = _table(plan_dir / "Mathe Kurs.md", lesson_path.stem)
-    usecase = RemoveUnitUbLinkUseCase(FileSystemLessonRepository(), ub_repo)
+    usecase = RemoveUnitUbLinkUseCase(FileSystemLessonRepository(), ub_repo, file_queries=FILE_QUERIES)
 
     result = usecase.execute(
         table=table,
