@@ -16,6 +16,8 @@ from __future__ import annotations
 from datetime import date
 from pathlib import Path
 
+from bw_gui.files import query as file_query
+
 from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox
 from kursplaner.adapters.gui.export_message import show_export_success
 from kursplaner.adapters.gui.export_selection_dialog import FORMAT_PDF
@@ -59,7 +61,7 @@ class SequencePlanExportFlow:
             initialfile=f"{base_name}-Export {date.today().strftime('%Y-%m-%d')}{extension}",
             filetypes=[(label, f"*{extension}")],
         )
-        return Path(selected).expanduser().resolve() if selected else None
+        return file_query.real_path(Path(selected).expanduser()) if selected else None
 
     def _show_success(self, text: str, *, leitkompetenzen_empty: bool, notices: tuple[str, ...]) -> None:
         """Erfolgsmeldung, bei Bedarf als Warnung mit den gemeinsamen Hinweisen.

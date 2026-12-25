@@ -4,6 +4,7 @@ import pathlib
 import re
 from datetime import date, datetime
 
+from bw_gui.files import query as file_query
 from bw_gui.runtime import treeview_selection, ui, widgets
 
 from kursplaner.adapters.gui.dialog_services import messagebox
@@ -150,7 +151,9 @@ class MainWindowOverviewController:
         verschoben (`skip_paths`).
         """
         current_table = getattr(self.app, "current_table", None)
-        skip_paths = frozenset({current_table.markdown_path.resolve()}) if current_table is not None else frozenset()
+        skip_paths = (
+            frozenset({file_query.real_path(current_table.markdown_path)}) if current_table is not None else frozenset()
+        )
         result = self.archive_former_courses_usecase.execute(unterricht_dir, skip_paths=skip_paths)
         if result.errors:
             messagebox.showwarning(
@@ -226,7 +229,7 @@ class MainWindowOverviewController:
             self.app.lesson_tree.delete(item)
         self.app.lesson_load_errors = {}
 
-        resolved_base_dir = pathlib.Path(base_dir).expanduser().resolve() if base_dir else None
+        resolved_base_dir = file_query.real_path(pathlib.Path(base_dir).expanduser()) if base_dir else None
         if resolved_base_dir is not None:
             self.sync_course_storage_lifecycle(resolved_base_dir)
 
@@ -365,7 +368,7 @@ class MainWindowOverviewController:
             return
 
         path = pathlib.Path(selected)
-        if not path.exists() or not path.is_file():
+        if not file_query.is_file(path):
             self.clear_plan_table("Keine gleichnamige Plan-Datei gefunden.")
             return
 

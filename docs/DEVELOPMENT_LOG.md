@@ -7,6 +7,7 @@ Regel:
 - Bugfix-Only-Changes koennen ohne Eintrag erfolgen.
 
 ## [Unreleased]
+- [intern] **Etappe B, GUI und CLI: Abfragen über `bw_gui.files.query` (2026-12-25, bw-gui-Plan 4.3).** Alle Abfragen in 11 Adapter-Modulen (`exists`/`is_file`/`is_dir`/`resolve`, ein `stat` → `file_entry`); Guard `query` in `adapters/` 58 → 2 Fehlalarme (`workspace.resolve` in `planer_cli.py`, Kernteil). Tot und entfernt: `LessonConversionController.markdown_stems_from_folder` (Kopie der Fachquellen-Suche) und `find_named_child` (Ordnernamen-Suche, seit 2026-12-24 abgeschafft). Zeilenlimit §28 nachgeführt.
 - [intern] **Etappe B, Infrastruktur: Abfragen über die Fassade (2026-12-25, bw-gui-Plan 4.3).**
   - `storage.py` reicht `list_entries`, `find_files`, `real_path` (übersetzt) und `path_exists`/`is_file`/`is_dir` (werfen nie) weiter; braucht bw-gui `93ee6c0` (leerer Text ist kein Pfad, `real_path`) und `57a8884` (`Entry.ctime_ns`).
   - Alle Repositories ohne rohe `exists`/`is_*`/`stat`/`iterdir`/`glob`/`rglob`/`resolve`; Guard `query` in `infrastructure/` von 136 auf 3 Fehlalarme (`workspace.resolve(raw)`, Kernteil).

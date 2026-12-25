@@ -12,6 +12,8 @@ from __future__ import annotations
 import pathlib
 from typing import Callable
 
+from bw_gui.files import query as file_query
+
 from kursplaner.adapters.gui.dialog_services import ChoiceOption, choicedialog, messagebox, simpledialog
 from kursplaner.adapters.gui.plan_partial_refresh import refresh_after_write
 from kursplaner.adapters.gui.plan_tracked_write import run_plan_tracked_write
@@ -75,7 +77,7 @@ class MainWindowUnitStatusController:
         indices = list(self.app.selected_day_indices)
         if len(indices) == 1 and 0 <= indices[0] < len(self.app.day_columns):
             link = self.app.day_columns[indices[0]].link
-            if link is not None and link.resolve() == lesson_path.resolve():
+            if link is not None and file_query.real_path(link) == file_query.real_path(lesson_path):
                 return indices[0]
         return None
 

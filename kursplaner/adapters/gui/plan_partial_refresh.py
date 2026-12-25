@@ -34,6 +34,8 @@ from __future__ import annotations
 from collections.abc import Iterable
 from pathlib import Path
 
+from bw_gui.files import query as file_query
+
 from kursplaner.adapters.gui.grid_change_refresh import capture_grid_snapshot, refresh_grid_changes
 from kursplaner.core.domain.sequence_planning import sequence_directory_for_plan
 from kursplaner.core.usecases.load_plan_detail_usecase import LoadPlanDetailUseCase
@@ -71,7 +73,9 @@ def refresh_after_files_written(app, paths: Iterable[Path]) -> None:
     """
     paths = list(paths)
     table = app.current_table
-    if table is not None and table.markdown_path.resolve() in {path.resolve() for path in paths}:
+    if table is not None and file_query.real_path(table.markdown_path) in {
+        file_query.real_path(path) for path in paths
+    }:
         _rederive_and_patch(app, None)
         return
     rows = LoadPlanDetailUseCase.rows_linking(list(getattr(app, "raw_day_columns", ())), paths)
@@ -85,8 +89,8 @@ def refresh_after_files_written(app, paths: Iterable[Path]) -> None:
 
 def _touches_sequence_file(table, paths: Iterable[Path]) -> bool:
     """Ob unter *paths* eine Sequenzdatei des geöffneten Kurses ist (Kopfzeile der Leiter geschrieben)."""
-    sequence_dir = sequence_directory_for_plan(table).resolve()
-    return any(path.resolve().parent == sequence_dir for path in paths)
+    sequence_dir = file_query.real_path(sequence_directory_for_plan(table))
+    return any(file_query.real_path(path).parent == sequence_dir for path in paths)
 
 
 def _belongs_to_open_course(path: Path, *, plan_path: Path, linked: set[Path], sequence_dir: Path) -> bool:
@@ -110,10 +114,10 @@ def refresh_after_history_step(app, entry) -> bool:
     if table is None or entry is None or not entry.deltas:
         return False
     raw = list(getattr(app, "raw_day_columns", ()))
-    plan_path = table.markdown_path.resolve()
-    linked = {day.link.resolve() for day in raw if isinstance(day.link, Path)}
-    written = [delta.path.resolve() for delta in entry.deltas]
-    sequence_dir = sequence_directory_for_plan(table).resolve()
+    plan_path = file_query.real_path(table.markdown_path)
+    linked = {file_query.real_path(day.link) for day in raw if isinstance(day.link, Path)}
+    written = [file_query.real_path(delta.path) for delta in entry.deltas]
+    sequence_dir = file_query.real_path(sequence_directory_for_plan(table))
     if not all(
         _belongs_to_open_course(path, plan_path=plan_path, linked=linked, sequence_dir=sequence_dir) for path in written
     ):

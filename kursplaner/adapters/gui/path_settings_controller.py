@@ -4,6 +4,7 @@ import pathlib
 from datetime import time
 
 from bw_gui.dialogs import apply_text_font_settings
+from bw_gui.files import query as file_query
 
 from kursplaner.adapters.gui.dialog_services import filedialog
 from kursplaner.adapters.gui.export_preferences import (
@@ -71,7 +72,7 @@ class MainWindowPathSettingsController:
 
     def pick_base_dir(self):
         """Öffnet einen Ordnerdialog und übernimmt den neuen Unterrichtspfad."""
-        current_dir = pathlib.Path(self.app.base_dir_var.get().strip() or ".").expanduser().resolve()
+        current_dir = file_query.real_path(pathlib.Path(self.app.base_dir_var.get().strip() or ".").expanduser())
         selected = filedialog.askdirectory(
             parent=self.app,
             initialdir=self.path_settings_usecase.suggest_initial_dir(current_dir),

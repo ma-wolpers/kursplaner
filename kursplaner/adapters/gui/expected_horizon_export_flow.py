@@ -17,6 +17,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
+from bw_gui.files import query as file_query
+
 from kursplaner.adapters.gui.dialog_services import REPORTLAB_MISSING_MESSAGE, filedialog, messagebox
 from kursplaner.adapters.gui.expected_horizon_topic_dialog import ask_expected_horizon_topics
 from kursplaner.adapters.gui.export_message import show_export_success
@@ -91,7 +93,7 @@ class ExpectedHorizonExportFlow:
             defaultextension=extension,
             filetypes=[(label, f"*{extension}")],
         )
-        return Path(selected).expanduser().resolve() if selected else None
+        return file_query.real_path(Path(selected).expanduser()) if selected else None
 
     def export_lzk(self, *, anchor_row_index: int, selected_index: int) -> None:
         """LZK-Button: Themen, Zielarten und Dateien wählen, Speicherort wählen, schreiben, LZK aktualisieren."""

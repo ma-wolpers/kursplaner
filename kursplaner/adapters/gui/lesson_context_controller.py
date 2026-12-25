@@ -4,6 +4,8 @@ import pathlib
 import re
 from datetime import datetime
 
+from bw_gui.files import query as file_query
+
 from kursplaner.core.config.path_store import infer_obsidian_vault_root
 from kursplaner.core.domain.content_markers import normalize_marker_text
 from kursplaner.core.domain.day_column import DayColumn
@@ -124,7 +126,7 @@ class MainWindowLessonContextController:
         if not isinstance(lesson_path, pathlib.Path):
             return "leer"
 
-        course_dir = lesson_path.resolve().parent.parent
+        course_dir = file_query.real_path(lesson_path).parent.parent
         linked = resolve_horizon_link(
             yaml_data.get("Kompetenzhorizont", ""),
             course_dir=course_dir,
@@ -136,7 +138,10 @@ class MainWindowLessonContextController:
 
         created_at = self._parse_iso_datetime(yaml_data.get("created_at", ""))
         if created_at is None:
-            created_at = datetime.fromtimestamp(existing.stat().st_mtime).astimezone()
+            entry = file_query.file_entry(existing)
+            if entry is None:  # zwischen Suchen und Prüfen verschwunden
+                return "leer"
+            created_at = datetime.fromtimestamp(entry.mtime_ns / 1_000_000_000).astimezone()
         return f"erstellt am {self._format_status_datetime(created_at)}"
 
     def _display_content_text(self, day: DayColumn) -> str:
@@ -227,7 +232,7 @@ class MainWindowLessonContextController:
             return False
 
         link = self.lesson_transfer.resolve_existing_link(self.app.current_table, row_index)
-        if isinstance(link, pathlib.Path) and link.exists():
+        if isinstance(link, pathlib.Path) and file_query.exists(link):
             yaml_data = self.lesson_transfer.load_lesson_yaml_data(link)
             return infer_stundentyp(yaml_data) == "LZK"
 

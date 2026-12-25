@@ -4,6 +4,8 @@ import logging
 import pathlib
 import re
 
+from bw_gui.files import query as file_query
+
 from kursplaner.adapters.gui.dialog_services import ChoiceOption, choicedialog, filedialog, messagebox, simpledialog
 from kursplaner.adapters.gui.lesson_builder_dialog import ask_lesson_builder
 from kursplaner.adapters.gui.lzk_column_dialog import ask_lzk_column_dialog
@@ -76,27 +78,6 @@ class MainWindowLessonConversionController:
         raw = str(self.app.current_table.metadata.get("Kursfach", "")).strip()
         return normalize_course_subject(raw)
 
-    @staticmethod
-    def markdown_stems_from_folder(folder: pathlib.Path) -> list[str]:
-        if not folder.exists() or not folder.is_dir():
-            return []
-        stems = [path.stem.strip() for path in folder.rglob("*.md") if path.is_file() and path.stem.strip()]
-        return sorted(set(stems), key=lambda text: text.lower())
-
-    @staticmethod
-    def find_named_child(parent: pathlib.Path, keywords: tuple[str, ...]) -> pathlib.Path | None:
-        if not parent.exists() or not parent.is_dir():
-            return None
-
-        normalized = [keyword.lower().replace(" ", "") for keyword in keywords]
-        for child in parent.iterdir():
-            if not child.is_dir():
-                continue
-            token = child.name.lower().replace(" ", "")
-            if any(keyword in token for keyword in normalized):
-                return child
-        return None
-
     def resolve_subject_sources(self) -> tuple[list[str], list[str], str, str]:
         unterricht_dir = self.app.gui_dependencies.path_settings_usecase.resolve_unterricht_dir(self.app.path_values)
         fach = self.subject_folder_name()
@@ -111,24 +92,24 @@ class MainWindowLessonConversionController:
 
         inhalte_hint = ""
         if not inhalte:
-            if not baukasten_dir.exists():
+            if not file_query.exists(baukasten_dir):
                 inhalte_hint = f"Ursache: Baukastenordner fehlt ({baukasten_dir})."
             elif fachinhalte_root is None:
                 inhalte_hint = (
                     "Ursache: Fachinhalte-Ordner nicht eingestellt oder nicht vorhanden (Einstellungen → Pfade)."
                 )
-            elif inhalte_dir is None or not inhalte_dir.exists():
+            elif inhalte_dir is None or not file_query.exists(inhalte_dir):
                 inhalte_hint = f"Ursache: Fachordner für Inhalte fehlt ({fach})."
             else:
                 inhalte_hint = f"Ursache: Keine Markdown-Quellen in {inhalte_dir}."
 
         methodik_hint = ""
         if not methodik:
-            if not baukasten_dir.exists():
+            if not file_query.exists(baukasten_dir):
                 methodik_hint = f"Ursache: Baukastenordner fehlt ({baukasten_dir})."
             elif fachdidaktik_root is None:
                 methodik_hint = "Ursache: Fachdidaktik-Ordner nicht eingestellt oder nicht vorhanden."
-            elif methodik_dir is None or not methodik_dir.exists():
+            elif methodik_dir is None or not file_query.exists(methodik_dir):
                 methodik_hint = f"Ursache: Fachordner für Methodik fehlt ({fach})."
             else:
                 methodik_hint = f"Ursache: Keine Markdown-Quellen in {methodik_dir}."
@@ -180,7 +161,9 @@ class MainWindowLessonConversionController:
         selected = filedialog.askopenfilename(
             parent=self.app,
             title=f"Kompetenzdatei wählen: {profile_label}",
-            initialdir=str(expected_path.parent) if expected_path.parent.exists() else str(pathlib.Path.home()),
+            initialdir=str(expected_path.parent)
+            if file_query.exists(expected_path.parent)
+            else str(pathlib.Path.home()),
             filetypes=[("JSON", "*.json"), ("Alle Dateien", "*.*")],
         )
         if not selected:
@@ -240,7 +223,7 @@ class MainWindowLessonConversionController:
         methodik_initial: list[str] = []
 
         existing_link = self.plan_regular_lesson.resolve_existing_link(self.app.current_table, row_index)
-        if isinstance(existing_link, pathlib.Path) and existing_link.exists() and existing_link.is_file():
+        if isinstance(existing_link, pathlib.Path) and file_query.is_file(existing_link):
             try:
                 lesson = self.lesson_commands.lesson_repo.load_lesson_yaml(existing_link)
                 yaml_data = lesson.data if isinstance(lesson.data, dict) else {}
@@ -534,7 +517,7 @@ class MainWindowLessonConversionController:
         focus_initial = ""
         if from_column_shortcut:
             existing_link = self.lesson_transfer.resolve_existing_link(self.app.current_table, row_index)
-            if isinstance(existing_link, pathlib.Path) and existing_link.exists() and existing_link.is_file():
+            if isinstance(existing_link, pathlib.Path) and file_query.is_file(existing_link):
                 try:
                     lesson = self.lesson_commands.lesson_repo.load_lesson_yaml(existing_link)
                     yaml_data = lesson.data if isinstance(lesson.data, dict) else {}

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from bw_gui.files import query as file_query
+
 from kursplaner.adapters.bootstrap import build_cli_dependencies
 from kursplaner.core.config.path_store import CALENDAR_DIR_KEY
 from kursplaner.core.config.settings import WEEKDAY_SHORT_OPTIONS
@@ -78,7 +80,7 @@ def main(program_root: Path) -> None:
         rhythm = normalize_day_rhythm(day_rhythm_input)
 
         target_file_raw = _ask("Markdown-Zieldatei (voller Pfad oder relativ):")
-        target_markdown = Path(target_file_raw).expanduser().resolve()
+        target_markdown = file_query.real_path(Path(target_file_raw).expanduser())
 
         calendar_raw = _ask(f"Kalenderordner mit ICS-Dateien (Enter für Default: {default_calendar_dir}):")
         calendar_dir = workspace.resolve(calendar_raw) if calendar_raw else default_calendar_dir

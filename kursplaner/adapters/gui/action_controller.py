@@ -7,6 +7,7 @@ from typing import Callable
 
 from bw_gui.contracts import EventResult
 from bw_gui.files import AssetRoot, FileServiceError
+from bw_gui.files import query as file_query
 from bw_gui.runtime import (
     WidgetShortcutBinder,
     WindowShortcutBinder,
@@ -342,8 +343,8 @@ class MainWindowActionController:
         confirm_change: Callable[[str, str], bool],
     ) -> StartResult:
         """Führt den New-Lesson-Write-Flow mit History-Tracking aus."""
-        expected_dir = (request.base_dir / request.folder_name).expanduser().resolve()
-        expected_markdown = (expected_dir / f"{request.folder_name}.md").expanduser().resolve()
+        expected_dir = file_query.real_path((request.base_dir / request.folder_name).expanduser())
+        expected_markdown = file_query.real_path((expected_dir / f"{request.folder_name}.md").expanduser())
 
         def _action() -> StartResult:
             result = self.app.new_lesson_usecase.execute(request, confirm_change=confirm_change)
@@ -407,18 +408,18 @@ class MainWindowActionController:
             return []
 
         lesson_dir = resolve_lesson_dir(table.markdown_path.parent)
-        if not lesson_dir.exists() or not lesson_dir.is_dir():
+        if not file_query.is_dir(lesson_dir):
             return []
 
         linked_paths: set[pathlib.Path] = set()
         for row_index in range(len(table.rows)):
             link = self._lesson_transfer.resolve_existing_link(table, row_index)
-            if isinstance(link, pathlib.Path) and link.exists() and link.is_file():
-                linked_paths.add(link.resolve())
+            if isinstance(link, pathlib.Path) and file_query.is_file(link):
+                linked_paths.add(file_query.real_path(link))
 
         shadow_files: list[pathlib.Path] = []
         for candidate in list_lesson_files(lesson_dir):
-            resolved = candidate.resolve()
+            resolved = file_query.real_path(candidate)
             if resolved in linked_paths:
                 continue
             shadow_files.append(resolved)
@@ -776,7 +777,7 @@ class MainWindowActionController:
         base_dir_text = str(self.app.base_dir_var.get()).strip()
         if base_dir_text:
             path = self.app.path_settings_usecase.resolve_value(base_dir_text)
-            if path.exists() and path.is_dir():
+            if file_query.is_dir(path):
                 return path
         return None
 
@@ -796,7 +797,7 @@ class MainWindowActionController:
         if ub_root is None or not ub_root.has_ub_folder():
             return ("Pädagogik",), False, ""
         ub_path = ub_root.ub_markdown_path(ub_link)
-        if not ub_path.exists() or not ub_path.is_file():
+        if not file_query.is_file(ub_path):
             return ("Pädagogik",), False, ""
 
         try:
@@ -1091,7 +1092,7 @@ class MainWindowActionController:
         if not selected_file:
             return
 
-        output_path = pathlib.Path(selected_file).expanduser().resolve()
+        output_path = file_query.real_path(pathlib.Path(selected_file).expanduser())
         try:
             result = self._export_achievements_report_pdf_uc.execute(
                 achievements=achievements,
@@ -1117,8 +1118,8 @@ class MainWindowActionController:
             messagebox.showwarning("Lesson-Index", "Kein Kursordner konfiguriert.", parent=self.app)
             return
 
-        base_dir = pathlib.Path(base_dir_text).expanduser().resolve()
-        if not base_dir.exists() or not base_dir.is_dir():
+        base_dir = file_query.real_path(pathlib.Path(base_dir_text).expanduser())
+        if not file_query.is_dir(base_dir):
             messagebox.showerror("Lesson-Index", f"Kursordner nicht gefunden:\n{base_dir}", parent=self.app)
             return
 
@@ -1151,8 +1152,8 @@ class MainWindowActionController:
         if not base_dir_text:
             return
 
-        base_dir = pathlib.Path(base_dir_text).expanduser().resolve()
-        if not base_dir.exists() or not base_dir.is_dir():
+        base_dir = file_query.real_path(pathlib.Path(base_dir_text).expanduser())
+        if not file_query.is_dir(base_dir):
             return
 
         try:
@@ -1390,12 +1391,12 @@ class MainWindowActionController:
             return
         _, row_index, _ = context
         link = self._lesson_transfer.resolve_existing_link(self.app.current_table, row_index)
-        if not isinstance(link, pathlib.Path) or not link.exists() or not link.is_file():
+        if not isinstance(link, pathlib.Path) or not file_query.is_file(link):
             messagebox.showinfo(
                 "Kopieren", "Für die ausgewählte Spalte existiert keine verlinkte Einheit.", parent=self.app
             )
             return
-        self.app.clipboard_lesson_path = link.resolve()
+        self.app.clipboard_lesson_path = file_query.real_path(link)
         self.app.clipboard_lesson_cut_context = None
         self.update_action_controls()
         messagebox.showinfo("Kopieren", f"Einheit kopiert:\n{self.app.clipboard_lesson_path.name}", parent=self.app)
@@ -1407,16 +1408,16 @@ class MainWindowActionController:
             return
         _, row_index, _ = context
         link = self._lesson_transfer.resolve_existing_link(self.app.current_table, row_index)
-        if not isinstance(link, pathlib.Path) or not link.exists() or not link.is_file():
+        if not isinstance(link, pathlib.Path) or not file_query.is_file(link):
             messagebox.showinfo(
                 "Ausschneiden", "Für die ausgewählte Spalte existiert keine verlinkte Einheit.", parent=self.app
             )
             return
 
-        self.app.clipboard_lesson_path = link.resolve()
+        self.app.clipboard_lesson_path = file_query.real_path(link)
         self.app.clipboard_lesson_cut_context = {
-            "source_table_path": self.app.current_table.markdown_path.resolve(),
-            "source_lesson_path": link.resolve(),
+            "source_table_path": file_query.real_path(self.app.current_table.markdown_path),
+            "source_lesson_path": file_query.real_path(link),
         }
         self.update_action_controls()
         messagebox.showinfo(
@@ -1468,8 +1469,8 @@ class MainWindowActionController:
             return
 
         cut_context = getattr(self.app, "clipboard_lesson_cut_context", None)
-        table_path = self.app.current_table.markdown_path.resolve()
-        copied_resolved = copied.resolve()
+        table_path = file_query.real_path(self.app.current_table.markdown_path)
+        copied_resolved = file_query.real_path(copied)
         is_cut_move = bool(
             isinstance(cut_context, dict)
             and isinstance(cut_context.get("source_table_path"), pathlib.Path)
@@ -1556,7 +1557,7 @@ class MainWindowActionController:
 
             for source_row_index in range(len(self.app.current_table.rows)):
                 source_link = self._lesson_transfer.resolve_existing_link(self.app.current_table, source_row_index)
-                if not (isinstance(source_link, pathlib.Path) and source_link.resolve() == copied_resolved):
+                if not (isinstance(source_link, pathlib.Path) and file_query.real_path(source_link) == copied_resolved):
                     continue
 
                 self._clear_selected_lesson_uc.execute(
@@ -1620,7 +1621,7 @@ class MainWindowActionController:
         if not selected_file:
             return
 
-        source = pathlib.Path(selected_file).expanduser().resolve()
+        source = file_query.real_path(pathlib.Path(selected_file).expanduser())
         plan = self._find_markdown_for_selected_uc.build_selection_plan(table=self.app.current_table, source=source)
         if not plan.source_valid:
             messagebox.showerror("Markdown finden", plan.source_error or "Ungültige Einheiten-Datei.", parent=self.app)
@@ -1766,7 +1767,7 @@ class MainWindowActionController:
         selected_index, row_index, day = context
 
         existing = self._lesson_transfer.resolve_existing_link(self.app.current_table, row_index)
-        if not isinstance(existing, pathlib.Path) or not existing.exists() or not existing.is_file():
+        if not isinstance(existing, pathlib.Path) or not file_query.is_file(existing):
             messagebox.showinfo(
                 "Einheit umbenennen", "Für die ausgewählte Spalte existiert keine verlinkte Einheit.", parent=self.app
             )
@@ -1977,7 +1978,7 @@ class MainWindowActionController:
         if not base_dir_raw:
             messagebox.showerror("Schulweite Ausfälle", "Kein Unterrichtsordner konfiguriert.", parent=self.app)
             return
-        base_dir = pathlib.Path(base_dir_raw).expanduser().resolve()
+        base_dir = file_query.real_path(pathlib.Path(base_dir_raw).expanduser())
 
         dialog = SchoolWideCancellationDialog(
             self.app,

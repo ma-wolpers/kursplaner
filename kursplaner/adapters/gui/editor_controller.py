@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import pathlib
 
+from bw_gui.files import query as file_query
+
 from kursplaner.adapters.gui.dialog_services import messagebox
 from kursplaner.adapters.gui.lesson_builder_dialog import (
     ask_lesson_kompetenzen_selection,
@@ -133,7 +135,7 @@ class MainWindowEditorController:
 
         day = self.app.day_columns[day_index]
         existing = day.link
-        if isinstance(existing, pathlib.Path) and existing.exists():
+        if isinstance(existing, pathlib.Path) and file_query.exists(existing):
             return existing
 
         row_index = day.row_index
