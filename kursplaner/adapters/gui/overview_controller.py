@@ -66,10 +66,18 @@ class MainWindowOverviewController:
         return 0 <= days <= days_window
 
     def _formatted_count(self, *, visible_count: int, total_count: int) -> str:
-        if bool(getattr(self.app, "show_former_courses", False)):
-            return f"{visible_count} Kurspläne"
-        if visible_count == total_count:
-            return f"{visible_count} Kurspläne"
+        """Return the course count shown above the overview table.
+
+        With former courses shown, or when nothing is hidden, the count stands
+        alone ("1 Kursplan", "3 Kurspläne"); otherwise it names the total
+        ("2 von 5 Kursplänen", dative plural, right for every total).
+
+        Args:
+            visible_count: Courses listed in the table right now.
+            total_count: All courses in the folder, former ones included.
+        """
+        if bool(getattr(self.app, "show_former_courses", False)) or visible_count == total_count:
+            return f"{visible_count} {'Kursplan' if visible_count == 1 else 'Kurspläne'}"
         return f"{visible_count} von {total_count} Kursplänen"
 
     def toggle_show_former_courses(self) -> None:
