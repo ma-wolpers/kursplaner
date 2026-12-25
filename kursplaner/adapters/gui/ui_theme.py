@@ -162,14 +162,15 @@ def configure_ttk_theme(root: ui.Misc, theme_key: str | None = None) -> None:  #
     colours via ``tinted_color`` / ``tinted_foreground`` and applies the
     kursplaner-specific style overrides:
 
-    - ``Panel.TFrame`` / ``Toolbar.TFrame`` — panel_strong background used for
-      side panels and toolbars.
+    Base styles and bw-gui's surfaces are never touched here: ``TButton`` (Kursplaner's
+    compact, ``accent_soft``-tinted buttons are bw-gui's standard since 2026-12-25), ``TLabelframe``,
+    ``Panel.TFrame``, ``Toolbar.TFrame`` and the ttk theme itself come from bw-gui alone.
+    In the Schulpilot window every module shares them (bw-gui contract, invariant 5;
+    guarded by ``tests/test_gui_module.py``). Kursplaner's own names:
+
     - ``Toolbar.TLabel`` — label on a Toolbar.TFrame background.
-    - ``TLabelframe`` / ``TLabelframe.Label`` — themed group-box borders.
-    - ``Toolbar.TLabelframe`` / ``Toolbar.TLabelframe.Label`` — same on toolbar
+    - ``Toolbar.TLabelframe`` / ``Toolbar.TLabelframe.Label`` — group box on toolbar
       background.
-    - ``TButton`` override — compact ``padding=(4, 2)`` for the dense kursplaner
-      layout; bw_gui uses ``(12, 5)``.
     - ``Action.Primary.TButton`` — full accent-colour primary action button.
     - ``Action.Unterricht/Lzk/Hospitation/Ausfall.TButton`` — fully saturated
       lesson-type action buttons.
@@ -201,11 +202,7 @@ def configure_ttk_theme(root: ui.Misc, theme_key: str | None = None) -> None:  #
 
     # Standard bw_gui tokens for borders, disabled states, and solid bg colours.
     theme = _bw_get_theme(theme_key)
-    style = widgets.Style(root)
-    try:
-        style.theme_use("clam")
-    except ui.TclError:
-        pass
+    style = widgets.Style(root)  # theme_use("clam") is bw-gui's (``_configure_base``)
 
     border = theme["border"]
     disabled_bg = str(theme.get("bg_panel", theme["bg_main"]))
@@ -214,31 +211,12 @@ def configure_ttk_theme(root: ui.Misc, theme_key: str | None = None) -> None:  #
     button_light = str(theme.get("panel_strong", theme.get("bg_panel", theme["bg_main"])))
     panel_bg = str(theme.get("panel_strong", theme.get("secondary_soft", theme.get("bg_panel", theme["bg_main"]))))
 
-    style.configure("Panel.TFrame", background=panel_bg)
-    style.configure("Toolbar.TFrame", background=panel_bg)
+    # Base styles (TButton, TLabelframe …) and surfaces (Panel.TFrame, Toolbar.TFrame) are
+    # bw-gui's: in the Schulpilot window every module shares them (bw-gui contract,
+    # invariant 5). Only Kursplaner's own style names follow.
     style.configure("Toolbar.TLabel", background=panel_bg, foreground=theme["fg_primary"])
-    style.configure("TLabelframe", background=theme["bg_main"], bordercolor=border)
-    style.configure("TLabelframe.Label", background=theme["bg_main"], foreground=theme["fg_primary"])
     style.configure("Toolbar.TLabelframe", background=panel_bg, bordercolor=border)
     style.configure("Toolbar.TLabelframe.Label", background=panel_bg, foreground=theme["fg_primary"])
-
-    style.configure(
-        "TButton",
-        background=theme["accent_soft"],
-        foreground=theme["fg_primary"],
-        padding=(4, 2),
-        borderwidth=1,
-        relief="flat",
-        bordercolor=button_border,
-        lightcolor=button_light,
-        darkcolor=button_light,
-        focuscolor=theme.get("focus_ring", theme["accent"]),
-    )
-    style.map(
-        "TButton",
-        background=[("disabled", disabled_bg), ("active", theme["border"]), ("pressed", theme["border"])],
-        foreground=[("disabled", disabled_fg)],
-    )
 
     style.configure(
         "Action.Primary.TButton",

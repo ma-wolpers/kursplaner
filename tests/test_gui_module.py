@@ -13,8 +13,9 @@ from types import SimpleNamespace
 
 from bw_gui.dialogs import TEXT_FONT_FAMILY_KEY, TEXT_FONT_SIZE_KEY
 from bw_gui.hosting import ModuleHost
-from bw_gui.runtime._module_slot import SLOT_FAILED
+from bw_gui.runtime._module_slot import SLOT_BUILT, SLOT_FAILED
 from bw_gui.testing.tk_root import create_tk_root, default_root
+from bw_gui.testing.window_state import changed_window_wide_state, window_wide_state
 
 from kursplaner.adapters.gui.main_window import KursplanerApp
 from kursplaner.adapters.gui.settings_spec import build_settings_spec
@@ -40,6 +41,31 @@ def test_without_paths_the_module_shows_what_to_do(tmp_path, monkeypatch):
             host.show("kursplaner")
             assert host.slots["kursplaner"].state == SLOT_FAILED  # message in its place, no dialog, no 2nd root
             assert host.tk_root.title() == "Schulpilot – Kursplaner"
+        finally:
+            host.tk_root.destroy()
+
+
+def test_building_kursplaner_leaves_the_window_wide_state_alone(tmp_path, monkeypatch):
+    """bw-gui contract invariant 11: building the module changes nothing the window owns.
+
+    ttk theme, shared styles, Tk scaling, text font, close/error handlers and icon belong
+    to the host (``bw_gui.testing.window_state``). The synthetic course environment comes
+    from the visible GUI test's builder (``tools/gui_e2e/build_env.py``, one source for
+    its ``paths.json``); its code copy is not imported, only its ``config/`` is read.
+    """
+    from tools.gui_e2e import build_env
+
+    _isolate_home(tmp_path, monkeypatch)
+    program_root = build_env.build(tmp_path / "env")
+    host = create_tk_root(lambda: ModuleHost(start_maximized=False, theme_key="mono_night"))
+    with default_root(host.tk_root):
+        try:
+            before = window_wide_state(host.tk_root)
+            host.add_module("kursplaner", "Kursplaner", lambda: build_window(program_root))
+            host.show("kursplaner")
+            host.tk_root.update()
+            assert host.slots["kursplaner"].state == SLOT_BUILT
+            assert changed_window_wide_state(before, window_wide_state(host.tk_root)) == []
         finally:
             host.tk_root.destroy()
 
