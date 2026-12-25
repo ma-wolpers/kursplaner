@@ -45,6 +45,7 @@ from guardrail_support import (  # noqa: E402
     _read,
     _repo_root,
     _require_substring,
+    _staged_added_lines,
     _staged_files,
 )
 
@@ -71,7 +72,7 @@ def main() -> int:
     _check_lesson_index_observability(errors)
     _check_required_docstrings(errors)
     _check_development_log_updated(staged, errors)
-    _check_changelog_updated(staged, errors)
+    _check_changelog_updated(staged, errors, _staged_added_lines(repo_root, "docs/DEVELOPMENT_LOG.md"))
     _check_undo_writeflow_guardrails(errors)
     _check_runtime_shortcut_integration(errors)
     _check_shared_ui_contract_hardening(errors)

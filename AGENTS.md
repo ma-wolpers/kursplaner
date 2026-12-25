@@ -21,6 +21,8 @@ Verbindliche Regeln:
 - Bei Architektur-Schnitten muss `docs/ARCHITEKTUR_KERN.md` angepasst werden.
 - `docs/ARCHITEKTUR_UMSETZUNGSPLAN.md` enthaelt nur offene Arbeit.
 - Feature- und Architektur-Aenderungen muessen im selben Zyklus in `docs/DEVELOPMENT_LOG.md` protokolliert werden.
+- Nutzerrelevante Aenderungen werden in `CHANGELOG.md` gepflegt.
+- Rein interne Aenderungen (Refactor, Tooling, Tests) bekommen keinen Changelog-Eintrag; ihr Eintrag in `docs/DEVELOPMENT_LOG.md` enthaelt dann den Satz `Kein CHANGELOG-Eintrag` (vom Guardrail geprueft, gleiche Regel in allen Programmen).
 
 4. Automatische Gates
 - Lokaler Hook und CI pruefen die Guardrails ueber `tools/ci/check_ai_guardrails.py`.
