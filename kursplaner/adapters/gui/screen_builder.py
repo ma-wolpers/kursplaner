@@ -62,6 +62,7 @@ class ScreenBuilder(
         """Erzeugt Widgets und verbindet UI-Events mit Adapter-Delegationspunkten."""
         root = widgets.Frame(frame if frame is not None else self.app, padding=16)
         root.pack(fill="both", expand=True)
+        self._content_root = root  # bounds the global click observer to this module (_click_in_own_module)
         self._ensure_tooltip_store()
         self.app.action_buttons = {}
         self.app.action_help_tooltips = {}

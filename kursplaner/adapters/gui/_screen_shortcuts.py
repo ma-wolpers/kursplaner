@@ -195,9 +195,11 @@ class ScreenShortcutsMixin:
             )
         self._shortcut_binder = binder
         # Globaler Klick: Beobachter am all-Router (frueher bind_all("<Button-1>")); nie bei Texteingabe.
+        # Lebt so lange wie der Inhalt dieses Moduls (owner), nicht so lange wie der Interpreter.
         on_global_click(
             self.app,
             lambda event: None if accepts_text_input(event.widget) else self._on_global_click_commit_cell(event),
+            owner=getattr(self, "_content_root", None),
         )
 
     def _shortcut_dialog_open(self) -> bool:

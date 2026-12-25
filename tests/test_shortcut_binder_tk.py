@@ -182,3 +182,29 @@ def test_click_in_another_window_commits_no_grid_cell(root, wired):
         assert recorded == [UiIntent.GLOBAL_CLICK_COMMIT_CELL]
     finally:
         top.destroy()
+
+
+def test_embedded_click_in_another_module_commits_no_grid_cell(root, wired, monkeypatch):
+    """In the Schulpilot window (one toplevel for all modules) only clicks in Kursplaner's own content count."""
+    from types import SimpleNamespace
+
+    from bw_gui.runtime import widgets
+
+    builder, recorded = wired
+    recorded.clear()
+    own = widgets.Frame(root)
+    other = widgets.Frame(root)
+    inner = widgets.Label(own, text="x")
+    monkeypatch.setattr(builder, "_has_active_popup", lambda: False)
+    monkeypatch.setattr(builder, "_content_root", own, raising=False)
+    monkeypatch.setattr(root, "is_embedded", True, raising=False)
+    try:
+        builder._on_global_click_commit_cell(SimpleNamespace(widget=other))
+        builder._on_global_click_commit_cell(SimpleNamespace(widget=root))
+        assert recorded == []
+        builder._on_global_click_commit_cell(SimpleNamespace(widget=inner))
+        builder._on_global_click_commit_cell(SimpleNamespace(widget=str(own)))
+        assert recorded == [UiIntent.GLOBAL_CLICK_COMMIT_CELL] * 2
+    finally:
+        own.destroy()
+        other.destroy()

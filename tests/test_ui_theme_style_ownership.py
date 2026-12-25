@@ -47,3 +47,15 @@ def test_own_styles_are_hospitation_and_the_four_view_buttons():
         "Action.Hospitation.TButton",
         *(b.view_style for b in LESSON_KIND_BUTTONS.values()),
     }
+
+
+@pytest.mark.parametrize("theme_key", THEMES + ("porcelain", "slate_indigo", "sand_terracotta"))
+def test_own_button_text_contrast(root, theme_key):
+    """Text (and the icons, same colour) on Kursplaner's own buttons reads at >= 4.5:1 at rest."""
+    from bw_gui.theming._color_math import contrast_ratio
+
+    configure_ttk_theme(root, theme_key)
+    style = widgets.Style(root)
+    for name in OWN_BUTTON_STYLES:
+        background, foreground = style.lookup(name, "background"), style.lookup(name, "foreground")
+        assert contrast_ratio(background, foreground) >= 4.5, (theme_key, name, background, foreground)

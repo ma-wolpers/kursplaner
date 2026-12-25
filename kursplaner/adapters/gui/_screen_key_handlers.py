@@ -20,11 +20,37 @@ class ScreenKeyHandlersMixin:
     def _on_global_click_commit_cell(self, event):
         """Meldet einen Klick im Hauptfenster als Commit-Intent an den Orchestrator.
 
-        Klicks in anderen Fenstern (z. B. Sequenzleiter, Kompetenznetz) übernehmen keine Grid-Zelle.
+        Klicks in anderen Fenstern (z. B. Sequenzleiter, Kompetenznetz) übernehmen keine Grid-Zelle,
+        im Schulpilot-Fenster auch keine Klicks in einem anderen Modul (``_click_in_own_module``).
         """
-        if self._has_active_popup() or not self._event_in_main_window(event):
+        if self._has_active_popup() or not self._event_in_main_window(event) or not self._click_in_own_module(event):
             return EventResult.HANDLED
         return self._emit_intent(UiIntent.GLOBAL_CLICK_COMMIT_CELL, event=event)
+
+    def _click_in_own_module(self, event) -> bool:
+        """Whether a click landed in Kursplaner's own content when embedded in a ``ModuleHost``.
+
+        The global click observer sees every press in the interpreter. Standalone the
+        toplevel check (``_event_in_main_window``) already limits it to Kursplaner's
+        window. Embedded, all modules share one toplevel, so a click in another module
+        (or the host's module bar) would otherwise commit a Kursplaner grid cell; it
+        counts only inside the frame ``build_ui`` created (``_content_root``), compared
+        by Tk path like ``event_in_toplevel``.
+
+        Args:
+            event: A click event with a ``widget`` (widget or Tk path string).
+
+        Returns:
+            ``True`` standalone, or when embedded and the widget lies in the content root.
+        """
+        if not bool(getattr(self.app, "is_embedded", False)):
+            return True
+        content_root = getattr(self, "_content_root", None)
+        widget = getattr(event, "widget", None)
+        if content_root is None or widget is None:
+            return False
+        own, path = str(content_root), str(widget)
+        return path == own or path.startswith(own + ".")
 
     def _on_tree_confirm_selection(self, _event):
         """Meldet Kurslisten-Bestätigung als Intent an den Orchestrator."""

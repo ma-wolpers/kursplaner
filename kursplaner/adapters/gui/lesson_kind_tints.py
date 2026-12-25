@@ -114,8 +114,14 @@ def _pure(token: str, label: str) -> LessonKindTint:
     return LessonKindTint(token, 1.0, "auto", None, label)
 
 
-def _view(hue: str, fg: str, label: str) -> LessonKindTint:
-    return LessonKindTint(hue, _VIEW, "bg_surface", fg, label)
+def _view(hue: str, label: str) -> LessonKindTint:
+    """Tönung eines Ansichtsknopfs: zarter Typ-Farbton wie eine Rasterzelle, Schrift in Kontrastfarbe.
+
+    Keine farbige Schrift: Typ-Farbe auf zartem Typ-Grund lag bei 3:1 bis 4,3:1 (dunkle Themes
+    am schlechtesten); die Farbe trägt der Hintergrund, bw-gui wählt die lesbare Schrift
+    (``test_own_button_text_contrast``).
+    """
+    return LessonKindTint(hue, _VIEW, "bg_surface", None, label)
 
 
 LESSON_KIND_BUTTONS: dict[str, LessonKindButtons] = {
@@ -123,25 +129,27 @@ LESSON_KIND_BUTTONS: dict[str, LessonKindButtons] = {
         "Action.Primary.TButton",
         _pure("accent", "Unterricht"),
         "Action.View.Unterricht.TButton",
-        _view("accent", "accent_hover", "Unterricht"),
+        _view("accent", "Unterricht"),
     ),
     KIND_LZK: LessonKindButtons(
         "Action.Success.TButton",
         _pure("success", "LZK"),
         "Action.View.Lzk.TButton",
-        _view("success", "success_hover", "LZK"),
+        _view("success", "LZK"),
     ),
     KIND_AUSFALL: LessonKindButtons(
         "Action.Warn.TButton",
         _pure("warning", "Ausfall"),
         "Action.View.Ausfall.TButton",
-        _view("warning", "warning_hover", "Ausfall"),
+        _view("warning", "Ausfall"),
     ),
     KIND_HOSPITATION: LessonKindButtons(
         "Action.Hospitation.TButton",
-        LessonKindTint(HOSPITATION_SEED, 0.85, "bg_panel", None, "Hosp."),
+        # 0.88, not 1.0: bw-gui caps hover at 1.0, so pure colour would lose its hover;
+        # below ~0.87 white text falls under 4.5:1 on light panels (test_own_button_text_contrast).
+        LessonKindTint(HOSPITATION_SEED, 0.88, "bg_panel", None, "Hosp."),
         "Action.View.Hospitation.TButton",
-        _view(HOSPITATION_SEED, HOSPITATION_SEED, "Hosp."),
+        _view(HOSPITATION_SEED, "Hosp."),
         own_style=True,
     ),
 }
